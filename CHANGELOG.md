@@ -6,6 +6,8 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-03
+
 ### Fixed
 
 - A reply being written is no longer lost when a new message arrives in the
@@ -53,5 +55,6 @@ First release.
   Wassup bundles.
 - An RPM for Fedora, built offline from vendored dependencies.
 
-[Unreleased]: https://github.com/MawCeron/Wassup/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/MawCeron/Wassup/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/MawCeron/Wassup/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/MawCeron/Wassup/releases/tag/v0.1.0
