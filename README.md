@@ -1,87 +1,143 @@
-<p align="center">
-  <img src="data/brand/wassup-lockup.svg" alt="Wassup" height="96">
-</p>
+<div align="center">
 
-<p align="center"><em>Unofficial native WhatsApp client for Linux.</em></p>
+<img src="data/brand/wassup-lockup.svg" alt="Wassup" height="96">
 
-Wassup is an **unofficial** WhatsApp client for GNOME. It speaks the protocol
-natively, without a web view, so it stays light on memory: about 64 MB for the
-daemon and the UI together, against over 1 GB for the clients that wrap
-WhatsApp Web.
+An unofficial, native WhatsApp client for GNOME. No web view, so it stays
+light on memory: about 64 MB for the daemon and the UI together.
+
+[![Release](https://img.shields.io/github/v/release/MawCeron/Wassup?style=for-the-badge)](https://github.com/MawCeron/Wassup/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/Wassup/ci.yml?style=for-the-badge)](https://github.com/MawCeron/Wassup/actions)
+[![License](https://img.shields.io/github/license/MawCeron/Wassup?style=for-the-badge)](LICENSE)
+[![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev)
+[![Rust](https://img.shields.io/badge/Rust-2024-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="data/screenshots/chat-dark.png">
+  <img src="data/screenshots/chat-light.png" alt="A group chat in Wassup with a photo, a link preview, a reply and a mention" width="100%">
+</picture>
+
+</div>
 
 > [!CAUTION]
 > Since this is an unofficial client, Meta could restrict accounts that use it. Try it with a secondary number first.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="data/screenshots/chat-dark.png">
-    <img src="data/screenshots/chat-light.png" alt="A group chat in Wassup with a photo, a link preview, a reply and a mention" width="800">
-  </picture>
-</p>
+---
+
+## About
+
+Wassup speaks the WhatsApp protocol natively instead of wrapping WhatsApp Web,
+so it uses about 64 MB where the clients built on a web view use over
+1 GB. It links to your phone as another device, shows your chats in
+a GTK 4 and libadwaita window, and keeps receiving messages and notifying you
+after you close that window.
+
+It supports one account.
+
+### Built with
+
+[![whatsmeow](https://img.shields.io/badge/whatsmeow-gray?style=for-the-badge)](https://github.com/tulir/whatsmeow)
+[![GTK 4](https://img.shields.io/badge/GTK%204-gray?style=for-the-badge&logo=gtk&logoColor=white)](https://www.gtk.org)
+[![libadwaita](https://img.shields.io/badge/libadwaita-gray?style=for-the-badge)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
+[![SQLite](https://img.shields.io/badge/SQLite-gray?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org)
+
+---
 
 ## Features
 
-- Links your account by QR code, as another device of your phone, and brings
-  in your recent history; older messages load as you scroll up.
+- Links your account by QR code, as another device of your phone, and brings in
+  your recent history; older messages load as you scroll up
 - Sends and receives text, photos, videos, documents, stickers, GIFs and voice
-  notes, with replies, reactions, link previews and mentions.
+  notes, with replies, reactions, link previews and mentions
+- Typing `@` in a group lists its members; a mention of you notifies even in a
+  muted chat
 - Plays animated stickers and GIFs, and keeps your favorite stickers in sync
-  with the phone.
-- Shows delivery and read marks, unread counts, and profile and group
-  pictures; keeps disappearing messages and locked chats as the phone does.
-- Searches chats, and messages inside a chat.
+  with the phone
+- Shows delivery and read marks, unread counts, and profile and group pictures
+- Keeps disappearing messages and locked chats as the phone does
+- Searches chats, and messages inside a chat
 - Notifies through the desktop even with the window closed, can hide the
-  message text, and shows the unread count as a status icon.
-- Follows the GNOME guidelines, works with the keyboard and screen readers,
-  and is translated (Spanish so far).
+  message text, and shows the unread count as a status icon
+- Follows the GNOME guidelines, works with the keyboard and screen readers, and
+  is translated (Spanish so far)
+- Light and dark styles, and a choice of chat background
 
-It supports one account. What comes next is in
-[`docs/roadmap.md`](docs/roadmap.md).
+---
 
 ## Installation
 
 > [!NOTE]
-> Early development: the first release is an RPM for Fedora. Other
+> Early development: the first releases are an RPM for Fedora. Other
 > distributions build it from source.
+>
+> Wassup has only been tested on Fedora 44 and 45.
 
-Download the RPM from the
-[releases page](https://github.com/MawCeron/Wassup/releases) and install it:
+### Download the RPM
 
-```sh
+The RPM is on the [latest release](https://github.com/MawCeron/Wassup/releases/latest).
+Its name has no Fedora release in it: one file installs on every release
+whose libraries it needs.
+
+Fedora:
+
+```bash
 sudo dnf install ./wassup-*.x86_64.rpm
 ```
 
 Open Wassup from the application launcher and scan the QR code with your
 phone, as when linking any other device.
 
-To build it yourself, see [`docs/development.md`](docs/development.md) for
-the daemon and the UI, and [`docs/packaging.md`](docs/packaging.md) for the
-RPM.
+Updating with `dnf` restarts the daemon. If GNOME Software installs the
+update, log out and back in to start the new one.
+
+### From source
+
+Build the daemon and the UI as described in
+[`docs/development.md`](docs/development.md), or the RPM as described in
+[`docs/packaging.md`](docs/packaging.md).
+
+---
 
 ## Usage
 
+```bash
+wassup               # opens the window; the daemon starts on its own
+wassup --toggle      # shows the window, or closes it if it has focus
+```
+
+On Wayland, bind `wassup --toggle` to a key in Settings, Keyboard, Custom
+Shortcuts.
+
 Closing the window leaves the daemon running, so notifications keep arriving.
 `Ctrl+Q` quits after confirming and stops both until you open Wassup again.
-`Ctrl+,` opens Preferences and `Ctrl+?` lists the keyboard shortcuts.
 
-`wassup --toggle` shows the window, or closes it if it has focus. On Wayland,
-bind it to a key in Settings, Keyboard, Custom Shortcuts.
+---
+
+## Keyboard shortcuts
+
+`Ctrl+?` lists them in the app.
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+F` | Search chats |
+| `Ctrl+Shift+F` | Search messages inside the open chat |
+| `Ctrl+,` | Preferences |
+| `Ctrl+?` | Keyboard shortcuts |
+| `Ctrl+W` | Close the window, leaving the daemon notifying |
+| `Ctrl+Q` | Quit, after confirming, and stop the daemon |
+
+---
 
 ## Troubleshooting
 
-If the window says it can't reach the Wassup service, start the daemon with
+**The window says it can't reach the Wassup service.** Start the daemon with
 `systemctl --user start wassupd.socket`. Its log is in
 `journalctl --user -u wassupd`.
 
-## How it works
+**A notification never arrives.** Check that the daemon is running with
+`systemctl --user status wassupd`, and that the window was closed with `Ctrl+W`
+or the close button, not quit with `Ctrl+Q`.
 
-Two processes talk over a Unix socket with Protocol Buffers:
-
-- **`daemon/`**, in Go, uses [whatsmeow](https://github.com/tulir/whatsmeow)
-  for the protocol and SQLite for storage. It runs as a systemd user service,
-  so it keeps receiving messages when the UI is closed.
-- **`ui/`**, in Rust, is a GTK 4 and libadwaita window that draws in software
-  by default to save memory.
+---
 
 ## Memory
 
@@ -93,13 +149,78 @@ font that the package carries, because the default emoji font makes the UI
 grow by hundreds of megabytes once emoji are shown. Method, caveats and every
 figure are in [`docs/performance.md`](docs/performance.md).
 
+---
+
+## How it works
+
+Two processes talk over a Unix socket with Protocol Buffers:
+
+- **`daemon/`**, in Go, uses [whatsmeow](https://github.com/tulir/whatsmeow)
+  for the protocol and SQLite for storage. It runs as a systemd user service,
+  so it keeps receiving messages when the UI is closed.
+- **`ui/`**, in Rust, is a GTK 4 and libadwaita window that draws in software
+  by default to save memory.
+
+---
+
+## Project structure
+
+```
+Wassup/
+├── .github/
+│   └── workflows/     CI on Fedora 44 and 45, plus the release build
+├── daemon/            The Go daemon: protocol, storage, notifications
+├── data/              Icons, brand, screenshots, licenses and AppStream metadata
+├── docs/              Development, packaging, IPC, performance and roadmap
+├── packaging/         The RPM spec, systemd units and source tarball script
+├── po/                Translations
+├── proto/             ipc.proto, the schema between the daemon and the UI
+├── ui/                The Rust GTK 4 interface
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+└── LICENSE
+```
+
+---
+
+## Roadmap
+
+| Release | Focus |
+|---------|-------|
+| 0.2.0 | A chat as faithful as the phone's: edited and deleted messages, reaction notifications, forwarding |
+| 0.3.0 | More kinds of message: polls, contacts and locations, voice waveforms |
+| 0.4.0 | Managing chats: muted marks, archiving, muting, pinning and deleting |
+| 0.5.0 | Accounts and access: several accounts, linking by phone number, an application lock |
+
+See [`docs/roadmap.md`](docs/roadmap.md) for what is done and what each
+release holds, or the
+[milestones](https://github.com/MawCeron/Wassup/milestones) for progress.
+
+---
+
 ## Documentation
 
-- [Roadmap](docs/roadmap.md): what is done and what comes next.
-- [Development](docs/development.md): setup, configuration and how media works.
-- [Packaging](docs/packaging.md): building the RPM.
-- [Translating](docs/translating.md)
-- [IPC](docs/ipc.md): the protocol between the daemon and the UI.
-- [Performance](docs/performance.md): memory measurements.
-- [Visual identity](docs/visual-identity.md): icons and look.
-- [Contributing](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+| Resource | What it covers |
+|----------|----------------|
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
+| [docs/roadmap.md](docs/roadmap.md) | What is done and what comes next |
+| [docs/development.md](docs/development.md) | Setup, configuration and how media works |
+| [docs/packaging.md](docs/packaging.md) | Building the RPM and publishing a release |
+| [docs/translating.md](docs/translating.md) | Adding or updating a translation |
+| [docs/ipc.md](docs/ipc.md) | The protocol between the daemon and the UI |
+| [docs/performance.md](docs/performance.md) | Memory measurements |
+| [docs/visual-identity.md](docs/visual-identity.md) | Icons and look |
+
+---
+
+## Contributing
+
+Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). For anything
+larger than a fix, open an issue before writing code.
+
+---
+
+## License
+
+Distributed under the GPL-3.0-or-later license. See [LICENSE](LICENSE) for more
+information. The licenses of the code Wassup bundles are in its About dialog.
