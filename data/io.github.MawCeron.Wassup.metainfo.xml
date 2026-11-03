@@ -58,12 +58,13 @@
   <releases>
     <release version="0.1.1" date="2026-11-03">
       <description>
-        <p>Fixes:</p>
+        <p>RPMs for Fedora 45, and fixes:</p>
         <ul>
           <li>A reply being written is no longer lost when a new message arrives</li>
           <li>The open chat no longer gains an unread count from its own messages</li>
           <li>Notifications keep working after the session bus connection closes</li>
           <li>Chat locks and favorite stickers are recovered when their sync fails to verify</li>
+          <li>Upgrading the package restarts the daemon</li>
         </ul>
       </description>
     </release>

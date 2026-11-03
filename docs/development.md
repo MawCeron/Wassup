@@ -2,13 +2,15 @@
 
 ## Requirements
 
-Fedora 44 packages:
+Fedora 44 and 45 packages:
 
 ```sh
 sudo dnf install golang rust cargo rustfmt clippy protobuf-compiler gtk4-devel libadwaita-devel libwebp-devel fontconfig-devel
 ```
 
-Versions in use: Go 1.26, Rust 1.99, protoc 3.19, GTK 4.22, libadwaita 1.9.
+Versions in use on Fedora 44: Go 1.26, Rust 1.99, protoc 3.19, GTK 4.22,
+libadwaita 1.9. On Fedora 45: Go 1.27, Rust 1.99, protoc 33.5, GTK 4.24,
+libadwaita 1.10.
 The Fedora toolchains are used instead of `rustup` so development matches
 what the RPM is built with.
 

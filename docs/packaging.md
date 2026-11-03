@@ -94,9 +94,10 @@ copyright notice of its own.
 
 ## Releases
 
-Every push and pull request runs `.github/workflows/ci.yml` on Fedora:
-formatting, vet, lints and tests for both halves, and the translations and
-desktop metadata.
+Every push and pull request runs `.github/workflows/ci.yml` on Fedora 44 and
+45: formatting, vet, lints and tests for both halves, and the translations and
+desktop metadata. The job on Fedora 44 is named `check`, which the ruleset of
+`main` requires; the one on Fedora 45 does not block a merge.
 
 To publish a version:
 
@@ -106,7 +107,7 @@ To publish a version:
 2. Tag the commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
 `.github/workflows/release.yml` checks that the tag matches both versions,
-builds the RPM as above in a Fedora container, and creates a GitHub
-release with the RPM, the source RPM and both source tarballs. Running it
-by hand from the Actions tab builds everything without publishing, and
-keeps the RPMs as an artifact of the run.
+builds the RPM as above in a Fedora 44 container and in a Fedora 45 one, and
+creates a GitHub release with both RPMs, both source RPMs and the two source
+tarballs. Running it by hand from the Actions tab builds everything without
+publishing, and keeps the RPMs as artifacts of the run.
