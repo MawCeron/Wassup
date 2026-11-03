@@ -5,7 +5,8 @@
 
 Name:           wassup
 Version:        0.1.1
-Release:        1%{?dist}
+# No %{?dist}: one package for every Fedora release whose libraries it needs.
+Release:        1
 Summary:        Unofficial WhatsApp client for GNOME
 
 License:        GPL-3.0-or-later
@@ -120,6 +121,6 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/io.github.MawCeron.Wa
 - Keep notifications working after the session bus connection closes
 - Recover chat locks and favorite stickers when their sync fails to verify
 - Restart the daemon when the package is upgraded
-- Build for Fedora 45 as well as 44
+- Name the RPM without a Fedora release
 * Wed Oct 28 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.1.0-1
 - First release
