@@ -64,7 +64,7 @@
           <li>The open chat no longer gains an unread count from its own messages</li>
           <li>Notifications keep working after the session bus connection closes</li>
           <li>Chat locks and favorite stickers are recovered when their sync fails to verify</li>
-          <li>Upgrading the package restarts the daemon</li>
+          <li>Upgrading the package with dnf restarts the daemon</li>
         </ul>
       </description>
     </release>

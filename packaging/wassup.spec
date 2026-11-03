@@ -125,7 +125,7 @@ fi
 - Mark the open chat read while it is on screen
 - Keep notifications working after the session bus connection closes
 - Recover chat locks and favorite stickers when their sync fails to verify
-- Restart the daemon when the package is upgraded
+- Restart the daemon when the package is upgraded with dnf
 - Name the RPM without a Fedora release
 * Wed Oct 28 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.1.0-1
 - First release

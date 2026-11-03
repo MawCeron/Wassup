@@ -26,8 +26,9 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   fail to verify on the server, Wassup asks the phone for a good copy, so
   locked chats stay locked
   ([#38](https://github.com/MawCeron/Wassup/issues/38)).
-- Upgrading the package restarts the daemon, so the new one replaces the
-  running one.
+- Upgrading the package with `dnf` restarts the daemon, so the new one
+  replaces the running one. When GNOME Software installs the update, log out
+  and back in to start it.
 
 ## [0.1.0] - 2026-10-28
 
