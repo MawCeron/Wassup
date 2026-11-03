@@ -5,7 +5,7 @@
 
 Name:           wassup
 Version:        0.1.1
-# No %{?dist}: one package for every Fedora release whose libraries it needs.
+# No dist tag: one package for every Fedora release whose libraries it needs.
 Release:        1
 Summary:        Unofficial WhatsApp client for GNOME
 
