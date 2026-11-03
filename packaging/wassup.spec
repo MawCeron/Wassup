@@ -92,6 +92,11 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/io.github.MawCeron.Wa
 
 %post
 %systemd_user_post wassupd.socket wassupd.service
+# An upgrade runs the old package's postun, and 0.1.0 had no restart in it, so
+# the new package marks the restart too. Drop this once 0.1.0 is long gone.
+if [ $1 -ge 2 ] && [ -x /usr/lib/systemd/systemd-update-helper ]; then
+    /usr/lib/systemd/systemd-update-helper mark-restart-user-units wassupd.service || :
+fi
 
 %preun
 %systemd_user_preun wassupd.socket wassupd.service
