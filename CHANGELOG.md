@@ -6,6 +6,11 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A reply being written is no longer lost when a new message arrives in the
+  same chat ([#34](https://github.com/MawCeron/Wassup/issues/34)).
+
 ## [0.1.0] - 2026-10-28
 
 First release.

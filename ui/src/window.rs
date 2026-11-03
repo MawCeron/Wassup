@@ -2000,18 +2000,22 @@ impl Window {
     }
 
     fn open_chat(&self, chat: &ipc::Chat) {
+        let blocked = chat.locked && !self.restricted.get();
+        // Moving the open chat in the list selects it again; that must not
+        // drop a reply being written, a recording or the viewer.
+        if !blocked && self.current_chat.borrow().as_deref() == Some(chat.jid.as_str()) {
+            self.split.set_show_content(true);
+            return;
+        }
         self.asked_older.set(false);
         self.close_viewer();
         self.stop_recording(false);
         self.cancel_reply();
         self.search.bar.set_search_mode(false);
-        if chat.locked && !self.restricted.get() {
+        if blocked {
             return; // Only reachable through the restricted view.
         }
         self.split.set_show_content(true);
-        if self.current_chat.borrow().as_deref() == Some(chat.jid.as_str()) {
-            return;
-        }
         self.stop_audio();
         self.current_chat.replace(Some(chat.jid.clone()));
         self.content.set_title(&chat_title(chat));
