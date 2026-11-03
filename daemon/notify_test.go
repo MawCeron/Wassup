@@ -60,3 +60,35 @@ func TestLoadConfig(t *testing.T) {
 		t.Fatal("a misspelled option was silently ignored")
 	}
 }
+
+// A connection the bus closed is replaced, instead of failing every
+// notification until the daemon restarts.
+func TestNotifierReconnects(t *testing.T) {
+	if os.Getenv("DBUS_SESSION_BUS_ADDRESS") == "" {
+		t.Skip("no session bus")
+	}
+	n := newNotifier(false)
+	if n == nil {
+		t.Skip("cannot connect to the session bus")
+	}
+	first, err := n.connection()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if conn, err := n.connection(); err == nil {
+			conn.Close()
+		}
+	}()
+	first.Close() // As godbus does when reading from the bus fails.
+	second, err := n.connection()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second == first || !second.Connected() {
+		t.Fatal("closed connection not replaced")
+	}
+	if err := second.BusObject().Call("org.freedesktop.DBus.Peer.Ping", 0).Err; err != nil {
+		t.Fatal(err)
+	}
+}

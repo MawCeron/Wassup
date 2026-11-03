@@ -12,6 +12,8 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   same chat ([#34](https://github.com/MawCeron/Wassup/issues/34)).
 - The chat on screen no longer gains an unread count from the messages that
   arrive in it ([#31](https://github.com/MawCeron/Wassup/issues/31)).
+- Notifications keep working after the connection to the session bus closes
+  ([#40](https://github.com/MawCeron/Wassup/issues/40)).
 
 ## [0.1.0] - 2026-10-28
 

@@ -105,39 +105,73 @@ func saveConfig(configDir string, c config) error {
 // notifier shows desktop notifications through org.freedesktop.Notifications.
 // A nil notifier does nothing, so the daemon still runs without a session bus.
 type notifier struct {
-	conn        *dbus.Conn
-	bus         dbus.BusObject
 	hideContent atomic.Bool
+	notifyMu    sync.Mutex // One Notify at a time, so each replaces the last.
 	mu          sync.Mutex
+	conn        *dbus.Conn        // Opened again when the bus closes it.
 	ids         map[string]uint32 // Shown notification per chat, replaced by the next one.
 	tokens      map[uint32]string // Activation token sent just before a click.
 }
 
 func newNotifier(hideContent bool) *notifier {
-	conn, err := dbus.ConnectSessionBus()
-	if err != nil {
+	n := &notifier{ids: map[string]uint32{}, tokens: map[uint32]string{}}
+	n.hideContent.Store(hideContent)
+	if _, err := n.connection(); err != nil {
 		slog.Warn("notifications disabled: no session bus", "err", err)
 		return nil
 	}
-	n := &notifier{
-		conn:   conn,
-		bus:    conn.Object("org.freedesktop.Notifications", "/org/freedesktop/Notifications"),
-		ids:    map[string]uint32{},
-		tokens: map[uint32]string{},
+	return n
+}
+
+// connection returns the session bus connection, opening a new one when
+// the last one was closed: godbus closes it for good when reading from the
+// bus fails, and every call after that fails too.
+func (n *notifier) connection() (*dbus.Conn, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.conn != nil && n.conn.Connected() {
+		return n.conn, nil
 	}
-	n.hideContent.Store(hideContent)
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return nil, err
+	}
+	if n.conn != nil {
+		slog.Info("session bus connection opened again")
+		n.conn.Close()
+	}
+	n.conn = conn
 	err = conn.AddMatchSignal(
 		dbus.WithMatchObjectPath("/org/freedesktop/Notifications"),
 		dbus.WithMatchInterface("org.freedesktop.Notifications"),
 	)
 	if err != nil {
 		slog.Warn("notification clicks disabled", "err", err)
-		return n
+		return conn, nil
 	}
+	// Closed along with the connection, which ends listen.
 	signals := make(chan *dbus.Signal, 16)
 	conn.Signal(signals)
 	go n.listen(signals)
-	return n
+	return conn, nil
+}
+
+// call calls a method of the notification server, once more on a new
+// connection if the bus closed the one it had.
+func (n *notifier) call(method string, args ...any) *dbus.Call {
+	var call *dbus.Call
+	for range 2 {
+		conn, err := n.connection()
+		if err != nil {
+			return &dbus.Call{Err: err}
+		}
+		bus := conn.Object("org.freedesktop.Notifications", "/org/freedesktop/Notifications")
+		call = bus.Call("org.freedesktop.Notifications."+method, 0, args...)
+		if !errors.Is(call.Err, dbus.ErrClosed) {
+			break
+		}
+	}
+	return call
 }
 
 // listen opens the chat of a clicked notification in the UI.
@@ -180,8 +214,13 @@ func (n *notifier) openChat(account, chat, token string) {
 		platform["activation-token"] = dbus.MakeVariant(token)
 	}
 	param := dbus.MakeVariant(struct{ Account, Chat string }{account, chat})
-	ui := n.conn.Object(appID, dbus.ObjectPath("/"+strings.ReplaceAll(appID, ".", "/")))
-	err := ui.Call("org.freedesktop.Application.ActivateAction", 0,
+	conn, err := n.connection()
+	if err != nil {
+		slog.Warn("open chat in UI", "err", err)
+		return
+	}
+	ui := conn.Object(appID, dbus.ObjectPath("/"+strings.ReplaceAll(appID, ".", "/")))
+	err = ui.Call("org.freedesktop.Application.ActivateAction", 0,
 		"open-chat", []dbus.Variant{param}, platform).Err
 	if err != nil {
 		slog.Warn("open chat in UI", "err", err)
@@ -234,20 +273,25 @@ func (n *notifier) message(chat *ipc.Chat, msg *ipc.Message) {
 	}
 	title, body := notificationText(chat, msg, n.hideContent.Load())
 	key := chatKey(msg.AccountId, chat.Jid)
-	n.mu.Lock()
-	defer n.mu.Unlock()
 	hints := map[string]dbus.Variant{
 		"desktop-entry": dbus.MakeVariant(appID),
 		"category":      dbus.MakeVariant("im.received"),
 	}
+	n.notifyMu.Lock()
+	defer n.notifyMu.Unlock()
+	n.mu.Lock()
+	replaces := n.ids[key]
+	n.mu.Unlock()
 	var id uint32
-	err := n.bus.Call("org.freedesktop.Notifications.Notify", 0,
-		"Wassup", n.ids[key], "", title, body, []string{"default", "Open"}, hints, int32(-1)).Store(&id)
+	err := n.call("Notify", "Wassup", replaces, "", title, body,
+		[]string{"default", "Open"}, hints, int32(-1)).Store(&id)
 	if err != nil {
 		slog.Warn("notify", "err", err)
 		return
 	}
+	n.mu.Lock()
 	n.ids[key] = id
+	n.mu.Unlock()
 }
 
 // dismiss withdraws a chat's notification once the chat has been read.
@@ -261,6 +305,6 @@ func (n *notifier) dismiss(accountID, chatJID string) {
 	delete(n.ids, key)
 	n.mu.Unlock()
 	if ok {
-		n.bus.Call("org.freedesktop.Notifications.CloseNotification", 0, id)
+		n.call("CloseNotification", id)
 	}
 }
