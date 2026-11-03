@@ -41,10 +41,10 @@ It supports one account. What comes next is in
 ## Installation
 
 > [!NOTE]
-> Early development: RPMs are built for Fedora 44 and 45. Other
+> Early development: the first release is an RPM for Fedora. Other
 > distributions build it from source.
 
-Download the RPM for your Fedora release (`fc44` or `fc45` in its name) from the
+Download the RPM from the
 [releases page](https://github.com/MawCeron/Wassup/releases) and install it:
 
 ```sh

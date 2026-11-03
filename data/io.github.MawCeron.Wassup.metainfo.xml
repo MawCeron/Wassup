@@ -58,7 +58,7 @@
   <releases>
     <release version="0.1.1" date="2026-11-03">
       <description>
-        <p>RPMs for Fedora 45, and fixes:</p>
+        <p>Fixes:</p>
         <ul>
           <li>A reply being written is no longer lost when a new message arrives</li>
           <li>The open chat no longer gains an unread count from its own messages</li>

@@ -107,7 +107,12 @@ To publish a version:
 2. Tag the commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
 `.github/workflows/release.yml` checks that the tag matches both versions,
-builds the RPM as above in a Fedora 44 container and in a Fedora 45 one, and
-creates a GitHub release with both RPMs, both source RPMs and the two source
-tarballs. Running it by hand from the Actions tab builds everything without
-publishing, and keeps the RPMs as artifacts of the run.
+builds the RPM as above in a Fedora 44 container, and creates a GitHub
+release with the RPM, the source RPM and both source tarballs. Running it
+by hand from the Actions tab builds everything without publishing, and
+keeps the RPMs as an artifact of the run.
+
+The RPM carries no Fedora release in its name: it requires libraries by
+soname, so one build installs on every release that keeps those sonames. It
+is built on the oldest release supported, and CI on the newer one tells when a
+library changes its soname and a release needs its own build.

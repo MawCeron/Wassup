@@ -8,9 +8,11 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [0.1.1] - 2026-11-03
 
-### Added
+### Changed
 
-- RPMs for Fedora 45, built next to the ones for Fedora 44.
+- The RPM is named `wassup-VERSION-1.x86_64.rpm`, without the Fedora release
+  in it: one package serves the Fedora releases that keep the libraries it
+  needs.
 
 ### Fixed
 
