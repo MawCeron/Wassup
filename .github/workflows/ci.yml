@@ -1,5 +1,5 @@
-# Checks every push and pull request on Fedora, the only platform Wassup
-# targets, with the same packages it builds against.
+# Checks every push and pull request on the Fedora releases Wassup targets,
+# with the same packages it builds against.
 name: CI
 
 on:
@@ -12,8 +12,14 @@ permissions:
 
 jobs:
   check:
+    # Fedora 44 keeps the name `check`, which main's ruleset requires.
+    name: ${{ matrix.fedora == 44 && 'check' || format('check on Fedora {0}', matrix.fedora) }}
     runs-on: ubuntu-latest
-    container: registry.fedoraproject.org/fedora:44
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: [44, 45]
+    container: registry.fedoraproject.org/fedora:${{ matrix.fedora }}
     steps:
       - name: Install build dependencies
         run: >

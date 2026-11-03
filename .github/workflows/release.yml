@@ -1,6 +1,6 @@
 # Publishes a release when a version tag is pushed: the RPM and source RPM
-# for Fedora, and the source and vendored-dependency tarballs they are
-# built from. See docs/packaging.md.
+# for each Fedora release Wassup targets, and the source and vendored-dependency
+# tarballs they are built from. See docs/packaging.md.
 name: Release
 
 on:
@@ -13,14 +13,18 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
-    container: registry.fedoraproject.org/fedora:44
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: [44, 45]
+    container: registry.fedoraproject.org/fedora:${{ matrix.fedora }}
     steps:
       - name: Install build dependencies
         run: >
           dnf install -y --setopt=install_weak_deps=False
-          git gh rpm-build rpmdevtools golang cargo rust gtk4-devel
+          git rpm-build rpmdevtools golang cargo rust gtk4-devel
           libadwaita-devel libwebp-devel fontconfig-devel glib2-devel
           protobuf-compiler gettext desktop-file-utils appstream
           systemd-rpm-macros
@@ -43,21 +47,38 @@ jobs:
           packaging/tarballs.sh
           rpmbuild -ba packaging/wassup.spec
 
-      - name: Keep the trial build
-        if: github.event_name == 'workflow_dispatch'
+      - name: Keep the RPMs
         uses: actions/upload-artifact@v5
         with:
-          name: wassup-rpm
+          name: wassup-rpm-fedora-${{ matrix.fedora }}
           path: |
             ~/rpmbuild/RPMS/*/wassup-*.rpm
             ~/rpmbuild/SRPMS/wassup-*.src.rpm
 
+      # The sources are the same for every Fedora release: keep one copy.
+      - name: Keep the sources
+        if: matrix.fedora == 44
+        uses: actions/upload-artifact@v5
+        with:
+          name: wassup-sources
+          path: ~/rpmbuild/SOURCES/wassup-*.tar.*
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: assets
+          pattern: wassup-*
+          merge-multiple: true
+
       - name: Publish
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          find assets -type f | sort
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --title "Wassup ${GITHUB_REF_NAME#v}" --generate-notes \
-            ~/rpmbuild/RPMS/*/wassup-*.rpm ~/rpmbuild/SRPMS/wassup-*.src.rpm \
-            ~/rpmbuild/SOURCES/wassup-*.tar.*
+            $(find assets -type f)
