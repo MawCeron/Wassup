@@ -14,6 +14,10 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   arrive in it ([#31](https://github.com/MawCeron/Wassup/issues/31)).
 - Notifications keep working after the connection to the session bus closes
   ([#40](https://github.com/MawCeron/Wassup/issues/40)).
+- When the phone's chat locks, pinned and archived chats or favorite stickers
+  fail to verify on the server, Wassup asks the phone for a good copy, so
+  locked chats stay locked
+  ([#38](https://github.com/MawCeron/Wassup/issues/38)).
 
 ## [0.1.0] - 2026-10-28
 

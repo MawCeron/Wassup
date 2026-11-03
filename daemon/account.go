@@ -42,6 +42,8 @@ type account struct {
 	// let a later message overtake it.
 	sends     chan func()
 	downloads *downloads
+	// App state collections asked of the phone after failing to verify.
+	recoveries recoveries
 }
 
 // version is the release, matching ui/Cargo.toml; the phone shows it for

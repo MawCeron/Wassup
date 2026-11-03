@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MawCeron/Wassup/daemon/ipc"
+	"go.mau.fi/whatsmeow/appstate"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/encoding/protodelim"
@@ -214,6 +215,17 @@ func newDaemon(accounts []*account, notify *notifier) *daemon {
 				if chats := a.onHistory(context.Background(), e.Data); len(chats) > 0 {
 					d.broadcast(historyAdded(a.id, chats))
 				}
+			case *events.AppStateSyncError:
+				// Fetching again gets the same bad state; the phone has a good copy.
+				if errors.Is(e.Error, appstate.ErrMismatchingLTHash) {
+					go a.recoverAppState(context.Background(), e.Name)
+				}
+			case *events.AppStateSyncComplete:
+				// Every entry of the collection came as an AppState event first.
+				if e.Recovery {
+					a.log.Info("app state recovered", "patch", e.Name, "version", e.Version)
+				}
+				a.appStateReplayedWhole(context.Background(), e.Name)
 			case *events.AppState:
 				if chat := a.onAppState(context.Background(), e.Index, e.SyncActionValue); chat != nil {
 					d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})

@@ -202,31 +202,6 @@ func (a *account) onFavorite(ctx context.Context, id string, value *waSyncAction
 	a.fetchFavorite(id, action)
 }
 
-// appStateVersion is bumped whenever a new kind of app state entry is
-// handled, so the next connection replays the whole app state once to
-// learn what the phone already had.
-const appStateVersion = "2" // 1: favorite stickers. 2: chat locks.
-
-// resyncAppState replays the whole app state if this version has not yet.
-func (a *account) resyncAppState(ctx context.Context) {
-	var done string
-	a.db.QueryRowContext(ctx, `SELECT value FROM wassup_meta WHERE key = 'app_state_version'`).Scan(&done)
-	if done == appStateVersion {
-		return
-	}
-	for _, name := range appstate.AllPatchNames {
-		if err := a.client.FetchAppState(ctx, name, true, false); err != nil {
-			a.log.Warn("app state resync", "patch", name, "err", err)
-			return // Retried on the next connection.
-		}
-	}
-	var favorites, locked int
-	a.db.QueryRowContext(ctx, `SELECT count(*) FROM wassup_favorite_stickers`).Scan(&favorites)
-	a.db.QueryRowContext(ctx, `SELECT count(*) FROM wassup_locked_chats`).Scan(&locked)
-	a.log.Info("app state synced", "favorite_stickers", favorites, "locked_chat_ids", locked)
-	a.db.ExecContext(ctx, `INSERT OR REPLACE INTO wassup_meta (key, value) VALUES ('app_state_version', ?)`, appStateVersion)
-}
-
 // favoriteHash recovers the decrypted file's hash, which the sync carries
 // only as the favorite's id, base64 encoded.
 func favoriteHash(id string) ([]byte, error) {
