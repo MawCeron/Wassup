@@ -1076,7 +1076,10 @@ impl Window {
         let report = glib::clone!(
             #[weak]
             ui,
-            move || ui.report_active()
+            move || {
+                ui.report_active();
+                ui.read_if_on_screen();
+            }
         );
         ui.window.connect_is_active_notify({
             let report = report.clone();
@@ -1168,11 +1171,16 @@ impl Window {
         }
     }
 
+    /// Whether the window is focused and shows the conversation pane.
+    fn chat_on_screen(&self) -> bool {
+        let showing = !self.split.is_collapsed() || self.split.shows_content();
+        self.window.is_active() && showing
+    }
+
     /// Tells the daemon which chat is on screen, so it does not notify about it.
     fn report_active(&self) {
-        let showing = !self.split.is_collapsed() || self.split.shows_content();
         let (account_id, chat_jid) = match self.open_ids() {
-            Some(ids) if self.window.is_active() && showing => ids,
+            Some(ids) if self.chat_on_screen() => ids,
             _ => Default::default(),
         };
         let key = format!("{account_id}/{chat_jid}");
@@ -1990,6 +1998,25 @@ impl Window {
         self.chats.insert(pos, &glib::BoxedAnyObject::new(chat));
         self.reselect_current();
         self.show_restricted_entry();
+        self.read_if_on_screen();
+    }
+
+    /// Clears the open chat's unread count while the user can see it, so
+    /// messages arriving in it do not count as unread.
+    fn read_if_on_screen(&self) {
+        if !self.chat_on_screen() {
+            return;
+        }
+        let unread = self
+            .current_chat
+            .borrow()
+            .clone()
+            .and_then(|jid| self.position_of(&jid))
+            .and_then(|pos| self.chat_at(pos))
+            .is_some_and(|c| c.borrow::<ipc::Chat>().unread_count > 0);
+        if unread {
+            self.mark_read();
+        }
     }
 
     fn reselect_current(&self) {

@@ -10,6 +10,8 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 - A reply being written is no longer lost when a new message arrives in the
   same chat ([#34](https://github.com/MawCeron/Wassup/issues/34)).
+- The chat on screen no longer gains an unread count from the messages that
+  arrive in it ([#31](https://github.com/MawCeron/Wassup/issues/31)).
 
 ## [0.1.0] - 2026-10-28
 
