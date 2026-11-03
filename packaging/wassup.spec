@@ -95,6 +95,9 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/io.github.MawCeron.Wa
 %preun
 %systemd_user_preun wassupd.socket wassupd.service
 
+%postun
+%systemd_user_postun_with_restart wassupd.service
+
 %files -f %{name}.lang
 %license LICENSE NOTICE-twemoji-cbdt LICENSE-twemoji-cbdt-graphics
 %doc README.md
@@ -116,5 +119,7 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/io.github.MawCeron.Wa
 - Mark the open chat read while it is on screen
 - Keep notifications working after the session bus connection closes
 - Recover chat locks and favorite stickers when their sync fails to verify
+- Restart the daemon when the package is upgraded
+- Build for Fedora 45 as well as 44
 * Wed Oct 28 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.1.0-1
 - First release
