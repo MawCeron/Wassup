@@ -4,7 +4,7 @@
 %global font_version 17.0.3.1
 
 Name:           wassup
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        Unofficial WhatsApp client for GNOME
 
@@ -111,5 +111,10 @@ appstreamcli validate --no-net %{buildroot}%{_metainfodir}/io.github.MawCeron.Wa
 %{_datadir}/wassup
 
 %changelog
+* Tue Nov 03 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.1.1-1
+- Keep a reply being written when a new message arrives in the chat
+- Mark the open chat read while it is on screen
+- Keep notifications working after the session bus connection closes
+- Recover chat locks and favorite stickers when their sync fails to verify
 * Wed Oct 28 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.1.0-1
 - First release
