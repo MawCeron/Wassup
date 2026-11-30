@@ -57,17 +57,7 @@ func (a *account) revision(ctx context.Context, e *events.Message) (*ipc.Message
 		return nil, true, nil
 	}
 	if kind == waE2E.ProtocolMessage_REVOKE {
-		files := a.filesOnlyOf(ctx, chat, id)
-		_, err = a.db.ExecContext(ctx, `UPDATE wassup_messages
-			SET text = '', media = NULL, quote = NULL, link = NULL, deleted = 1
-			WHERE chat_jid = ? AND id = ?`, chat, id)
-		if err == nil {
-			for _, f := range files {
-				if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
-					a.log.Warn("delete media of a deleted message", "err", err)
-				}
-			}
-		}
+		err = a.markDeleted(ctx, chat, id)
 	} else {
 		text := messageText(&events.Message{Message: edited})
 		if text == "" {
@@ -80,6 +70,27 @@ func (a *account) revision(ctx context.Context, e *events.Message) (*ipc.Message
 	}
 	msg, err := a.message(ctx, chat, id)
 	return msg, true, err
+}
+
+// markDeleted records that a message was deleted for everyone: its content
+// goes, and so do the files it left in the cache.
+func (a *account) markDeleted(ctx context.Context, chat, id string) error {
+	files := a.filesOnlyOf(ctx, chat, id)
+	_, err := a.db.ExecContext(ctx, `UPDATE wassup_messages
+		SET text = '', media = NULL, quote = NULL, link = NULL, deleted = 1
+		WHERE chat_jid = ? AND id = ?`, chat, id)
+	if err == nil {
+		a.removeFiles(files)
+	}
+	return err
+}
+
+func (a *account) removeFiles(files []string) {
+	for _, f := range files {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			a.log.Warn("delete cached file", "err", err)
+		}
+	}
 }
 
 // setEdited gives a message its new text and marks it as edited. The old link
