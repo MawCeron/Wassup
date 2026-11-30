@@ -389,9 +389,7 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 			a.log.Error("change message", "id", e.Info.ID, "err", err)
 		} else if changed != nil {
 			d.broadcast(&ipc.Event{Kind: &ipc.Event_MessageChanged{MessageChanged: changed}})
-			if chat, err := a.scanChat(ctx, a.db.QueryRowContext(ctx, chatQuery+` WHERE jid = ?`, changed.ChatJid)); err == nil {
-				d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: a.named(ctx, chat)}})
-			}
+			d.broadcastChat(ctx, a, changed.ChatJid)
 		}
 		return
 	}
@@ -416,6 +414,13 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 	// A mention of the user notifies even in a chat the user muted, as on the phone.
 	if a.isNews(msg) && !d.isActive(chatKey(a.id, chat.Jid)) && (!a.muted(ctx, e.Info.Chat) || a.mentionsMe(e.Message)) {
 		d.notify.message(chat, msg)
+	}
+}
+
+// broadcastChat tells every UI how a chat is now, for its preview in the list.
+func (d *daemon) broadcastChat(ctx context.Context, a *account, chatJID string) {
+	if chat, err := a.scanChat(ctx, a.db.QueryRowContext(ctx, chatQuery+` WHERE jid = ?`, chatJID)); err == nil {
+		d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: a.named(ctx, chat)}})
 	}
 }
 
@@ -565,6 +570,17 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		} else {
 			ev.Kind = &ipc.Event_ReactionsChanged{ReactionsChanged: changed}
 			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+		}
+	case *ipc.Request_EditMessage:
+		r := k.EditMessage
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if changed, err := a.editMessage(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetText(), r.GetMentionedJids()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_MessageChanged{MessageChanged: changed}
+			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+			d.broadcastChat(context.Background(), a, changed.ChatJid)
 		}
 	case *ipc.Request_Quit:
 		ev.Kind = &ipc.Event_Ack{Ack: &ipc.Ack{}}
