@@ -262,6 +262,7 @@ func newDaemon(accounts []*account, notify *notifier) *daemon {
 			case *events.Message:
 				d.onMessage(a, e)
 			case *events.UndecryptableMessage:
+				a.undecrypted.remember(e.Info.Chat.String(), e.Info.ID, e.Info.Timestamp)
 				// WhatsApp does not send view-once media to linked devices,
 				// only this notice; show that the message exists.
 				if e.IsUnavailable && e.UnavailableType == events.UnavailableTypeViewOnce {
@@ -378,6 +379,11 @@ func viewOncePlaceholder() string { return tr("[View once] Open it on your phone
 // onMessage stores a message and tells the UIs and, if it is news, the user.
 func (d *daemon) onMessage(a *account, e *events.Message) {
 	ctx := context.Background()
+	// A message sent again after failing to decrypt arrives stamped with the
+	// time of the second delivery; it keeps the time of the first.
+	if sent, ok := a.undecrypted.take(e.Info.Chat.String(), e.Info.ID); ok {
+		e.Info.Timestamp = sent
+	}
 	if isEphemeralSetting(e.Message) {
 		a.setDisappearing(ctx, e.Info.Chat.String(), e.Message.GetProtocolMessage().GetEphemeralExpiration())
 		return

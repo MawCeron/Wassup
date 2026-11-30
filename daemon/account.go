@@ -44,6 +44,8 @@ type account struct {
 	downloads *downloads
 	// App state collections asked of the phone after failing to verify.
 	recoveries recoveries
+	// When the messages that failed to decrypt were sent.
+	undecrypted undecrypted
 }
 
 // version is the release, matching ui/Cargo.toml; the phone shows it for
