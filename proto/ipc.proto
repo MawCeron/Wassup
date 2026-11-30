@@ -32,6 +32,7 @@ message Request {
     LoadOlder load_older = 20;
     SetFavoriteSticker set_favorite_sticker = 21;
     ListParticipants list_participants = 22;
+    EditMessage edit_message = 23;
   }
 }
 
@@ -262,6 +263,18 @@ message React {
   string chat_jid = 2;
   string message_id = 3;
   string emoji = 4;
+}
+
+// Replaces the text of one of the user's own messages, which WhatsApp allows
+// for a while after sending. Answered with message_changed, which also goes to
+// every other UI.
+message EditMessage {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  string text = 4;
+  // Ids of the people mentioned in the new text, as in SendText.
+  repeated string mentioned_jids = 5;
 }
 
 // A message's reactions after someone reacted or took a reaction back.

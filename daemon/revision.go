@@ -73,20 +73,32 @@ func (a *account) revision(ctx context.Context, e *events.Message) (*ipc.Message
 		if text == "" {
 			return nil, true, nil
 		}
-		// The old link preview belongs to the old text.
-		_, err = a.db.ExecContext(ctx, `UPDATE wassup_messages SET text = ?, link = NULL, edited = 1
-			WHERE chat_jid = ? AND id = ? AND NOT deleted`, text, chat, id)
+		err = a.setEdited(ctx, chat, id, text)
 	}
 	if err != nil {
 		return nil, true, err
 	}
+	msg, err := a.message(ctx, chat, id)
+	return msg, true, err
+}
+
+// setEdited gives a message its new text and marks it as edited. The old link
+// preview belongs to the old text.
+func (a *account) setEdited(ctx context.Context, chat, id, text string) error {
+	_, err := a.db.ExecContext(ctx, `UPDATE wassup_messages SET text = ?, link = NULL, edited = 1
+		WHERE chat_jid = ? AND id = ? AND NOT deleted`, text, chat, id)
+	return err
+}
+
+// message reads one stored message, or nil when there is none.
+func (a *account) message(ctx context.Context, chat, id string) (*ipc.Message, error) {
 	msgs, err := a.queryMessages(ctx, chat, `
 		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted FROM wassup_messages
 		WHERE chat_jid = ? AND id = ?`, chat, id)
 	if err != nil || len(msgs) == 0 {
-		return nil, true, err
+		return nil, err
 	}
-	return msgs[0], true, nil
+	return msgs[0], nil
 }
 
 // mayRevise reports whether the sender of e may edit or delete the message
