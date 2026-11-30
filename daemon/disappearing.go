@@ -90,24 +90,7 @@ func (a *account) expire(ctx context.Context, now time.Time) (map[string][]strin
 			return nil, err
 		}
 		expired[chat] = append(expired[chat], id)
-		var preview waE2E.ExtendedTextMessage
-		if link != nil && proto.Unmarshal(link, &preview) == nil {
-			if path := a.thumbCachePath(preview.GetJPEGThumbnail()); path != "" {
-				files = append(files, path)
-			}
-		}
-		var quote ipc.Quote
-		if quoteBlob != nil && proto.Unmarshal(quoteBlob, &quote) == nil {
-			if path := a.thumbCachePath(quote.GetThumbnail()); path != "" {
-				files = append(files, path)
-			}
-		}
-		var m waE2E.Message
-		if blob != nil && proto.Unmarshal(blob, &m) == nil && m.GetStickerMessage() == nil {
-			if path := a.mediaPath(&m); path != "" {
-				files = append(files, path, a.thumbPath(&m))
-			}
-		}
+		files = append(files, a.cachedFiles(blob, link, quoteBlob)...)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -166,4 +149,30 @@ func (d *daemon) sweepExpired(ctx context.Context) {
 // disappearing timer, as one-to-one chats do.
 func isEphemeralSetting(m *waE2E.Message) bool {
 	return m.GetProtocolMessage().GetType() == waE2E.ProtocolMessage_EPHEMERAL_SETTING
+}
+
+// cachedFiles lists the files a message put in the cache: its media and the
+// video preview next to it, the preview of its link and the picture of its
+// quote. Stickers stay, as the picker and the favorites use them.
+func (a *account) cachedFiles(media, link, quote []byte) []string {
+	var files []string
+	var preview waE2E.ExtendedTextMessage
+	if link != nil && proto.Unmarshal(link, &preview) == nil {
+		if path := a.thumbCachePath(preview.GetJPEGThumbnail()); path != "" {
+			files = append(files, path)
+		}
+	}
+	var quoted ipc.Quote
+	if quote != nil && proto.Unmarshal(quote, &quoted) == nil {
+		if path := a.thumbCachePath(quoted.GetThumbnail()); path != "" {
+			files = append(files, path)
+		}
+	}
+	var m waE2E.Message
+	if media != nil && proto.Unmarshal(media, &m) == nil && m.GetStickerMessage() == nil {
+		if path := a.mediaPath(&m); path != "" {
+			files = append(files, path, a.thumbPath(&m))
+		}
+	}
+	return files
 }
