@@ -41,6 +41,10 @@ func (a *account) avatarPath(chatJID, id string) string {
 // fetchAvatar checks a chat's picture in the background and tells every UI
 // when a new one is cached.
 func (d *daemon) fetchAvatar(a *account, chatJID string) {
+	if jid, err := types.ParseJID(chatJID); err == nil && isChannel(jid) {
+		d.fetchChannel(a, jid)
+		return
+	}
 	a.inBackground("avatar/"+chatJID, func() {
 		ctx := context.Background()
 		changed, err := a.refreshAvatar(ctx, chatJID)
@@ -141,4 +145,71 @@ func (a *account) saveAvatar(url, dest string) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), dest)
+}
+
+// channelPictureHost serves the pictures of channels, which the server gives
+// as a path.
+const channelPictureHost = "https://mmg.whatsapp.net"
+
+// fetchChannel gives a channel the name and picture the server has, and
+// tells every UI when they changed. A profile picture request does not work
+// for channels, so they are read from the channel's info.
+func (d *daemon) fetchChannel(a *account, jid types.JID) {
+	a.inBackground("channel/"+jid.String(), func() {
+		ctx := context.Background()
+		if !a.client.IsLoggedIn() {
+			return
+		}
+		var name, known string
+		var checked int64
+		err := a.db.QueryRowContext(ctx, `SELECT name, avatar_id, avatar_checked_ms FROM wassup_chats WHERE jid = ?`,
+			jid.String()).Scan(&name, &known, &checked)
+		if err != nil {
+			return
+		}
+		cached := a.avatarPath(jid.String(), known)
+		if _, err := os.Stat(cached); err != nil {
+			known, cached = "", ""
+		}
+		if name != "" && time.Since(time.UnixMilli(checked)) < avatarRecheck && (known != "" || checked > 0) {
+			return
+		}
+		channel, err := a.client.GetNewsletterInfo(ctx, jid)
+		if err != nil {
+			a.log.Warn("channel info", "chat", jid, "err", err)
+			return
+		}
+		meta := channel.ThreadMeta
+		if name == "" {
+			name = meta.Name.Text
+		}
+		id := known
+		picture := meta.Preview
+		if picture.URL == "" && picture.DirectPath != "" {
+			picture.URL = channelPictureHost + picture.DirectPath
+		}
+		if picture.URL != "" && picture.ID != "" && picture.ID != known {
+			if err := a.saveAvatar(picture.URL, a.avatarPath(jid.String(), picture.ID)); err != nil {
+				a.log.Warn("channel picture", "chat", jid, "err", err)
+				return
+			}
+			id = picture.ID
+			if cached != "" {
+				os.Remove(cached)
+			}
+		} else if picture.ID == "" {
+			a.log.Debug("channel without picture", "chat", jid, "url", picture.URL != "", "path", picture.DirectPath != "")
+		}
+		if _, err := a.db.ExecContext(ctx, `UPDATE wassup_chats SET name = ?, avatar_id = ?, avatar_checked_ms = ? WHERE jid = ?`,
+			name, id, time.Now().UnixMilli(), jid.String()); err != nil {
+			a.log.Warn("channel info", "chat", jid, "err", err)
+			return
+		}
+		chat, err := a.scanChat(ctx, a.db.QueryRowContext(ctx, chatQuery+` WHERE jid = ?`, jid.String()))
+		if err != nil {
+			a.log.Warn("channel info", "chat", jid, "err", err)
+			return
+		}
+		d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: a.named(ctx, chat)}})
+	})
 }
