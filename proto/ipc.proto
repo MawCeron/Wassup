@@ -33,6 +33,7 @@ message Request {
     SetFavoriteSticker set_favorite_sticker = 21;
     ListParticipants list_participants = 22;
     EditMessage edit_message = 23;
+    DeleteMessage delete_message = 24;
   }
 }
 
@@ -275,6 +276,17 @@ message EditMessage {
   string text = 4;
   // Ids of the people mentioned in the new text, as in SendText.
   repeated string mentioned_jids = 5;
+}
+
+// Deletes a message. For everyone, it is the user's own and the others see it
+// deleted: answered with message_changed. For the user alone, it goes from
+// this account and the phone: answered with messages_expired, the event that
+// removes messages from the open chat. Either also goes to every other UI.
+message DeleteMessage {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  bool for_everyone = 4;
 }
 
 // A message's reactions after someone reacted or took a reaction back.

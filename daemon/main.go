@@ -261,6 +261,8 @@ func newDaemon(accounts []*account, notify *notifier) *daemon {
 				}
 			case *events.Message:
 				d.onMessage(a, e)
+			case *events.DeleteForMe:
+				d.onDeleteForMe(a, e)
 			case *events.UndecryptableMessage:
 				a.undecrypted.remember(e.Info.Chat.String(), e.Info.ID, e.Info.Timestamp)
 				// WhatsApp does not send view-once media to linked devices,
@@ -415,6 +417,23 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 	if a.isNews(msg) && !d.isActive(chatKey(a.id, chat.Jid)) && (!a.muted(ctx, e.Info.Chat) || a.mentionsMe(e.Message)) {
 		d.notify.message(chat, msg)
 	}
+}
+
+// onDeleteForMe removes a message the user deleted for themselves on the phone.
+func (d *daemon) onDeleteForMe(a *account, e *events.DeleteForMe) {
+	ctx := context.Background()
+	chat := e.ChatJID.String()
+	gone, err := a.removeMessage(ctx, chat, e.MessageID)
+	if err != nil {
+		a.log.Error("delete message", "id", e.MessageID, "err", err)
+	}
+	if !gone {
+		return
+	}
+	d.broadcast(&ipc.Event{Kind: &ipc.Event_MessagesExpired{MessagesExpired: &ipc.MessagesExpired{
+		AccountId: a.id, ChatJid: chat, MessageIds: []string{e.MessageID},
+	}}})
+	d.broadcastChat(ctx, a, chat)
 }
 
 // broadcastChat tells every UI how a chat is now, for its preview in the list.
@@ -581,6 +600,32 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 			ev.Kind = &ipc.Event_MessageChanged{MessageChanged: changed}
 			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
 			d.broadcastChat(context.Background(), a, changed.ChatJid)
+		}
+	case *ipc.Request_DeleteMessage:
+		r := k.DeleteMessage
+		a := d.find(r.GetAccountId())
+		ctx := context.Background()
+		switch {
+		case a == nil:
+			fail(errors.New("unknown account"))
+		case r.GetForEveryone():
+			if changed, err := a.deleteForEveryone(ctx, r.GetChatJid(), r.GetMessageId()); err != nil {
+				fail(err)
+			} else {
+				ev.Kind = &ipc.Event_MessageChanged{MessageChanged: changed}
+				d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+				d.broadcastChat(ctx, a, changed.ChatJid)
+			}
+		default:
+			if err := a.deleteForMe(ctx, r.GetChatJid(), r.GetMessageId()); err != nil {
+				fail(err)
+			} else {
+				ev.Kind = &ipc.Event_MessagesExpired{MessagesExpired: &ipc.MessagesExpired{
+					AccountId: a.id, ChatJid: r.GetChatJid(), MessageIds: []string{r.GetMessageId()},
+				}}
+				d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+				d.broadcastChat(ctx, a, r.GetChatJid())
+			}
 		}
 	case *ipc.Request_Quit:
 		ev.Kind = &ipc.Event_Ack{Ack: &ipc.Ack{}}
