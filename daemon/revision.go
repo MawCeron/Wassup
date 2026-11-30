@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 
 	"github.com/MawCeron/Wassup/daemon/ipc"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
+	"google.golang.org/protobuf/proto"
 )
 
 // revision applies an edit or a deletion for everyone to the message it
@@ -55,9 +57,17 @@ func (a *account) revision(ctx context.Context, e *events.Message) (*ipc.Message
 		return nil, true, nil
 	}
 	if kind == waE2E.ProtocolMessage_REVOKE {
+		files := a.filesOnlyOf(ctx, chat, id)
 		_, err = a.db.ExecContext(ctx, `UPDATE wassup_messages
 			SET text = '', media = NULL, quote = NULL, link = NULL, deleted = 1
 			WHERE chat_jid = ? AND id = ?`, chat, id)
+		if err == nil {
+			for _, f := range files {
+				if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+					a.log.Warn("delete media of a deleted message", "err", err)
+				}
+			}
+		}
 	} else {
 		text := messageText(&events.Message{Message: edited})
 		if text == "" {
@@ -106,4 +116,28 @@ func (a *account) sameUser(ctx context.Context, x, y types.JID) bool {
 		return j
 	}
 	return phone(x) == phone(y)
+}
+
+// filesOnlyOf lists the cached files that belong to this message alone. Files
+// are named after their content, so a media file that another stored message
+// has too is kept.
+func (a *account) filesOnlyOf(ctx context.Context, chat, id string) []string {
+	var media, link, quote []byte
+	err := a.db.QueryRowContext(ctx, `SELECT media, link, quote FROM wassup_messages WHERE chat_jid = ? AND id = ?`,
+		chat, id).Scan(&media, &link, &quote)
+	if err != nil {
+		return nil
+	}
+	var m waE2E.Message
+	if media != nil && proto.Unmarshal(media, &m) == nil {
+		file, _ := downloadable(&m)
+		var shared bool
+		err := a.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM wassup_messages
+			WHERE media IS NOT NULL AND instr(media, ?) > 0 AND NOT (chat_jid = ? AND id = ?))`,
+			file.GetFileSHA256(), chat, id).Scan(&shared)
+		if err != nil || shared {
+			media = nil
+		}
+	}
+	return a.cachedFiles(media, link, quote)
 }
