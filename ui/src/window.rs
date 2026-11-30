@@ -81,6 +81,8 @@ const CSS: &str = "
 .bubble.mine { background: color-mix(in srgb, var(--accent-bg-color) 35%, var(--card-bg-color)); }
 /* After .mine, which has the same weight: own stickers have no bubble either. */
 .bubble.sticker { background: none; padding: 0; }
+/* A message of one emoji, shown large like a sticker. */
+.big-emoji { font-size: 48px; }
 .composer { padding: 8px 10px; border-radius: 10px; background: var(--card-bg-color); outline: 0 solid transparent; outline-offset: -2px; }
 .composer textview { background: none; }
 /* The focus ring libadwaita draws on entries. */

@@ -651,6 +651,16 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             &accent_text_color(),
         ));
         text.set_visible(!msg.text.is_empty());
+        // One emoji alone is shown large, without a bubble, as a sticker is.
+        let big_emoji = msg.media.is_none()
+            && msg.quote.is_none()
+            && msg.link.is_none()
+            && is_single_emoji(&msg.text);
+        if big_emoji {
+            text.add_css_class("big-emoji");
+        } else {
+            text.remove_css_class("big-emoji");
+        }
         time.set_label(&time_of_day(msg.timestamp_ms));
         show_status(&status, msg.status());
         bound.borrow_mut().insert(
@@ -709,6 +719,9 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             bubble.remove_css_class("sticker");
             picture.remove_css_class("sticker-image");
             picture.add_css_class("media");
+            if big_emoji {
+                bubble.add_css_class("sticker");
+            }
         }
         if let Some(media) = msg.media.as_ref().filter(|_| is_video) {
             // Only the thumbnail: a video downloads when played, a GIF at once.
@@ -779,6 +792,119 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         }
     });
     factory
+}
+
+/// Whether a text is one emoji and nothing else: a pictograph, with the
+/// variation selector, skin tone or tag characters it takes, joined by
+/// zero width joiners; or a flag; or a keycap.
+fn is_single_emoji(text: &str) -> bool {
+    let chars: Vec<char> = text.trim().chars().collect();
+    let is_regional = |c: char| ('\u{1F1E6}'..='\u{1F1FF}').contains(&c);
+    match chars.as_slice() {
+        [] => return false,
+        [a, b] if is_regional(*a) && is_regional(*b) => return true,
+        [k @ ('0'..='9' | '#' | '*'), rest @ ..] => {
+            return matches!(rest, ['\u{20E3}'] | ['\u{FE0F}', '\u{20E3}']) && !k.is_alphabetic();
+        }
+        _ => {}
+    }
+    let mut i = 0;
+    loop {
+        let Some(next) = emoji_element(&chars, i) else {
+            return false;
+        };
+        i = next;
+        if chars.get(i) == Some(&'\u{200D}') {
+            i += 1;
+        } else {
+            return i == chars.len();
+        }
+    }
+}
+
+/// Where the emoji that starts at `i` ends, if one does.
+fn emoji_element(chars: &[char], i: usize) -> Option<usize> {
+    let base = *chars.get(i)?;
+    let mut end = i + 1;
+    let selector = chars.get(end) == Some(&'\u{FE0F}');
+    if selector {
+        end += 1;
+    }
+    let pictograph = match base as u32 {
+        0x1F300..=0x1FAFF if !('\u{1F1E6}'..='\u{1F1FF}').contains(&base) => true,
+        0x1F000..=0x1F2FF if !('\u{1F1E6}'..='\u{1F1FF}').contains(&base) => true,
+        // Below the astral planes, most pictographs are text unless they carry
+        // the variation selector; these show as emoji on their own.
+        0x231A..=0x231B
+        | 0x23E9..=0x23EC
+        | 0x23F0
+        | 0x23F3
+        | 0x25FD..=0x25FE
+        | 0x2614..=0x2615
+        | 0x2648..=0x2653
+        | 0x267F
+        | 0x2693
+        | 0x26A1
+        | 0x26AA..=0x26AB
+        | 0x26BD..=0x26BE
+        | 0x26C4..=0x26C5
+        | 0x26CE
+        | 0x26D4
+        | 0x26EA
+        | 0x26F2..=0x26F3
+        | 0x26F5
+        | 0x26FA
+        | 0x26FD
+        | 0x2705
+        | 0x270A..=0x270B
+        | 0x2728
+        | 0x274C
+        | 0x274E
+        | 0x2753..=0x2755
+        | 0x2757
+        | 0x2795..=0x2797
+        | 0x27B0
+        | 0x27BF
+        | 0x2B1B..=0x2B1C
+        | 0x2B50
+        | 0x2B55 => true,
+        0xA9
+        | 0xAE
+        | 0x203C
+        | 0x2049
+        | 0x2122
+        | 0x2139
+        | 0x2194..=0x21AA
+        | 0x231A..=0x23FF
+        | 0x24C2
+        | 0x25AA..=0x25FE
+        | 0x2600..=0x27BF
+        | 0x2934..=0x2935
+        | 0x2B05..=0x2B55
+        | 0x3030
+        | 0x303D
+        | 0x3297
+        | 0x3299 => selector,
+        _ => false,
+    };
+    if !pictograph {
+        return None;
+    }
+    if chars
+        .get(end)
+        .is_some_and(|c| ('\u{1F3FB}'..='\u{1F3FF}').contains(c))
+    {
+        end += 1;
+    }
+    // Subdivision flags: a tag sequence ending in the cancel tag.
+    let tags = chars[end..]
+        .iter()
+        .take_while(|c| ('\u{E0020}'..='\u{E007E}').contains(*c))
+        .count();
+    if tags > 0 && chars.get(end + tags) == Some(&'\u{E007F}') {
+        end += tags + 1;
+    }
+    Some(end)
 }
 
 /// Sizes a message's picture to width x height, at least and, through its
@@ -1115,6 +1241,47 @@ pub(super) fn show_avatar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_emoji_is_a_single_emoji() {
+        for text in [
+            "😀",
+            " 😀 ",
+            "❤️",
+            "👍🏽",
+            "👨‍👩‍👧‍👦",
+            "🏳️‍🌈",
+            "🇲🇽",
+            "1️⃣",
+            "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+            "✅",
+        ] {
+            assert!(is_single_emoji(text), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn anything_else_is_not() {
+        for text in [
+            "",
+            " ",
+            "a",
+            "hola",
+            "😀😀",
+            "😀 a",
+            "a😀",
+            "😀\n😀",
+            "1",
+            "#",
+            "©",
+            "❤",
+            "\u{FE0F}",
+            "🇲",
+            "😀\u{200D}",
+        ] {
+            assert!(!is_single_emoji(text), "{text:?}");
+        }
+    }
 
     #[test]
     fn days_are_named_relative_to_today() {
