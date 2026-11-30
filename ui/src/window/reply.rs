@@ -219,6 +219,33 @@ impl Window {
         content.append(&reactions);
         content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         content.append(&reply);
+        if !msg.deleted && !msg.text.is_empty() {
+            let copy = gtk::Button::builder()
+                .child(
+                    &adw::ButtonContent::builder()
+                        .icon_name("wassup-copy-symbolic")
+                        .label(gettext("Copy"))
+                        .halign(gtk::Align::Start)
+                        .build(),
+                )
+                .css_classes(["flat"])
+                .build();
+            copy.connect_clicked(glib::clone!(
+                #[weak(rename_to = ui)]
+                self,
+                #[weak]
+                popover,
+                #[strong]
+                msg,
+                move |_| {
+                    popover.popdown();
+                    ui.window
+                        .clipboard()
+                        .set_text(&message_plain(&msg.text, &msg.mentions));
+                }
+            ));
+            content.append(&copy);
+        }
         if can_edit(msg) {
             let edit = gtk::Button::builder()
                 .child(
