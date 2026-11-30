@@ -92,3 +92,22 @@ func TestNotifierReconnects(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReactionText(t *testing.T) {
+	chat := &ipc.Chat{Name: "Family", IsGroup: true}
+	target := &ipc.Message{FromMe: true, Text: "see <you>"}
+	title, body := reactionText(chat, target, "Ana & Co", "👍", false)
+	if title != "Family" || body != "Ana &amp; Co reacted 👍 to: see &lt;you&gt;" {
+		t.Fatalf("got %q / %q", title, body)
+	}
+	photo := &ipc.Message{FromMe: true, Media: &ipc.Media{Kind: ipc.MediaKind_MEDIA_KIND_IMAGE}}
+	if _, body := reactionText(chat, photo, "Ana", "❤️", false); body != "Ana reacted ❤️ to: Photo" {
+		t.Fatalf("photo body: %q", body)
+	}
+	if title, body := reactionText(chat, target, "Ana", "👍", true); title != "Family" || body != "New reaction" {
+		t.Fatalf("hidden content leaked: %q / %q", title, body)
+	}
+	if title, body := reactionText(&ipc.Chat{Name: "Secret", Locked: true}, target, "Ana", "👍", false); title != "Wassup" || body != "New reaction" {
+		t.Fatalf("locked chat leaked: %q / %q", title, body)
+	}
+}

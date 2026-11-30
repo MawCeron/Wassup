@@ -401,6 +401,7 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 	}
 	if changed := a.onReaction(ctx, e); changed != nil {
 		d.broadcast(&ipc.Event{Kind: &ipc.Event_ReactionsChanged{ReactionsChanged: changed}})
+		d.notifyReaction(ctx, a, e, changed)
 		return
 	}
 	msg, chat, err := a.saveMessage(ctx, e)
@@ -417,6 +418,36 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 	if a.isNews(msg) && !d.isActive(chatKey(a.id, chat.Jid)) && (!a.muted(ctx, e.Info.Chat) || a.mentionsMe(e.Message)) {
 		d.notify.message(chat, msg)
 	}
+}
+
+// notifyReaction tells the user about a reaction to one of their messages, as
+// a message would be: not from the backlog, not in a chat on screen, and not
+// in a muted one.
+func (d *daemon) notifyReaction(ctx context.Context, a *account, e *events.Message, r *ipc.ReactionsChanged) {
+	emoji := e.Message.GetReactionMessage().GetText()
+	since := a.connectedAt.Load()
+	if emoji == "" || e.Info.IsFromMe || since == 0 || e.Info.Timestamp.UnixMilli() < since {
+		return
+	}
+	if d.isActive(chatKey(a.id, r.ChatJid)) || a.muted(ctx, e.Info.Chat) {
+		return
+	}
+	target, err := a.message(ctx, r.ChatJid, r.MessageId)
+	if err != nil || target == nil || !target.FromMe {
+		return
+	}
+	chat, err := a.scanChat(ctx, a.db.QueryRowContext(ctx, chatQuery+` WHERE jid = ?`, r.ChatJid))
+	if err != nil {
+		return
+	}
+	who := a.contactName(ctx, e.Info.Sender)
+	if who == "" {
+		who = e.Info.PushName
+	}
+	if who == "" {
+		who = tr("Someone")
+	}
+	d.notify.reaction(a.named(ctx, chat), target, who, emoji)
 }
 
 // onDeleteForMe removes a message the user deleted for themselves on the phone.
