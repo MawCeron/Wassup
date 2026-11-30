@@ -310,16 +310,24 @@ func isChannel(jid types.JID) bool {
 	return jid.Server == types.NewsletterServer
 }
 
+// channelName asks the server for a channel's name.
+func (a *account) channelName(ctx context.Context, jid types.JID) (string, error) {
+	channel, err := a.client.GetNewsletterInfo(ctx, jid)
+	if err != nil {
+		return "", err
+	}
+	return channel.ThreadMeta.Name.Text, nil
+}
+
 // chatName looks up a display name for a chat seen for the first time.
 // For groups it also returns their disappearing timer.
 func (a *account) chatName(ctx context.Context, evt *events.Message) (string, uint32) {
 	if isChannel(evt.Info.Chat) {
-		channel, err := a.client.GetNewsletterInfo(ctx, evt.Info.Chat)
+		name, err := a.channelName(ctx, evt.Info.Chat)
 		if err != nil {
 			a.log.Warn("channel info", "chat", evt.Info.Chat, "err", err)
-			return "", 0
 		}
-		return channel.ThreadMeta.Name.Text, 0
+		return name, 0
 	}
 	if evt.Info.IsGroup {
 		group, err := a.client.GetGroupInfo(ctx, evt.Info.Chat)
