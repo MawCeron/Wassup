@@ -300,15 +300,21 @@ fn play_thumb(picture: &gtk::Picture) {
     });
 }
 
-fn stop_thumb(picture: &gtk::Picture) {
-    let key = picture.as_ptr() as usize;
-    let still = HOVERED.with(|h| match h.borrow_mut().take() {
-        Some((hovered, still)) if hovered == key => Some(still),
+/// Takes the image to put back when the pointer leaves thumbnail `key`, which
+/// is nothing when another thumbnail, or none, is the hovered one.
+fn leave<T>(hovered: &mut Option<(usize, T)>, key: usize) -> Option<T> {
+    match hovered.take() {
+        Some((current, still)) if current == key => Some(still),
         other => {
-            *h.borrow_mut() = other;
+            *hovered = other;
             None
         }
-    });
+    }
+}
+
+fn stop_thumb(picture: &gtk::Picture) {
+    let key = picture.as_ptr() as usize;
+    let still = HOVERED.with(|h| leave(&mut h.borrow_mut(), key));
     if let Some(still) = still {
         picture.set_paintable(still.as_ref());
     }
@@ -326,4 +332,19 @@ pub(super) fn show_thumb(picture: &gtk::Picture, path: &str) {
             picture.set_paintable(Some(&texture));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::leave;
+
+    #[test]
+    fn leaving_a_thumbnail_that_is_not_hovered_keeps_the_hovered_one() {
+        let mut hovered = Some((2, "still"));
+        assert_eq!(leave(&mut hovered, 1), None);
+        assert_eq!(hovered, Some((2, "still")));
+        assert_eq!(leave(&mut None::<(usize, &str)>, 1), None);
+        assert_eq!(leave(&mut hovered, 2), Some("still"));
+        assert_eq!(hovered, None);
+    }
 }
