@@ -214,6 +214,9 @@ pub struct Window {
     restricted: Rc<Cell<bool>>,
     chat_search: gtk::SearchEntry,
     chat_query: Rc<RefCell<String>>,
+    /// The kind of chat the chips above the list select.
+    chat_kind: Rc<Cell<ChatKind>>,
+    chat_kinds: adw::ToggleGroup,
     /// The chat list, or a message when the search matches nothing.
     sidebar_stack: gtk::Stack,
     chat_filter: gtk::CustomFilter,
@@ -336,12 +339,15 @@ impl Window {
         let restricted = Rc::new(Cell::new(false));
         // What is typed in the chat search, folded by search_key.
         let chat_query = Rc::new(RefCell::new(String::new()));
+        let chat_kind = Rc::new(Cell::new(ChatKind::All));
         let chat_filter = gtk::CustomFilter::new({
-            let (restricted, query) = (restricted.clone(), chat_query.clone());
+            let (restricted, query, kind) =
+                (restricted.clone(), chat_query.clone(), chat_kind.clone());
             move |item| {
                 let chat = item.downcast_ref::<glib::BoxedAnyObject>().unwrap();
                 let chat = chat.borrow::<ipc::Chat>();
                 chat.locked == restricted.get()
+                    && (restricted.get() || kind.get().shows(&chat))
                     && search_key(&chat_title(&chat)).contains(query.borrow().as_str())
             }
         });
@@ -399,6 +405,21 @@ impl Window {
             .margin_end(6)
             .margin_bottom(6)
             .build();
+        let chat_kinds = adw::ToggleGroup::builder()
+            .homogeneous(true)
+            .margin_start(6)
+            .margin_end(6)
+            .margin_bottom(6)
+            .build();
+        for (name, label) in [
+            ("all", gettext("All")),
+            ("unread", gettext("Unread")),
+            ("groups", gettext("Groups")),
+            ("channels", gettext("Channels")),
+        ] {
+            chat_kinds.add(adw::Toggle::builder().name(name).label(label).build());
+        }
+        chat_kinds.set_active_name(Some("all"));
         let no_chats_found = adw::StatusPage::builder()
             .icon_name("edit-find-symbolic")
             .title(gettext("No Chats Found"))
@@ -417,6 +438,7 @@ impl Window {
         let sidebar = adw::ToolbarView::new();
         sidebar.add_top_bar(&sidebar_header);
         sidebar.add_top_bar(&chat_search);
+        sidebar.add_top_bar(&chat_kinds);
         sidebar.set_content(Some(&sidebar_stack));
         let placeholder = adw::StatusPage::builder()
             .icon_name("chat-message-new-symbolic")
@@ -764,6 +786,8 @@ impl Window {
             restricted,
             chat_search,
             chat_query,
+            chat_kind,
+            chat_kinds,
             sidebar_stack,
             chat_filter,
             shown_chats,
@@ -894,6 +918,15 @@ impl Window {
             #[weak]
             ui,
             move |_| ui.ask_secret_code()
+        ));
+        ui.chat_kinds.connect_active_name_notify(glib::clone!(
+            #[weak]
+            ui,
+            move |group| {
+                let name = group.active_name().unwrap_or_default();
+                ui.chat_kind.set(ChatKind::from_name(&name));
+                ui.filter_chats(&ui.chat_search.text());
+            }
         ));
         ui.restricted_back.connect_clicked(glib::clone!(
             #[weak]
@@ -1494,7 +1527,9 @@ impl Window {
             (false, true) => gtk::FilterChange::LessStrict,
             _ => gtk::FilterChange::Different,
         });
-        let nothing = self.shown_chats.n_items() == 0 && !self.chat_query.borrow().is_empty();
+        let filtered =
+            !self.chat_query.borrow().is_empty() || self.chat_kind.get() != ChatKind::All;
+        let nothing = self.shown_chats.n_items() == 0 && filtered;
         self.sidebar_stack
             .set_visible_child_name(if nothing { "empty" } else { "chats" });
         self.reselect_current();
@@ -1892,6 +1927,7 @@ impl Window {
 
     fn enter_restricted(&self) {
         self.restricted.set(true);
+        self.chat_kinds.set_visible(false);
         self.chat_filter.changed(gtk::FilterChange::Different);
         self.restricted_back.set_visible(true);
         self.show_restricted_entry();
@@ -1903,6 +1939,7 @@ impl Window {
     /// Hides the locked chats again, closing one if it is open.
     fn leave_restricted(&self) {
         self.restricted.set(false);
+        self.chat_kinds.set_visible(true);
         self.chat_filter.changed(gtk::FilterChange::Different);
         self.restricted_back.set_visible(false);
         self.show_restricted_entry();
@@ -2545,6 +2582,41 @@ fn search_key(text: &str) -> String {
 }
 
 /// A chat's name, or its phone number when the name is unknown.
+/// Which chats the list shows: channels only in their own view.
+#[derive(Clone, Copy, PartialEq)]
+enum ChatKind {
+    All,
+    Unread,
+    Groups,
+    Channels,
+}
+
+impl ChatKind {
+    const NAMES: [(&'static str, ChatKind); 4] = [
+        ("all", ChatKind::All),
+        ("unread", ChatKind::Unread),
+        ("groups", ChatKind::Groups),
+        ("channels", ChatKind::Channels),
+    ];
+
+    fn from_name(name: &str) -> ChatKind {
+        Self::NAMES
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map_or(ChatKind::All, |(_, kind)| *kind)
+    }
+
+    fn shows(self, chat: &ipc::Chat) -> bool {
+        match self {
+            ChatKind::Channels => chat.is_channel,
+            _ if chat.is_channel => false,
+            ChatKind::All => true,
+            ChatKind::Unread => chat.unread_count > 0,
+            ChatKind::Groups => chat.is_group,
+        }
+    }
+}
+
 fn chat_title(chat: &ipc::Chat) -> String {
     if chat.name.is_empty() {
         user_label(&chat.jid)
