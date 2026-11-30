@@ -58,6 +58,8 @@ message Event {
     ReactionsChanged reactions_changed = 17;
     HistoryAdded history_added = 18;
     ParticipantList participants = 19;
+    // A message was edited or deleted; replaces the one with its id.
+    Message message_changed = 20;
   }
 }
 
@@ -216,6 +218,10 @@ message Message {
   repeated Reaction reactions = 13;
   // The people the text mentions whose name is known.
   repeated Mention mentions = 14;
+  // The sender changed the text after sending it.
+  bool edited = 15;
+  // The sender deleted it for everyone; the text and media are then empty.
+  bool deleted = 16;
 }
 
 // A mention in a message's text: WhatsApp writes it as "@" and the number of

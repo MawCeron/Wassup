@@ -384,6 +384,17 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 	if sent, ok := a.undecrypted.take(e.Info.Chat.String(), e.Info.ID); ok {
 		e.Info.Timestamp = sent
 	}
+	if changed, isRevision, err := a.revision(ctx, e); isRevision {
+		if err != nil {
+			a.log.Error("change message", "id", e.Info.ID, "err", err)
+		} else if changed != nil {
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_MessageChanged{MessageChanged: changed}})
+			if chat, err := a.scanChat(ctx, a.db.QueryRowContext(ctx, chatQuery+` WHERE jid = ?`, changed.ChatJid)); err == nil {
+				d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: a.named(ctx, chat)}})
+			}
+		}
+		return
+	}
 	if isEphemeralSetting(e.Message) {
 		a.setDisappearing(ctx, e.Info.Chat.String(), e.Message.GetProtocolMessage().GetEphemeralExpiration())
 		return

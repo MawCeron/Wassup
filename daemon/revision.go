@@ -1,0 +1,109 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/MawCeron/Wassup/daemon/ipc"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+)
+
+// revision applies an edit or a deletion for everyone to the message it
+// targets. It reports whether e was one of them, and returns the message as
+// it is now, or nil when it was not stored or the sender may not change it.
+func (a *account) revision(ctx context.Context, e *events.Message) (*ipc.Message, bool, error) {
+	var kind waE2E.ProtocolMessage_Type
+	var id string
+	var edited *waE2E.Message
+	if secret := e.Message.GetSecretEncryptedMessage(); secret != nil {
+		// An edit in the newer form: its content is encrypted with the secret
+		// of the message it edits.
+		if secret.GetSecretEncType() != waE2E.SecretEncryptedMessage_MESSAGE_EDIT {
+			return nil, false, nil
+		}
+		content, err := a.client.DecryptSecretEncryptedMessage(ctx, e)
+		if err != nil {
+			return nil, true, err
+		}
+		if inner := content.GetProtocolMessage(); inner != nil && inner.GetType() == waE2E.ProtocolMessage_MESSAGE_EDIT {
+			content = inner.GetEditedMessage()
+		}
+		kind, id, edited = waE2E.ProtocolMessage_MESSAGE_EDIT, secret.GetTargetMessageKey().GetID(), content
+	} else if pm := e.Message.GetProtocolMessage(); pm != nil && pm.Type != nil { // The zero value of the type is REVOKE.
+		kind, id, edited = pm.GetType(), pm.GetKey().GetID(), pm.GetEditedMessage()
+		if kind != waE2E.ProtocolMessage_REVOKE && kind != waE2E.ProtocolMessage_MESSAGE_EDIT {
+			return nil, false, nil
+		}
+	} else {
+		return nil, false, nil
+	}
+	chat := e.Info.Chat.String()
+	var sender string
+	var fromMe bool
+	err := a.db.QueryRowContext(ctx, `SELECT sender_jid, from_me FROM wassup_messages WHERE chat_jid = ? AND id = ?`,
+		chat, id).Scan(&sender, &fromMe)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, true, nil // Not here: older than the history, or never received.
+	} else if err != nil {
+		return nil, true, err
+	}
+	if !a.mayRevise(ctx, e, sender, fromMe, kind) {
+		a.log.Warn("change of a message by someone else", "chat", chat, "id", id)
+		return nil, true, nil
+	}
+	if kind == waE2E.ProtocolMessage_REVOKE {
+		_, err = a.db.ExecContext(ctx, `UPDATE wassup_messages
+			SET text = '', media = NULL, quote = NULL, link = NULL, deleted = 1
+			WHERE chat_jid = ? AND id = ?`, chat, id)
+	} else {
+		text := messageText(&events.Message{Message: edited})
+		if text == "" {
+			return nil, true, nil
+		}
+		// The old link preview belongs to the old text.
+		_, err = a.db.ExecContext(ctx, `UPDATE wassup_messages SET text = ?, link = NULL, edited = 1
+			WHERE chat_jid = ? AND id = ? AND NOT deleted`, text, chat, id)
+	}
+	if err != nil {
+		return nil, true, err
+	}
+	msgs, err := a.queryMessages(ctx, chat, `
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted FROM wassup_messages
+		WHERE chat_jid = ? AND id = ?`, chat, id)
+	if err != nil || len(msgs) == 0 {
+		return nil, true, err
+	}
+	return msgs[0], true, nil
+}
+
+// mayRevise reports whether the sender of e may edit or delete the message
+// stored as written by sender: its own author, or for a deletion, a group
+// admin, which the server marks.
+func (a *account) mayRevise(ctx context.Context, e *events.Message, sender string, fromMe bool, kind waE2E.ProtocolMessage_Type) bool {
+	if kind == waE2E.ProtocolMessage_REVOKE && e.Info.Edit == types.EditAttributeAdminRevoke {
+		return true
+	}
+	if fromMe || e.Info.IsFromMe {
+		return fromMe && e.Info.IsFromMe
+	}
+	jid, err := types.ParseJID(sender)
+	return err == nil && a.sameUser(ctx, jid, e.Info.Sender)
+}
+
+// sameUser reports whether two ids are one person, who can appear by phone
+// number or by hidden (LID) id.
+func (a *account) sameUser(ctx context.Context, x, y types.JID) bool {
+	phone := func(j types.JID) types.JID {
+		j = j.ToNonAD()
+		if j.Server == types.HiddenUserServer && a.client.Store.LIDs != nil {
+			if pn, err := a.client.Store.LIDs.GetPNForLID(ctx, j); err == nil && !pn.IsEmpty() {
+				return pn.ToNonAD()
+			}
+		}
+		return j
+	}
+	return phone(x) == phone(y)
+}
