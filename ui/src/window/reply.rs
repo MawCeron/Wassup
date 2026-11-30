@@ -159,6 +159,40 @@ impl Window {
             ));
             reactions.append(&button);
         }
+        // Any other emoji, from GTK's picker, built when first opened as the
+        // composer's is.
+        let more = gtk::MenuButton::builder()
+            .icon_name("wassup-react-symbolic")
+            .tooltip_text(gettext("More Reactions"))
+            .css_classes(["flat", "circular"])
+            .build();
+        more.set_create_popup_func(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            #[weak]
+            popover,
+            #[strong]
+            msg,
+            move |button| {
+                let chooser = gtk::EmojiChooser::new();
+                set_emoji_columns(chooser.upcast_ref(), EMOJI_COLUMNS);
+                chooser.connect_emoji_picked(glib::clone!(
+                    #[weak]
+                    ui,
+                    #[weak]
+                    popover,
+                    #[strong]
+                    msg,
+                    move |_, emoji| {
+                        popover.popdown();
+                        let mine = msg.reactions.iter().any(|r| r.mine && r.emoji == emoji);
+                        ui.react(&msg, if mine { "" } else { emoji });
+                    }
+                ));
+                button.set_popover(Some(&chooser));
+            }
+        ));
+        reactions.append(&more);
         let reply = gtk::Button::builder()
             .child(
                 &adw::ButtonContent::builder()
@@ -189,7 +223,7 @@ impl Window {
             let edit = gtk::Button::builder()
                 .child(
                     &adw::ButtonContent::builder()
-                        .icon_name("document-edit-symbolic")
+                        .icon_name("wassup-edit-symbolic")
                         .label(gettext("Edit"))
                         .halign(gtk::Align::Start)
                         .build(),
@@ -210,6 +244,29 @@ impl Window {
             ));
             content.append(&edit);
         }
+        let delete = gtk::Button::builder()
+            .child(
+                &adw::ButtonContent::builder()
+                    .icon_name("wassup-delete-symbolic")
+                    .label(gettext("Delete"))
+                    .halign(gtk::Align::Start)
+                    .build(),
+            )
+            .css_classes(["flat"])
+            .build();
+        delete.connect_clicked(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            #[weak]
+            popover,
+            #[strong]
+            msg,
+            move |_| {
+                popover.popdown();
+                ui.ask_delete(&msg);
+            }
+        ));
+        content.append(&delete);
         popover.set_child(Some(&content));
         popover.set_parent(bubble);
         popover.set_pointing_to(Some(&gdk::Rectangle::new(at.0 as i32, at.1 as i32, 1, 1)));
@@ -219,6 +276,61 @@ impl Window {
             glib::idle_add_local_once(move || popover.unparent());
         });
         popover.popup();
+    }
+
+    /// Asks how to delete a message: for everyone, which only the author's own
+    /// allow, or just for the user.
+    fn ask_delete(self: &Rc<Self>, msg: &ipc::Message) {
+        let dialog = adw::AlertDialog::builder()
+            .heading(gettext("Delete this message?"))
+            .close_response("cancel")
+            .build();
+        if msg.from_me && !msg.deleted {
+            dialog.add_response("everyone", &gettext("Delete for Everyone"));
+            dialog.set_response_appearance("everyone", adw::ResponseAppearance::Destructive);
+        }
+        dialog.add_response("me", &gettext("Delete for Me"));
+        dialog.add_response("cancel", &gettext("Cancel"));
+        dialog.connect_response(
+            None,
+            glib::clone!(
+                #[weak(rename_to = ui)]
+                self,
+                #[strong]
+                msg,
+                move |_, response| {
+                    if response != "everyone" && response != "me" {
+                        return;
+                    }
+                    ui.delete_message(&msg, response == "everyone");
+                }
+            ),
+        );
+        dialog.present(Some(&self.window));
+    }
+
+    fn delete_message(&self, msg: &ipc::Message, for_everyone: bool) {
+        let Some((account_id, chat_jid)) = self.open_ids() else {
+            return;
+        };
+        // A reply or an edit of the message goes with it.
+        let editing = self
+            .reply
+            .editing
+            .borrow()
+            .as_ref()
+            .map(|(id, _)| id.clone());
+        if self.reply.target.borrow().as_deref() == Some(msg.id.as_str())
+            || editing.as_deref() == Some(msg.id.as_str())
+        {
+            self.cancel_reply();
+        }
+        self.send(request::Kind::DeleteMessage(ipc::DeleteMessage {
+            account_id,
+            chat_jid,
+            message_id: msg.id.clone(),
+            for_everyone,
+        }));
     }
 
     fn react(&self, msg: &ipc::Message, emoji: &str) {
