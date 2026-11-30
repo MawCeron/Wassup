@@ -1379,8 +1379,10 @@ impl Window {
             let buffer = self.composer.buffer();
             // Put a failed message back so it can be sent again, unless the
             // user has already started a new one.
-            if !matches!(event.kind, Some(event::Kind::MessageReceived(_)))
-                && buffer.char_count() == 0
+            if !matches!(
+                event.kind,
+                Some(event::Kind::MessageReceived(_) | event::Kind::MessageChanged(_))
+            ) && buffer.char_count() == 0
             {
                 buffer.set_text(&text);
             }
@@ -2237,13 +2239,28 @@ impl Window {
         // The composer stays usable while sending: disabling it would move
         // the keyboard focus into the message list and scroll it.
         let (sent, mentioned_jids) = self.take_mentions(&text);
-        let request = request::Kind::SendText(ipc::SendText {
-            account_id,
-            chat_jid,
-            text: sent,
-            reply_to_id: self.reply.target.borrow().clone().unwrap_or_default(),
-            mentioned_jids,
-        });
+        let editing = self.reply.editing.borrow().clone();
+        let request = match editing {
+            // Nothing changed: leave the message as it is.
+            Some((_, original)) if original == text => {
+                self.cancel_reply();
+                return;
+            }
+            Some((message_id, _)) => request::Kind::EditMessage(ipc::EditMessage {
+                account_id,
+                chat_jid,
+                message_id,
+                text: sent,
+                mentioned_jids,
+            }),
+            None => request::Kind::SendText(ipc::SendText {
+                account_id,
+                chat_jid,
+                text: sent,
+                reply_to_id: self.reply.target.borrow().clone().unwrap_or_default(),
+                mentioned_jids,
+            }),
+        };
         if let Some(id) = self.send(request) {
             buffer.set_text("");
             self.cancel_reply();

@@ -14,6 +14,8 @@ pub(super) struct ReplyBar {
     close: gtk::Button,
     /// Id of the message being replied to.
     pub(super) target: RefCell<Option<String>>,
+    /// Id and text of the message being edited; the bar then serves for that.
+    pub(super) editing: RefCell<Option<(String, String)>>,
 }
 
 impl ReplyBar {
@@ -60,6 +62,7 @@ impl ReplyBar {
             text,
             close,
             target: RefCell::default(),
+            editing: RefCell::default(),
         }
     }
 }
@@ -78,6 +81,10 @@ impl Window {
 
     /// Shows the message being replied to above the composer.
     pub(super) fn start_reply(&self, msg: &ipc::Message) {
+        self.cancel_reply();
+        self.reply
+            .close
+            .set_tooltip_text(Some(&gettext("Cancel Reply")));
         self.reply.target.replace(Some(msg.id.clone()));
         self.reply.name.set_label(&sender_label(msg));
         self.reply.text.set_label(&summary(msg));
@@ -85,10 +92,34 @@ impl Window {
         self.composer.grab_focus();
     }
 
-    /// Drops the reply being written, if any; says whether there was one.
+    /// Puts a sent message in the composer to change its text.
+    pub(super) fn start_edit(&self, msg: &ipc::Message) {
+        self.cancel_reply();
+        self.reply
+            .editing
+            .replace(Some((msg.id.clone(), msg.text.clone())));
+        self.reply.name.set_label(&gettext("Edit Message"));
+        self.reply.text.set_label(&summary(msg));
+        self.reply
+            .close
+            .set_tooltip_text(Some(&gettext("Cancel Edit")));
+        self.reply.revealer.set_reveal_child(true);
+        let buffer = self.composer.buffer();
+        buffer.set_text(&msg.text);
+        buffer.place_cursor(&buffer.end_iter());
+        self.composer.grab_focus();
+    }
+
+    /// Drops the reply or the edit being written, if any; says whether there
+    /// was one. An edit takes its text out of the composer with it.
     pub(super) fn cancel_reply(&self) -> bool {
         self.reply.revealer.set_reveal_child(false);
-        self.reply.target.take().is_some()
+        let reply = self.reply.target.take().is_some();
+        let editing = self.reply.editing.take().is_some();
+        if editing {
+            self.composer.buffer().set_text("");
+        }
+        reply || editing
     }
 
     /// The menu of a message: quick reactions and Reply. `at` is where the
@@ -154,6 +185,31 @@ impl Window {
         content.append(&reactions);
         content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         content.append(&reply);
+        if can_edit(msg) {
+            let edit = gtk::Button::builder()
+                .child(
+                    &adw::ButtonContent::builder()
+                        .icon_name("document-edit-symbolic")
+                        .label(gettext("Edit"))
+                        .halign(gtk::Align::Start)
+                        .build(),
+                )
+                .css_classes(["flat"])
+                .build();
+            edit.connect_clicked(glib::clone!(
+                #[weak(rename_to = ui)]
+                self,
+                #[weak]
+                popover,
+                #[strong]
+                msg,
+                move |_| {
+                    popover.popdown();
+                    ui.start_edit(&msg);
+                }
+            ));
+            content.append(&edit);
+        }
         popover.set_child(Some(&content));
         popover.set_parent(bubble);
         popover.set_pointing_to(Some(&gdk::Rectangle::new(at.0 as i32, at.1 as i32, 1, 1)));
@@ -207,6 +263,23 @@ impl Window {
             show_reactions(&label, &changed.reactions);
         }
     }
+}
+
+/// How long after sending a message can be edited, as whatsmeow has it; the
+/// daemon enforces it, this only keeps the menu from offering a lost cause.
+const EDIT_WINDOW_MS: i64 = 20 * 60 * 1000;
+
+/// Whether a message can be edited: the user's own, text only, and recent.
+/// A mention shows a name the composer would turn into bare digits, so
+/// messages with one are left out.
+fn can_edit(msg: &ipc::Message) -> bool {
+    let age_ms = glib::real_time() / 1000 - msg.timestamp_ms;
+    msg.from_me
+        && !msg.deleted
+        && msg.media.is_none()
+        && msg.mentions.is_empty()
+        && !msg.text.is_empty()
+        && age_ms <= EDIT_WINDOW_MS
 }
 
 /// A message's reactions under its bubble: "❤️ 2 😂".
