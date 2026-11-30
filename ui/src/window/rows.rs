@@ -645,12 +645,22 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
                 );
             }
         }
-        text.set_markup(&message_markup(
-            &msg.text,
-            &msg.mentions,
-            &accent_text_color(),
-        ));
-        text.set_visible(!msg.text.is_empty());
+        if msg.deleted {
+            text.set_markup(&format!(
+                "<i>{}</i>",
+                glib::markup_escape_text(&gettext("This message was deleted"))
+            ));
+            text.add_css_class("dim-label");
+            text.set_visible(true);
+        } else {
+            text.remove_css_class("dim-label");
+            text.set_markup(&message_markup(
+                &msg.text,
+                &msg.mentions,
+                &accent_text_color(),
+            ));
+            text.set_visible(!msg.text.is_empty());
+        }
         // One emoji alone is shown large, without a bubble, as a sticker is.
         let big_emoji = msg.media.is_none()
             && msg.quote.is_none()
@@ -661,7 +671,11 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         } else {
             text.remove_css_class("big-emoji");
         }
-        time.set_label(&time_of_day(msg.timestamp_ms));
+        time.set_label(&if msg.edited {
+            format!("{} {}", gettext("Edited"), time_of_day(msg.timestamp_ms))
+        } else {
+            time_of_day(msg.timestamp_ms)
+        });
         show_status(&status, msg.status());
         bound.borrow_mut().insert(
             msg.id.clone(),

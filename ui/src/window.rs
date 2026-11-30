@@ -1436,6 +1436,7 @@ impl Window {
                 self.add_message(msg)
             }
             Some(event::Kind::MessageStatusChanged(change)) => self.update_status(change),
+            Some(event::Kind::MessageChanged(msg)) => self.message_changed(msg),
             Some(event::Kind::MediaReady(ready)) => self.media_ready(ready),
             Some(event::Kind::MessagesExpired(gone)) => self.remove_expired(gone),
             Some(event::Kind::Stickers(list)) => self.show_stickers(list.stickers),
@@ -2469,6 +2470,34 @@ impl Window {
                 .is_some_and(|item| gone.message_ids.contains(&item.borrow::<ipc::Message>().id));
             if hit {
                 self.messages.remove(pos);
+            }
+        }
+    }
+
+    /// Shows a message that was edited or deleted as it is now.
+    fn message_changed(&self, new: ipc::Message) {
+        let open = self.is_current(&new.account_id)
+            && self.current_chat.borrow().as_deref() == Some(new.chat_jid.as_str());
+        if !open {
+            return;
+        }
+        let playing = self.player.borrow().as_ref().map(|p| p.msg_id.clone());
+        if new.deleted && playing.as_deref() == Some(new.id.as_str()) {
+            self.stop_audio();
+        }
+        for pos in 0..self.messages.n_items() {
+            let Some(item) = self
+                .messages
+                .item(pos)
+                .and_downcast::<glib::BoxedAnyObject>()
+            else {
+                continue;
+            };
+            if item.borrow::<ipc::Message>().id == new.id {
+                // A new item, so the row is built again with what the message now says.
+                self.messages
+                    .splice(pos, 1, &[glib::BoxedAnyObject::new(new)]);
+                break;
             }
         }
     }
