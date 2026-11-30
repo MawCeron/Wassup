@@ -221,8 +221,6 @@ pub struct Window {
     sidebar_stack: gtk::Stack,
     chat_filter: gtk::CustomFilter,
     shown_chats: gtk::FilterListModel,
-    restricted_entry: gtk::Button,
-    restricted_back: gtk::Button,
     /// Id of the UnlockChats request awaiting its reply, or 0.
     unlock_request: Cell<u64>,
     /// Id of the GetSettings request that opens the preferences, or 0.
@@ -339,7 +337,7 @@ impl Window {
         let restricted = Rc::new(Cell::new(false));
         // What is typed in the chat search, folded by search_key.
         let chat_query = Rc::new(RefCell::new(String::new()));
-        let chat_kind = Rc::new(Cell::new(ChatKind::All));
+        let chat_kind = Rc::new(Cell::new(ChatKind::Chats));
         let chat_filter = gtk::CustomFilter::new({
             let (restricted, query, kind) =
                 (restricted.clone(), chat_query.clone(), chat_kind.clone());
@@ -365,12 +363,6 @@ impl Window {
         let sidebar_title = adw::WindowTitle::new(&gettext("Chats"), "");
         let sidebar_header = adw::HeaderBar::new();
         sidebar_header.set_title_widget(Some(&sidebar_title));
-        let restricted_back = gtk::Button::builder()
-            .icon_name("go-previous-symbolic")
-            .tooltip_text(gettext("Lock Restricted Chats"))
-            .visible(false)
-            .build();
-        sidebar_header.pack_start(&restricted_back);
         let menu = gio::Menu::new();
         menu.append(Some(&gettext("_Preferences")), Some("win.preferences"));
         menu.append(Some(&gettext("_Keyboard Shortcuts")), Some("win.shortcuts"));
@@ -383,21 +375,7 @@ impl Window {
                 .menu_model(&menu)
                 .build(),
         );
-        let restricted_entry = gtk::Button::builder()
-            .child(
-                &adw::ButtonContent::builder()
-                    .icon_name("wassup-lock-symbolic")
-                    .label(gettext("Restricted Chats"))
-                    .halign(gtk::Align::Start)
-                    .build(),
-            )
-            .css_classes(["flat"])
-            .margin_start(6)
-            .margin_end(6)
-            .visible(false)
-            .build();
         let chat_column = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        chat_column.append(&restricted_entry);
         chat_column.append(&chat_list);
         let chat_search = gtk::SearchEntry::builder()
             .placeholder_text(gettext("Search chats"))
@@ -411,15 +389,20 @@ impl Window {
             .margin_end(6)
             .margin_bottom(6)
             .build();
-        for (name, label) in [
-            ("all", gettext("All")),
-            ("unread", gettext("Unread")),
-            ("groups", gettext("Groups")),
-            ("channels", gettext("Channels")),
+        for (name, icon, tooltip) in [
+            ("chats", "wassup-chat-symbolic", gettext("Chats")),
+            ("groups", "wassup-group-chat-symbolic", gettext("Groups")),
+            ("channels", "wassup-channels-symbolic", gettext("Channels")),
         ] {
-            chat_kinds.add(adw::Toggle::builder().name(name).label(label).build());
+            chat_kinds.add(
+                adw::Toggle::builder()
+                    .name(name)
+                    .icon_name(icon)
+                    .tooltip(tooltip)
+                    .build(),
+            );
         }
-        chat_kinds.set_active_name(Some("all"));
+        chat_kinds.set_active_name(Some("chats"));
         let no_chats_found = adw::StatusPage::builder()
             .icon_name("edit-find-symbolic")
             .title(gettext("No Chats Found"))
@@ -791,8 +774,6 @@ impl Window {
             sidebar_stack,
             chat_filter,
             shown_chats,
-            restricted_entry,
-            restricted_back,
             unlock_request: Cell::new(0),
             settings_request: Cell::new(0),
             chats_loaded: Cell::new(false),
@@ -914,24 +895,25 @@ impl Window {
         ));
         ui.window.add_action(&search_messages);
         app.set_accels_for_action("win.search-messages", &["<Control><Shift>f"]);
-        ui.restricted_entry.connect_clicked(glib::clone!(
-            #[weak]
-            ui,
-            move |_| ui.ask_secret_code()
-        ));
         ui.chat_kinds.connect_active_name_notify(glib::clone!(
             #[weak]
             ui,
             move |group| {
                 let name = group.active_name().unwrap_or_default();
+                if name == "restricted" {
+                    if !ui.restricted.get() {
+                        // Back to the previous chip while the secret code is asked.
+                        group.set_active_name(Some(ui.chat_kind.get().name()));
+                        ui.ask_secret_code();
+                    }
+                    return;
+                }
+                if ui.restricted.get() {
+                    ui.leave_restricted();
+                }
                 ui.chat_kind.set(ChatKind::from_name(&name));
                 ui.filter_chats(&ui.chat_search.text());
             }
-        ));
-        ui.restricted_back.connect_clicked(glib::clone!(
-            #[weak]
-            ui,
-            move |_| ui.leave_restricted()
         ));
         ui.chat_selection.connect_selected_item_notify(glib::clone!(
             #[weak]
@@ -1403,7 +1385,7 @@ impl Window {
                     self.chats.append(&glib::BoxedAnyObject::new(chat));
                 }
                 self.reselect_current();
-                self.show_restricted_entry();
+                self.show_restricted_chip();
                 let restore = self.restore_chat.take();
                 if let Some(pos) = restore.and_then(|jid| self.shown_position(&jid)) {
                     self.chat_selection.set_selected(pos);
@@ -1527,8 +1509,8 @@ impl Window {
             (false, true) => gtk::FilterChange::LessStrict,
             _ => gtk::FilterChange::Different,
         });
-        let filtered =
-            !self.chat_query.borrow().is_empty() || self.chat_kind.get() != ChatKind::All;
+        let filtered = !self.chat_query.borrow().is_empty()
+            || (!self.restricted.get() && self.chat_kind.get() != ChatKind::Chats);
         let nothing = self.shown_chats.n_items() == 0 && filtered;
         self.sidebar_stack
             .set_visible_child_name(if nothing { "empty" } else { "chats" });
@@ -1546,15 +1528,24 @@ impl Window {
         })
     }
 
-    /// The entry to the restricted view shows while there are locked chats
-    /// and they are hidden.
-    fn show_restricted_entry(&self) {
+    /// The chip of the restricted view is there while there are locked chats.
+    fn show_restricted_chip(&self) {
         let any_locked = (0..self.chats.n_items()).any(|i| {
             self.chat_at(i)
                 .is_some_and(|c| c.borrow::<ipc::Chat>().locked)
         });
-        self.restricted_entry
-            .set_visible(any_locked && !self.restricted.get());
+        let chip = self.chat_kinds.toggle_by_name("restricted");
+        match (any_locked || self.restricted.get(), chip) {
+            (true, None) => self.chat_kinds.add(
+                adw::Toggle::builder()
+                    .name("restricted")
+                    .icon_name("wassup-lock-symbolic")
+                    .tooltip(gettext("Restricted Chats"))
+                    .build(),
+            ),
+            (false, Some(chip)) => self.chat_kinds.remove(&chip),
+            _ => {}
+        }
     }
 
     fn show_preferences(self: &Rc<Self>, settings: ipc::Settings) {
@@ -1927,10 +1918,9 @@ impl Window {
 
     fn enter_restricted(&self) {
         self.restricted.set(true);
-        self.chat_kinds.set_visible(false);
+        self.chat_kinds.set_active_name(Some("restricted"));
         self.chat_filter.changed(gtk::FilterChange::Different);
-        self.restricted_back.set_visible(true);
-        self.show_restricted_entry();
+        self.show_restricted_chip();
         self.sidebar_title.set_title(&gettext("Restricted Chats"));
         self.reselect_current();
         self.toast(&gettext("Restricted chats unlocked"));
@@ -1939,10 +1929,8 @@ impl Window {
     /// Hides the locked chats again, closing one if it is open.
     fn leave_restricted(&self) {
         self.restricted.set(false);
-        self.chat_kinds.set_visible(true);
         self.chat_filter.changed(gtk::FilterChange::Different);
-        self.restricted_back.set_visible(false);
-        self.show_restricted_entry();
+        self.show_restricted_chip();
         let name = self
             .account
             .borrow()
@@ -2034,7 +2022,7 @@ impl Window {
             .unwrap_or(self.chats.n_items());
         self.chats.insert(pos, &glib::BoxedAnyObject::new(chat));
         self.reselect_current();
-        self.show_restricted_entry();
+        self.show_restricted_chip();
         self.read_if_on_screen();
     }
 
@@ -2581,42 +2569,43 @@ fn search_key(text: &str) -> String {
         .collect()
 }
 
-/// A chat's name, or its phone number when the name is unknown.
 /// Which chats the list shows: channels only in their own view.
 #[derive(Clone, Copy, PartialEq)]
 enum ChatKind {
-    All,
-    Unread,
+    Chats,
     Groups,
     Channels,
 }
 
 impl ChatKind {
-    const NAMES: [(&'static str, ChatKind); 4] = [
-        ("all", ChatKind::All),
-        ("unread", ChatKind::Unread),
+    const NAMES: [(&'static str, ChatKind); 3] = [
+        ("chats", ChatKind::Chats),
         ("groups", ChatKind::Groups),
         ("channels", ChatKind::Channels),
     ];
+
+    fn name(self) -> &'static str {
+        Self::NAMES.iter().find(|(_, k)| *k == self).unwrap().0
+    }
 
     fn from_name(name: &str) -> ChatKind {
         Self::NAMES
             .iter()
             .find(|(n, _)| *n == name)
-            .map_or(ChatKind::All, |(_, kind)| *kind)
+            .map_or(ChatKind::Chats, |(_, kind)| *kind)
     }
 
     fn shows(self, chat: &ipc::Chat) -> bool {
         match self {
             ChatKind::Channels => chat.is_channel,
             _ if chat.is_channel => false,
-            ChatKind::All => true,
-            ChatKind::Unread => chat.unread_count > 0,
+            ChatKind::Chats => !chat.is_group,
             ChatKind::Groups => chat.is_group,
         }
     }
 }
 
+/// A chat's name, or its phone number when the name is unknown.
 fn chat_title(chat: &ipc::Chat) -> String {
     if chat.name.is_empty() {
         user_label(&chat.jid)
