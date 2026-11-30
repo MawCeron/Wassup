@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Wassup\n"
 "Report-Msgid-Bugs-To: https://github.com/MawCeron/Wassup/issues\n"
-"POT-Creation-Date: 2026-11-30 16:27-0600\n"
+"POT-Creation-Date: 2026-11-30 16:37-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,15 +18,19 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: daemon/main.go:377
+#: daemon/main.go:379
 msgid "[View once] Open it on your phone"
 msgstr ""
 
-#: daemon/main.go:639
+#: daemon/main.go:448
+msgid "Someone"
+msgstr ""
+
+#: daemon/main.go:715
 msgid "Wrong secret code"
 msgstr ""
 
-#: daemon/main.go:641
+#: daemon/main.go:717
 msgid "Set a secret code for locked chats on your phone first"
 msgstr ""
 
@@ -35,32 +39,40 @@ msgid "New message"
 msgstr ""
 
 #: daemon/notify.go:243 daemon/quote.go:91 ui/src/window/preview.rs:24
-#: ui/src/window/reply.rs:331 ui/src/window/rows.rs:701
+#: ui/src/window/reply.rs:443 ui/src/window/rows.rs:701
 #: ui/src/window/viewer.rs:30
 msgid "Photo"
 msgstr ""
 
-#: daemon/notify.go:244 daemon/quote.go:95 ui/src/window/reply.rs:333
+#: daemon/notify.go:244 daemon/quote.go:95 ui/src/window/reply.rs:445
 #: ui/src/window/rows.rs:699
 msgid "Sticker"
 msgstr ""
 
 #: daemon/notify.go:245 daemon/quote.go:103 ui/src/window.rs:527
-#: ui/src/window/reply.rs:334
+#: ui/src/window/reply.rs:446
 msgid "Document"
 msgstr ""
 
-#: daemon/notify.go:246 daemon/quote.go:100 ui/src/window/reply.rs:336
+#: daemon/notify.go:246 daemon/quote.go:100 ui/src/window/reply.rs:448
 msgid "Audio"
 msgstr ""
 
-#: daemon/notify.go:247 daemon/quote.go:93 ui/src/window/reply.rs:332
+#: daemon/notify.go:247 daemon/quote.go:93 ui/src/window/reply.rs:444
 #: ui/src/window/rows.rs:700
 msgid "Video"
 msgstr ""
 
-#: daemon/notify.go:250 daemon/quote.go:98 ui/src/window/reply.rs:335
+#: daemon/notify.go:250 daemon/quote.go:98 ui/src/window/reply.rs:447
 msgid "Voice message"
+msgstr ""
+
+#: daemon/notify.go:274 daemon/notify.go:278 daemon/notify.go:281
+msgid "New reaction"
+msgstr ""
+
+#: daemon/notify.go:288
+msgid "{name} reacted {emoji} to: {text}"
 msgstr ""
 
 #: daemon/quote.go:105
@@ -388,7 +400,7 @@ msgid ""
 "keep getting them, close the window instead."
 msgstr ""
 
-#: ui/src/window.rs:1793 ui/src/window.rs:1912
+#: ui/src/window.rs:1793 ui/src/window.rs:1912 ui/src/window/reply.rs:293
 msgid "Cancel"
 msgstr ""
 
@@ -587,14 +599,34 @@ msgid "React with {}"
 msgstr ""
 
 #: ui/src/window/reply.rs:166
+msgid "More Reactions"
+msgstr ""
+
+#: ui/src/window/reply.rs:200
 msgid "Reply"
 msgstr ""
 
-#: ui/src/window/reply.rs:193
+#: ui/src/window/reply.rs:227
 msgid "Edit"
 msgstr ""
 
-#: ui/src/window/reply.rs:319 ui/src/window/rows.rs:623
+#: ui/src/window/reply.rs:251
+msgid "Delete"
+msgstr ""
+
+#: ui/src/window/reply.rs:285
+msgid "Delete this message?"
+msgstr ""
+
+#: ui/src/window/reply.rs:289
+msgid "Delete for Everyone"
+msgstr ""
+
+#: ui/src/window/reply.rs:292
+msgid "Delete for Me"
+msgstr ""
+
+#: ui/src/window/reply.rs:431 ui/src/window/rows.rs:623
 #: ui/src/window/search.rs:136 ui/src/window/viewer.rs:181
 msgid "You"
 msgstr ""

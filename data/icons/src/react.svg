@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>React</title>
+  <mask id="m"><rect width="16" height="16" fill="#fff"/><rect x="10" y="0" width="6" height="6" fill="#000"/></mask>
+  <circle mask="url(#m)" cx="7" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="2"/>
+  <circle cx="5" cy="8" r="1" fill="currentColor"/><circle cx="9" cy="8" r="1" fill="currentColor"/>
+  <path d="M5 10.5 Q7 12 9 10.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
+  <path d="M12 1 H14 V2 H15 V4 H14 V5 H12 V4 H11 V2 H12Z" fill="currentColor"/>
+</svg>
