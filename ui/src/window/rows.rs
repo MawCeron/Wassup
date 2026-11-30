@@ -1021,28 +1021,48 @@ fn accent_text_color() -> String {
     )
 }
 
+/// The next mention in `rest`: where its "@" is, where its token ends and
+/// who it is. A mention is an "@" that starts a word, followed by a known
+/// number that ends there.
+fn find_mention<'a>(
+    rest: &str,
+    mentions: &'a [ipc::Mention],
+) -> Option<(usize, usize, &'a ipc::Mention)> {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    rest.match_indices('@').find_map(|(at, _)| {
+        if rest[..at].chars().next_back().is_some_and(word) {
+            return None;
+        }
+        let after = &rest[at + 1..];
+        let m = mentions
+            .iter()
+            .filter(|m| !m.token.is_empty() && after.starts_with(&m.token))
+            .max_by_key(|m| m.token.len())?;
+        let end = at + 1 + m.token.len();
+        (!rest[end..].chars().next().is_some_and(word)).then_some((at, end, m))
+    })
+}
+
+/// A message's text as it reads on screen, with each mention's name.
+pub(super) fn message_plain(text: &str, mentions: &[ipc::Mention]) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((at, end, mention)) = find_mention(rest, mentions) {
+        out += &rest[..at];
+        out += &format!("@{}", mention.name);
+        rest = &rest[end..];
+    }
+    out + rest
+}
+
 /// Message text as Pango markup: web addresses are links, and the mention of
 /// a person the daemon knows shows their name, in bold and in `color`, the
 /// accent. The rest is escaped.
 pub(super) fn message_markup(text: &str, mentions: &[ipc::Mention], color: &str) -> String {
-    let word = |c: char| c.is_alphanumeric() || c == '_';
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     loop {
-        // The next "@" that starts a word and is followed by a known number
-        // that ends there.
-        let found = rest.match_indices('@').find_map(|(at, _)| {
-            if rest[..at].chars().next_back().is_some_and(word) {
-                return None;
-            }
-            let after = &rest[at + 1..];
-            let m = mentions
-                .iter()
-                .filter(|m| !m.token.is_empty() && after.starts_with(&m.token))
-                .max_by_key(|m| m.token.len())?;
-            let end = at + 1 + m.token.len();
-            (!rest[end..].chars().next().is_some_and(word)).then_some((at, end, m))
-        });
+        let found = find_mention(rest, mentions);
         let Some((at, end, mention)) = found else {
             out += &linkify(rest);
             return out;
@@ -1255,6 +1275,21 @@ pub(super) fn show_avatar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_text_names_the_mentions() {
+        let ana = ipc::Mention {
+            token: "5215522222222".into(),
+            name: "Ana".into(),
+        };
+        let plain = |text| message_plain(text, std::slice::from_ref(&ana));
+        assert_eq!(plain("hola @5215522222222, ven"), "hola @Ana, ven");
+        assert_eq!(plain("@5215522222222"), "@Ana");
+        // Not a mention: inside a word, or of someone unknown.
+        assert_eq!(plain("a@5215522222222"), "a@5215522222222");
+        assert_eq!(plain("hola @5219999999999"), "hola @5219999999999");
+        assert_eq!(plain("sin menciones"), "sin menciones");
+    }
 
     #[test]
     fn one_emoji_is_a_single_emoji() {
