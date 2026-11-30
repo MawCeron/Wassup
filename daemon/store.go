@@ -236,12 +236,14 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 
 	// Resolved before the transaction: it may ask the server for a group name.
 	var known bool
-	err := a.db.QueryRowContext(ctx, `SELECT 1 FROM wassup_chats WHERE jid = ?`, msg.ChatJid).Scan(&known)
+	var storedName string
+	err := a.db.QueryRowContext(ctx, `SELECT 1, name FROM wassup_chats WHERE jid = ?`, msg.ChatJid).Scan(&known, &storedName)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, err
 	}
 	name, timer := "", uint32(0)
-	if !known {
+	// A channel stored before its name was looked up gets it now.
+	if !known || (isChannel(info.Chat) && storedName == "") {
 		name, timer = a.chatName(ctx, evt)
 	}
 	expiration := expirationOf(evt.Message)
@@ -260,6 +262,12 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 		VALUES (?, ?, ?, ?)`, msg.ChatJid, name, info.IsGroup, timer)
 	if err != nil {
 		return nil, nil, err
+	}
+	if known && name != "" {
+		if _, err := tx.ExecContext(ctx, `UPDATE wassup_chats SET name = ? WHERE jid = ? AND name = ''`,
+			name, msg.ChatJid); err != nil {
+			return nil, nil, err
+		}
 	}
 	if expiration > 0 {
 		if _, err := tx.ExecContext(ctx, `UPDATE wassup_chats SET disappearing_seconds = ? WHERE jid = ?`,
@@ -297,9 +305,22 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 	return msg, a.named(ctx, chat), nil
 }
 
+// isChannel reports whether a chat is a WhatsApp channel.
+func isChannel(jid types.JID) bool {
+	return jid.Server == types.NewsletterServer
+}
+
 // chatName looks up a display name for a chat seen for the first time.
 // For groups it also returns their disappearing timer.
 func (a *account) chatName(ctx context.Context, evt *events.Message) (string, uint32) {
+	if isChannel(evt.Info.Chat) {
+		channel, err := a.client.GetNewsletterInfo(ctx, evt.Info.Chat)
+		if err != nil {
+			a.log.Warn("channel info", "chat", evt.Info.Chat, "err", err)
+			return "", 0
+		}
+		return channel.ThreadMeta.Name.Text, 0
+	}
 	if evt.Info.IsGroup {
 		group, err := a.client.GetGroupInfo(ctx, evt.Info.Chat)
 		if err != nil {
@@ -359,7 +380,7 @@ func (a *account) contactName(ctx context.Context, user types.JID) string {
 // named refreshes a one-to-one chat's name from the contacts, which may
 // have learned it after the chat was stored.
 func (a *account) named(ctx context.Context, chat *ipc.Chat) *ipc.Chat {
-	if chat.IsGroup {
+	if chat.IsGroup || chat.IsChannel {
 		return chat
 	}
 	if jid, err := types.ParseJID(chat.Jid); err == nil {
@@ -400,6 +421,9 @@ func (a *account) scanChat(ctx context.Context, row interface{ Scan(...any) erro
 	if err := row.Scan(&c.Jid, &c.Name, &c.IsGroup, &c.UnreadCount, &c.LastMessageAtMs, &avatarID, &c.Locked,
 		&text, &fromMe, &sender, &status, &media); err != nil {
 		return nil, err
+	}
+	if jid, err := types.ParseJID(c.Jid); err == nil {
+		c.IsChannel = isChannel(jid)
 	}
 	if text.Valid {
 		c.LastMessage = a.namedMentions(ctx, lastMessageText(text.String, media))
