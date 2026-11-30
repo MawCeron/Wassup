@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>Chat</title>
+  <path d="M3 13 V5 A2 2 0 0 1 5 3 H11 A2 2 0 0 1 13 5 V9 A2 2 0 0 1 11 11 H6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
