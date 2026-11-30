@@ -65,6 +65,11 @@ fn check(
         return glib::ControlFlow::Break;
     };
     if media.is_prepared() {
+        // Now and then GTK's loop does not wrap: the clip stays on its last
+        // frame while it still says it is playing, and never ends.
+        if media.is_playing() && media.duration() > 0 && media.timestamp() >= media.duration() {
+            media.seek(0);
+        }
         if picture.is_mapped() && !media.is_playing() {
             media.play();
         } else if !picture.is_mapped() && media.is_playing() {
