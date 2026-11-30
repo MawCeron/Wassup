@@ -267,12 +267,47 @@ func notificationText(chat *ipc.Chat, msg *ipc.Message, hideContent bool) (title
 	return title, strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(body)
 }
 
+// reactionText builds the title and body for a reaction to one of the user's
+// messages, which is the target.
+func reactionText(chat *ipc.Chat, target *ipc.Message, who, emoji string, hideContent bool) (title, body string) {
+	if chat.Locked {
+		return "Wassup", tr("New reaction")
+	}
+	title = chat.Name
+	if title == "" {
+		title = tr("New reaction")
+	}
+	if hideContent {
+		return title, tr("New reaction")
+	}
+	_, preview := notificationText(chat, target, false) // Already safe as markup.
+	escape := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+	// TRANSLATORS: {name} is who reacted, {emoji} the reaction and {text} the
+	// message it was to, or Photo, Sticker and the like for one without text.
+	return title, strings.NewReplacer("{name}", escape.Replace(who), "{emoji}", emoji, "{text}", preview).
+		Replace(tr("{name} reacted {emoji} to: {text}"))
+}
+
 func (n *notifier) message(chat *ipc.Chat, msg *ipc.Message) {
 	if n == nil {
 		return
 	}
 	title, body := notificationText(chat, msg, n.hideContent.Load())
-	key := chatKey(msg.AccountId, chat.Jid)
+	n.show(msg.AccountId, chat.Jid, title, body)
+}
+
+// reaction notifies about someone's reaction to a message of the user.
+func (n *notifier) reaction(chat *ipc.Chat, target *ipc.Message, who, emoji string) {
+	if n == nil {
+		return
+	}
+	title, body := reactionText(chat, target, who, emoji, n.hideContent.Load())
+	n.show(target.AccountId, chat.Jid, title, body)
+}
+
+// show posts a chat's notification, in place of the one it already has.
+func (n *notifier) show(accountID, chatJID, title, body string) {
+	key := chatKey(accountID, chatJID)
 	hints := map[string]dbus.Variant{
 		"desktop-entry": dbus.MakeVariant(appID),
 		"category":      dbus.MakeVariant("im.received"),
