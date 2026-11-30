@@ -223,6 +223,9 @@ pub struct Window {
     shown_chats: gtk::FilterListModel,
     /// Id of the UnlockChats request awaiting its reply, or 0.
     unlock_request: Cell<u64>,
+    /// Locked chat to open once the secret code is accepted, as when its
+    /// notification is clicked.
+    unlock_open: RefCell<Option<String>>,
     /// Id of the GetSettings request that opens the preferences, or 0.
     settings_request: Cell<u64>,
     conn: RefCell<Option<ipc::Connection>>,
@@ -775,6 +778,7 @@ impl Window {
             chat_filter,
             shown_chats,
             unlock_request: Cell::new(0),
+            unlock_open: RefCell::new(None),
             settings_request: Cell::new(0),
             chats_loaded: Cell::new(false),
             current_chat: Rc::default(),
@@ -904,7 +908,7 @@ impl Window {
                     if !ui.restricted.get() {
                         // Back to the previous chip while the secret code is asked.
                         group.set_active_name(Some(ui.chat_kind.get().name()));
-                        ui.ask_secret_code();
+                        ui.ask_secret_code(None);
                     }
                     return;
                 }
@@ -1163,7 +1167,7 @@ impl Window {
     }
 
     /// Shows a chat, e.g. after a notification click.
-    pub fn show_chat(&self, account_id: &str, chat_jid: &str) {
+    pub fn show_chat(self: &Rc<Self>, account_id: &str, chat_jid: &str) {
         self.present();
         let other_account = self
             .account
@@ -1174,16 +1178,27 @@ impl Window {
             return; // TODO: switch account once the UI supports several.
         }
         match self.shown_position(chat_jid) {
-            Some(pos) => {
-                self.chat_selection.set_selected(pos);
-                self.split.set_show_content(true);
-                self.composer.grab_focus();
+            Some(pos) => self.show_listed(pos),
+            // Locked chats are out of the list until the secret code is given.
+            None if self.position_of(chat_jid).is_some_and(|pos| {
+                self.chat_at(pos)
+                    .is_some_and(|c| c.borrow::<ipc::Chat>().locked)
+            }) =>
+            {
+                self.ask_secret_code(Some(chat_jid.to_owned()));
             }
             // Chats are not loaded yet; open it when they are.
             None => {
                 self.restore_chat.replace(Some(chat_jid.to_owned()));
             }
         }
+    }
+
+    /// Opens the chat at a position of the list shown.
+    fn show_listed(&self, pos: u32) {
+        self.chat_selection.set_selected(pos);
+        self.split.set_show_content(true);
+        self.composer.grab_focus();
     }
 
     /// Whether the window is focused and shows the conversation pane.
@@ -1330,8 +1345,14 @@ impl Window {
         }
         if event.request_id != 0 && event.request_id == self.unlock_request.get() {
             self.unlock_request.set(0);
+            let open = self.unlock_open.take();
             match event.kind {
-                Some(event::Kind::Ack(_)) => self.enter_restricted(),
+                Some(event::Kind::Ack(_)) => {
+                    self.enter_restricted();
+                    if let Some(pos) = open.and_then(|jid| self.shown_position(&jid)) {
+                        self.show_listed(pos);
+                    }
+                }
                 Some(event::Kind::Error(e)) => {
                     // The daemon's errors are lowercase, Go style.
                     let mut chars = e.message.chars();
@@ -1866,7 +1887,8 @@ impl Window {
             .announce(&text, gtk::AccessibleAnnouncementPriority::Medium);
     }
 
-    fn ask_secret_code(self: &Rc<Self>) {
+    /// Asks for the secret code; `open` is a locked chat to show once it is accepted.
+    fn ask_secret_code(self: &Rc<Self>, open: Option<String>) {
         let code = gtk::PasswordEntry::builder()
             .show_peek_icon(true)
             .placeholder_text(gettext("Secret code"))
@@ -1900,6 +1922,7 @@ impl Window {
                 #[weak]
                 code,
                 move |_, _| {
+                    let open = open.clone();
                     let Some(account) = ui.account.borrow().as_ref().map(|a| a.id.clone()) else {
                         return;
                     };
@@ -1909,6 +1932,7 @@ impl Window {
                     });
                     if let Some(id) = ui.send(request) {
                         ui.unlock_request.set(id);
+                        ui.unlock_open.replace(open);
                     }
                 }
             ),
