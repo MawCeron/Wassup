@@ -607,6 +607,7 @@ type Event struct {
 	//	*Event_ReactionsChanged
 	//	*Event_HistoryAdded
 	//	*Event_Participants
+	//	*Event_MessageChanged
 	Kind          isEvent_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -818,6 +819,15 @@ func (x *Event) GetParticipants() *ParticipantList {
 	return nil
 }
 
+func (x *Event) GetMessageChanged() *Message {
+	if x != nil {
+		if x, ok := x.Kind.(*Event_MessageChanged); ok {
+			return x.MessageChanged
+		}
+	}
+	return nil
+}
+
 type isEvent_Kind interface {
 	isEvent_Kind()
 }
@@ -894,6 +904,11 @@ type Event_Participants struct {
 	Participants *ParticipantList `protobuf:"bytes,19,opt,name=participants,proto3,oneof"`
 }
 
+type Event_MessageChanged struct {
+	// A message was edited or deleted; replaces the one with its id.
+	MessageChanged *Message `protobuf:"bytes,20,opt,name=message_changed,json=messageChanged,proto3,oneof"`
+}
+
 func (*Event_Error) isEvent_Kind() {}
 
 func (*Event_Accounts) isEvent_Kind() {}
@@ -929,6 +944,8 @@ func (*Event_ReactionsChanged) isEvent_Kind() {}
 func (*Event_HistoryAdded) isEvent_Kind() {}
 
 func (*Event_Participants) isEvent_Kind() {}
+
+func (*Event_MessageChanged) isEvent_Kind() {}
 
 type ListAccounts struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1955,7 +1972,11 @@ type Message struct {
 	// Emoji reactions, grouped, most used first.
 	Reactions []*Reaction `protobuf:"bytes,13,rep,name=reactions,proto3" json:"reactions,omitempty"`
 	// The people the text mentions whose name is known.
-	Mentions      []*Mention `protobuf:"bytes,14,rep,name=mentions,proto3" json:"mentions,omitempty"`
+	Mentions []*Mention `protobuf:"bytes,14,rep,name=mentions,proto3" json:"mentions,omitempty"`
+	// The sender changed the text after sending it.
+	Edited bool `protobuf:"varint,15,opt,name=edited,proto3" json:"edited,omitempty"`
+	// The sender deleted it for everyone; the text and media are then empty.
+	Deleted       bool `protobuf:"varint,16,opt,name=deleted,proto3" json:"deleted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2086,6 +2107,20 @@ func (x *Message) GetMentions() []*Mention {
 		return x.Mentions
 	}
 	return nil
+}
+
+func (x *Message) GetEdited() bool {
+	if x != nil {
+		return x.Edited
+	}
+	return false
+}
+
+func (x *Message) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
 }
 
 // A mention in a message's text: WhatsApp writes it as "@" and the number of
@@ -3973,7 +4008,7 @@ const file_ipc_proto_rawDesc = "" +
 	"load_older\x18\x14 \x01(\v2\x18.wassup.ipc.v1.LoadOlderH\x00R\tloadOlder\x12U\n" +
 	"\x14set_favorite_sticker\x18\x15 \x01(\v2!.wassup.ipc.v1.SetFavoriteStickerH\x00R\x12setFavoriteSticker\x12N\n" +
 	"\x11list_participants\x18\x16 \x01(\v2\x1f.wassup.ipc.v1.ListParticipantsH\x00R\x10listParticipantsB\x06\n" +
-	"\x04kind\"\x8e\t\n" +
+	"\x04kind\"\xd1\t\n" +
 	"\x05Event\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\x04R\trequestId\x12,\n" +
@@ -3997,7 +4032,8 @@ const file_ipc_proto_rawDesc = "" +
 	"\bsettings\x18\x10 \x01(\v2\x17.wassup.ipc.v1.SettingsH\x00R\bsettings\x12N\n" +
 	"\x11reactions_changed\x18\x11 \x01(\v2\x1f.wassup.ipc.v1.ReactionsChangedH\x00R\x10reactionsChanged\x12B\n" +
 	"\rhistory_added\x18\x12 \x01(\v2\x1b.wassup.ipc.v1.HistoryAddedH\x00R\fhistoryAdded\x12D\n" +
-	"\fparticipants\x18\x13 \x01(\v2\x1e.wassup.ipc.v1.ParticipantListH\x00R\fparticipantsB\x06\n" +
+	"\fparticipants\x18\x13 \x01(\v2\x1e.wassup.ipc.v1.ParticipantListH\x00R\fparticipants\x12A\n" +
+	"\x0fmessage_changed\x18\x14 \x01(\v2\x16.wassup.ipc.v1.MessageH\x00R\x0emessageChangedB\x06\n" +
 	"\x04kind\"\x0e\n" +
 	"\fListAccounts\"*\n" +
 	"\tListChats\x12\x1d\n" +
@@ -4077,7 +4113,7 @@ const file_ipc_proto_rawDesc = "" +
 	"lastStatus\x12(\n" +
 	"\x10last_sender_name\x18\f \x01(\tR\x0elastSenderName\x12\x1d\n" +
 	"\n" +
-	"is_channel\x18\r \x01(\bR\tisChannel\"\x8c\x04\n" +
+	"is_channel\x18\r \x01(\bR\tisChannel\"\xbe\x04\n" +
 	"\aMessage\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
@@ -4096,7 +4132,9 @@ const file_ipc_proto_rawDesc = "" +
 	"\x05quote\x18\v \x01(\v2\x14.wassup.ipc.v1.QuoteR\x05quote\x12.\n" +
 	"\x04link\x18\f \x01(\v2\x1a.wassup.ipc.v1.LinkPreviewR\x04link\x125\n" +
 	"\treactions\x18\r \x03(\v2\x17.wassup.ipc.v1.ReactionR\treactions\x122\n" +
-	"\bmentions\x18\x0e \x03(\v2\x16.wassup.ipc.v1.MentionR\bmentions\"3\n" +
+	"\bmentions\x18\x0e \x03(\v2\x16.wassup.ipc.v1.MentionR\bmentions\x12\x16\n" +
+	"\x06edited\x18\x0f \x01(\bR\x06edited\x12\x18\n" +
+	"\adeleted\x18\x10 \x01(\bR\adeleted\"3\n" +
 	"\aMention\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"J\n" +
@@ -4382,28 +4420,29 @@ var file_ipc_proto_depIdxs = []int32{
 	28, // 36: wassup.ipc.v1.Event.reactions_changed:type_name -> wassup.ipc.v1.ReactionsChanged
 	26, // 37: wassup.ipc.v1.Event.history_added:type_name -> wassup.ipc.v1.HistoryAdded
 	39, // 38: wassup.ipc.v1.Event.participants:type_name -> wassup.ipc.v1.ParticipantList
-	20, // 39: wassup.ipc.v1.AccountList.accounts:type_name -> wassup.ipc.v1.Account
-	21, // 40: wassup.ipc.v1.ChatList.chats:type_name -> wassup.ipc.v1.Chat
-	22, // 41: wassup.ipc.v1.MessageList.messages:type_name -> wassup.ipc.v1.Message
-	0,  // 42: wassup.ipc.v1.Account.state:type_name -> wassup.ipc.v1.ConnectionState
-	2,  // 43: wassup.ipc.v1.Chat.last_status:type_name -> wassup.ipc.v1.MessageStatus
-	2,  // 44: wassup.ipc.v1.Message.status:type_name -> wassup.ipc.v1.MessageStatus
-	31, // 45: wassup.ipc.v1.Message.media:type_name -> wassup.ipc.v1.Media
-	30, // 46: wassup.ipc.v1.Message.quote:type_name -> wassup.ipc.v1.Quote
-	29, // 47: wassup.ipc.v1.Message.link:type_name -> wassup.ipc.v1.LinkPreview
-	24, // 48: wassup.ipc.v1.Message.reactions:type_name -> wassup.ipc.v1.Reaction
-	23, // 49: wassup.ipc.v1.Message.mentions:type_name -> wassup.ipc.v1.Mention
-	24, // 50: wassup.ipc.v1.ReactionsChanged.reactions:type_name -> wassup.ipc.v1.Reaction
-	1,  // 51: wassup.ipc.v1.Media.kind:type_name -> wassup.ipc.v1.MediaKind
-	35, // 52: wassup.ipc.v1.StickerList.stickers:type_name -> wassup.ipc.v1.Sticker
-	40, // 53: wassup.ipc.v1.ParticipantList.participants:type_name -> wassup.ipc.v1.Participant
-	45, // 54: wassup.ipc.v1.SetSettings.settings:type_name -> wassup.ipc.v1.Settings
-	2,  // 55: wassup.ipc.v1.MessageStatusChanged.status:type_name -> wassup.ipc.v1.MessageStatus
-	56, // [56:56] is the sub-list for method output_type
-	56, // [56:56] is the sub-list for method input_type
-	56, // [56:56] is the sub-list for extension type_name
-	56, // [56:56] is the sub-list for extension extendee
-	0,  // [0:56] is the sub-list for field type_name
+	22, // 39: wassup.ipc.v1.Event.message_changed:type_name -> wassup.ipc.v1.Message
+	20, // 40: wassup.ipc.v1.AccountList.accounts:type_name -> wassup.ipc.v1.Account
+	21, // 41: wassup.ipc.v1.ChatList.chats:type_name -> wassup.ipc.v1.Chat
+	22, // 42: wassup.ipc.v1.MessageList.messages:type_name -> wassup.ipc.v1.Message
+	0,  // 43: wassup.ipc.v1.Account.state:type_name -> wassup.ipc.v1.ConnectionState
+	2,  // 44: wassup.ipc.v1.Chat.last_status:type_name -> wassup.ipc.v1.MessageStatus
+	2,  // 45: wassup.ipc.v1.Message.status:type_name -> wassup.ipc.v1.MessageStatus
+	31, // 46: wassup.ipc.v1.Message.media:type_name -> wassup.ipc.v1.Media
+	30, // 47: wassup.ipc.v1.Message.quote:type_name -> wassup.ipc.v1.Quote
+	29, // 48: wassup.ipc.v1.Message.link:type_name -> wassup.ipc.v1.LinkPreview
+	24, // 49: wassup.ipc.v1.Message.reactions:type_name -> wassup.ipc.v1.Reaction
+	23, // 50: wassup.ipc.v1.Message.mentions:type_name -> wassup.ipc.v1.Mention
+	24, // 51: wassup.ipc.v1.ReactionsChanged.reactions:type_name -> wassup.ipc.v1.Reaction
+	1,  // 52: wassup.ipc.v1.Media.kind:type_name -> wassup.ipc.v1.MediaKind
+	35, // 53: wassup.ipc.v1.StickerList.stickers:type_name -> wassup.ipc.v1.Sticker
+	40, // 54: wassup.ipc.v1.ParticipantList.participants:type_name -> wassup.ipc.v1.Participant
+	45, // 55: wassup.ipc.v1.SetSettings.settings:type_name -> wassup.ipc.v1.Settings
+	2,  // 56: wassup.ipc.v1.MessageStatusChanged.status:type_name -> wassup.ipc.v1.MessageStatus
+	57, // [57:57] is the sub-list for method output_type
+	57, // [57:57] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_ipc_proto_init() }
@@ -4453,6 +4492,7 @@ func file_ipc_proto_init() {
 		(*Event_ReactionsChanged)(nil),
 		(*Event_HistoryAdded)(nil),
 		(*Event_Participants)(nil),
+		(*Event_MessageChanged)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

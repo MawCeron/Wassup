@@ -91,6 +91,10 @@ CREATE TABLE wassup_reactions (
 	emoji TEXT NOT NULL,
 	PRIMARY KEY (chat_jid, message_id, sender_jid)
 );
+`, `
+-- Messages their sender edited, or deleted for everyone.
+ALTER TABLE wassup_messages ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE wassup_messages ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {
@@ -415,7 +419,7 @@ func lastMessageText(text string, media []byte) string {
 // (chat_jid, timestamp_ms, id) index.
 const chatQuery = `SELECT jid, name, is_group, unread_count, last_message_at_ms, avatar_id,
 	EXISTS (SELECT 1 FROM wassup_locked_chats l WHERE l.jid = wassup_chats.jid),
-	m.text, m.from_me, m.sender_jid, m.status, m.media
+	m.text, m.from_me, m.sender_jid, m.status, m.media, m.deleted
 	FROM wassup_chats LEFT JOIN wassup_messages m ON m.chat_jid = wassup_chats.jid AND m.id =
 		(SELECT id FROM wassup_messages WHERE chat_jid = wassup_chats.jid ORDER BY timestamp_ms DESC, id DESC LIMIT 1)`
 
@@ -426,8 +430,9 @@ func (a *account) scanChat(ctx context.Context, row interface{ Scan(...any) erro
 	var fromMe sql.NullBool
 	var status sql.NullInt32
 	var media []byte
+	var deleted sql.NullBool
 	if err := row.Scan(&c.Jid, &c.Name, &c.IsGroup, &c.UnreadCount, &c.LastMessageAtMs, &avatarID, &c.Locked,
-		&text, &fromMe, &sender, &status, &media); err != nil {
+		&text, &fromMe, &sender, &status, &media, &deleted); err != nil {
 		return nil, err
 	}
 	if jid, err := types.ParseJID(c.Jid); err == nil {
@@ -435,6 +440,9 @@ func (a *account) scanChat(ctx context.Context, row interface{ Scan(...any) erro
 	}
 	if text.Valid {
 		c.LastMessage = a.namedMentions(ctx, lastMessageText(text.String, media))
+		if deleted.Bool {
+			c.LastMessage = tr("This message was deleted")
+		}
 		c.LastFromMe, c.LastStatus = fromMe.Bool, ipc.MessageStatus(status.Int32)
 		if c.IsGroup && !c.LastFromMe {
 			if jid, err := types.ParseJID(sender.String); err == nil {
@@ -476,13 +484,13 @@ func (a *account) listMessages(ctx context.Context, chatJID, beforeID, fromID st
 	limit = min(limit, maxPageSize)
 	if fromID != "" {
 		return a.queryMessages(ctx, chatJID, `
-			SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link FROM wassup_messages
+			SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted FROM wassup_messages
 			WHERE chat_jid = ?1 AND (timestamp_ms, id) >=
 				(SELECT timestamp_ms, id FROM wassup_messages WHERE chat_jid = ?1 AND id = ?2)
 			ORDER BY timestamp_ms DESC, id DESC LIMIT ?3`, chatJID, fromID, maxFromCount)
 	}
 	return a.queryMessages(ctx, chatJID, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted FROM wassup_messages
 		WHERE chat_jid = ?1 AND (?2 = '' OR (timestamp_ms, id) <
 			(SELECT timestamp_ms, id FROM wassup_messages WHERE chat_jid = ?1 AND id = ?2))
 		ORDER BY timestamp_ms DESC, id DESC LIMIT ?3`, chatJID, beforeID, limit)
@@ -513,7 +521,7 @@ func (a *account) searchMessages(ctx context.Context, chatJID, query string) ([]
 		return nil, err
 	}
 	return a.queryMessages(ctx, chatJID, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted FROM wassup_messages
 		WHERE chat_jid = ? AND id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)
 		ORDER BY timestamp_ms DESC, id DESC`, append([]any{chatJID}, ids...)...)
 }
@@ -528,7 +536,7 @@ func searchFold(text string) string {
 }
 
 // queryMessages reads full messages of a chat from a query that selects
-// id, sender_jid, from_me, timestamp_ms, text, status, media, quote and link.
+// id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited and deleted.
 func (a *account) queryMessages(ctx context.Context, chatJID, query string, args ...any) ([]*ipc.Message, error) {
 	rows, err := a.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -542,7 +550,7 @@ func (a *account) queryMessages(ctx context.Context, chatJID, query string, args
 		m := &ipc.Message{AccountId: a.id, ChatJid: chatJID}
 		var mediaBlob, quoteBlob []byte
 		var linkBlob []byte
-		if err := rows.Scan(&m.Id, &m.SenderJid, &m.FromMe, &m.TimestampMs, &m.Text, &m.Status, &mediaBlob, &quoteBlob, &linkBlob); err != nil {
+		if err := rows.Scan(&m.Id, &m.SenderJid, &m.FromMe, &m.TimestampMs, &m.Text, &m.Status, &mediaBlob, &quoteBlob, &linkBlob, &m.Edited, &m.Deleted); err != nil {
 			return nil, err
 		}
 		m.Media = a.ipcMedia(mediaBlob)
