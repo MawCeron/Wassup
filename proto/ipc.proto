@@ -187,6 +187,8 @@ message Chat {
   MessageStatus last_status = 11;
   // Who wrote it, in groups; empty for own messages or when unknown.
   string last_sender_name = 12;
+  // A WhatsApp channel, which the chat list shows apart from the chats.
+  bool is_channel = 13;
 }
 
 message Message {
