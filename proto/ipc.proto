@@ -399,6 +399,10 @@ message SendMedia {
   bool voice_note = 7;
   // Send an MP4 as a GIF: WhatsApp plays it silent and looping.
   bool as_gif = 8;
+  // A PNG of one of the video's frames, which the UI makes because the
+  // daemon cannot decode video; sent as the video's thumbnail. Empty for
+  // none, and ignored for anything but a video.
+  string thumbnail_path = 9;
 }
 
 // The user's favorite stickers, synced from the phone, then the stickers
