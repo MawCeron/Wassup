@@ -1678,13 +1678,12 @@ impl Window {
                         self.chat_kinds.remove(&toggle);
                     }
                 }
-                self.chat_kinds.add(
-                    adw::Toggle::builder()
-                        .name("restricted")
-                        .icon_name("wassup-lock-symbolic")
-                        .tooltip(gettext("Restricted Chats"))
-                        .build(),
-                );
+                self.chat_kinds.add(kind_toggle(
+                    "restricted",
+                    "wassup-lock-symbolic",
+                    &gettext("Restricted Chats"),
+                    &mut dots,
+                ));
                 for (name, icon, tooltip) in kind_chips().into_iter().skip(1) {
                     self.chat_kinds
                         .add(kind_toggle(name, icon, &tooltip, &mut dots));
@@ -1693,27 +1692,37 @@ impl Window {
                 self.chat_kinds.set_active_name(active.as_deref());
                 self.kinds_rebuilding.set(false);
             }
-            (false, Some(chip)) => self.chat_kinds.remove(&chip),
+            (false, Some(chip)) => {
+                self.chat_kinds.remove(&chip);
+                self.kind_dots.borrow_mut().remove("restricted");
+            }
             _ => {}
         }
         self.update_kind_dots();
     }
 
-    /// Marks the chips of the kinds of chat that have unread messages, except the
-    /// one on screen, whose list shows its own. Locked chats are left out: they
-    /// are meant to stay out of sight.
+    /// Marks the chips that have unread messages in their chats, except the one
+    /// on screen, whose list shows its own. The restricted chats have their own
+    /// chip and count only there: they are not in Chats, Groups or Channels.
     fn update_kind_dots(&self) {
         let on_screen = (!self.restricted.get()).then(|| self.chat_kind.get());
-        for (name, kind) in ChatKind::NAMES {
-            let unread = (0..self.chats.n_items()).any(|i| {
+        let dots = self.kind_dots.borrow();
+        let unread = |wanted: &dyn Fn(&ipc::Chat) -> bool| {
+            (0..self.chats.n_items()).any(|i| {
                 self.chat_at(i).is_some_and(|c| {
                     let chat = c.borrow::<ipc::Chat>();
-                    !chat.locked && chat.unread_count > 0 && kind.shows(&chat)
+                    chat.unread_count > 0 && wanted(&chat)
                 })
-            });
-            if let Some(dot) = self.kind_dots.borrow().get(name) {
-                dot.set_visible(unread && on_screen != Some(kind));
+            })
+        };
+        for (name, kind) in ChatKind::NAMES {
+            if let Some(dot) = dots.get(name) {
+                let has = unread(&|chat| !chat.locked && kind.shows(chat));
+                dot.set_visible(has && on_screen != Some(kind));
             }
+        }
+        if let Some(dot) = dots.get("restricted") {
+            dot.set_visible(unread(&|chat| chat.locked) && !self.restricted.get());
         }
     }
 
