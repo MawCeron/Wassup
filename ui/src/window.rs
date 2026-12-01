@@ -14,6 +14,7 @@ mod animation;
 mod audio;
 mod background;
 mod download;
+mod editor;
 mod forward;
 mod frame;
 mod gif;
