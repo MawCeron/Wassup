@@ -86,6 +86,14 @@ impl Window {
         }
     }
 
+    /// Jumps to a point of the playing message, from 0 to 1 of its length.
+    pub(super) fn seek_audio_fraction(&self, msg_id: &str, fraction: f64) {
+        if let Some(player) = self.player.borrow().as_ref().filter(|p| p.msg_id == msg_id) {
+            let total = player.media.duration();
+            player.media.seek((total as f64 * fraction) as i64);
+        }
+    }
+
     pub(super) fn seek_audio(&self, msg_id: &str, seconds: f64) {
         if let Some(player) = self.player.borrow().as_ref().filter(|p| p.msg_id == msg_id) {
             player.media.seek((seconds * 1_000_000.0) as i64);
@@ -116,11 +124,16 @@ pub(super) fn show_audio(row: &gtk::Box, duration: u32, playing: Option<&gtk::Me
         .and_then(|w| w.next_sibling())
         .and_downcast::<gtk::Button>()
         .unwrap();
-    let progress = play.next_sibling().and_downcast::<gtk::Scale>().unwrap();
-    let length = progress
+    let stack = play
         .next_sibling()
-        .and_downcast::<gtk::Label>()
+        .and_then(|w| w.first_child())
+        .and_downcast::<gtk::Stack>()
         .unwrap();
+    let progress = stack
+        .child_by_name("scale")
+        .and_downcast::<gtk::Scale>()
+        .unwrap();
+    let length = stack.next_sibling().and_downcast::<gtk::Label>().unwrap();
     let total = match playing.map(|m| m.duration()) {
         Some(us) if us > 0 => us as f64 / 1e6,
         _ => f64::from(duration.max(1)),
@@ -139,11 +152,37 @@ pub(super) fn show_audio(row: &gtk::Box, duration: u32, playing: Option<&gtk::Me
     }));
     progress.set_range(0.0, total);
     progress.set_value(at);
+    if let Some(wave) = wave_of(row) {
+        set_played(&wave, at / total);
+    }
     length.set_label(&clock(if playing.is_some() {
         at
     } else {
         f64::from(duration)
     }));
+}
+
+/// The waveform of an audio row.
+fn wave_of(row: &gtk::Box) -> Option<gtk::DrawingArea> {
+    row.first_child()?
+        .next_sibling()?
+        .next_sibling()?
+        .first_child()
+        .and_downcast::<gtk::Stack>()?
+        .child_by_name("wave")
+        .and_downcast::<gtk::DrawingArea>()
+}
+
+/// Shows a voice note's waveform if it has one, and the plain slider if not.
+pub(super) fn show_waveform(row: &gtk::Box, media: &ipc::Media) {
+    let Some(wave) = wave_of(row) else { return };
+    let has = media.voice_note && !media.waveform.is_empty();
+    if has {
+        set_waveform(&wave, &media.waveform);
+    }
+    if let Some(stack) = wave.parent().and_downcast::<gtk::Stack>() {
+        stack.set_visible_child_name(if has { "wave" } else { "scale" });
+    }
 }
 
 /// "m:ss", the way chat apps show audio lengths.

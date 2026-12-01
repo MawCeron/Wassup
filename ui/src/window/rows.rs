@@ -390,10 +390,12 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         let voice_icon = gtk::Image::builder()
             .icon_name("wassup-voice-note-symbolic")
             .tooltip_text(gettext("Voice Message"))
+            .valign(gtk::Align::Center)
             .build();
         let play = gtk::Button::builder()
             .icon_name("wassup-play-symbolic")
             .tooltip_text(gettext("Play"))
+            .valign(gtk::Align::Center)
             .css_classes(["circular"])
             .build();
         let progress = gtk::Scale::builder()
@@ -401,6 +403,14 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .hexpand(true)
             .draw_value(false)
             .build();
+        // A voice note with a waveform shows it in place of the plain slider.
+        let wave = new_waveform();
+        wave.update_property(&[gtk::accessible::Property::Label(&gettext(
+            "Playback position",
+        ))]);
+        let progress_stack = gtk::Stack::builder().hexpand(true).build();
+        progress_stack.add_named(&progress, Some("scale"));
+        progress_stack.add_named(&wave, Some("wave"));
         progress.update_property(&[gtk::accessible::Property::Label(&gettext(
             "Playback position",
         ))]);
@@ -414,8 +424,17 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .build();
         audio.append(&voice_icon);
         audio.append(&play);
-        audio.append(&progress);
-        audio.append(&length);
+        // The time sits under the slider or waveform, as WhatsApp Web puts it.
+        length.set_halign(gtk::Align::Start);
+        let track = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(2)
+            .hexpand(true)
+            .valign(gtk::Align::Center)
+            .build();
+        track.append(&progress_stack);
+        track.append(&length);
+        audio.append(&track);
         let with_message = {
             let (list_item, owner) = (item.downgrade(), opener.clone());
             move |f: &dyn Fn(&Rc<Window>, &ipc::Message)| {
@@ -433,10 +452,30 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             move |_| with_message(&|ui, msg| ui.toggle_audio(msg))
         });
         // Only user drags seek; progress updates set the value directly.
-        progress.connect_change_value(move |_, _, value| {
-            with_message(&|ui, msg| ui.seek_audio(&msg.id, value));
-            glib::Propagation::Proceed
+        progress.connect_change_value({
+            let with_message = with_message.clone();
+            move |_, _, value| {
+                with_message(&|ui, msg| ui.seek_audio(&msg.id, value));
+                glib::Propagation::Proceed
+            }
         });
+        // Pressing or dragging on the waveform jumps to that point.
+        let drag = gtk::GestureDrag::new();
+        let seek_to = move |drag: &gtk::GestureDrag, x: f64| {
+            let Some(area) = drag.widget() else { return };
+            let fraction = position_at(area.width(), x);
+            with_message(&|ui, msg| ui.seek_audio_fraction(&msg.id, fraction));
+        };
+        drag.connect_drag_begin({
+            let seek_to = seek_to.clone();
+            move |drag, x, _| seek_to(drag, x)
+        });
+        drag.connect_drag_update(move |drag, dx, _| {
+            if let Some((x, _)) = drag.start_point() {
+                seek_to(drag, x + dx);
+            }
+        });
+        wave.add_controller(drag);
         bubble.append(&audio);
         // A deleted message shows the blocked icon before its notice.
         let blocked = gtk::Image::builder()
@@ -776,6 +815,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         audio.set_visible(is_audio);
         if let Some(media) = msg.media.as_ref().filter(|_| is_audio) {
             audio.first_child().unwrap().set_visible(media.voice_note);
+            show_waveform(&audio, media);
             // The playing message keeps its progress when scrolled back to.
             let playing = owner.get().and_then(std::rc::Weak::upgrade).and_then(|ui| {
                 ui.player
