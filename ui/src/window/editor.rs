@@ -37,13 +37,16 @@ pub(super) struct EditTools {
     font: gtk::FontDialogButton,
     /// Cancel and Apply, shown while cropping.
     crop_actions: gtk::Box,
+    /// Keeps the crop square, for stickers.
+    square: gtk::ToggleButton,
     size: gtk::Scale,
     /// The canvas the tools act on.
     current: RefCell<glib::WeakRef<Canvas>>,
 }
 
 impl EditTools {
-    pub(super) fn new() -> Rc<Self> {
+    /// `square` offers to keep the crop square, which a sticker needs.
+    pub(super) fn new(square: bool) -> Rc<Self> {
         let tools = gtk::Box::builder().css_classes(["linked"]).build();
         let buttons: Vec<(Tool, gtk::ToggleButton)> = [
             (Tool::Crop, "wassup-crop-symbolic", gettext("Crop")),
@@ -74,6 +77,11 @@ impl EditTools {
             .halign(gtk::Align::End)
             .visible(false)
             .build();
+        let keep_square = gtk::ToggleButton::builder()
+            .label("1:1")
+            .tooltip_text(gettext("Keep the crop square"))
+            .visible(square)
+            .build();
         let cancel_crop = gtk::Button::builder()
             .icon_name("wassup-close-symbolic")
             .tooltip_text(gettext("Cancel"))
@@ -83,6 +91,7 @@ impl EditTools {
             .tooltip_text(gettext("Apply"))
             .css_classes(["suggested-action"])
             .build();
+        crop_actions.append(&keep_square);
         crop_actions.append(&cancel_crop);
         crop_actions.append(&apply_crop);
         let size = gtk::Scale::with_range(gtk::Orientation::Horizontal, 1.0, 10.0, 1.0);
@@ -124,6 +133,7 @@ impl EditTools {
             color,
             font,
             crop_actions,
+            square: keep_square,
             size,
             current: RefCell::default(),
         });
@@ -186,6 +196,15 @@ impl EditTools {
             move |_| {
                 if let Some(canvas) = this.current.borrow().upgrade() {
                     canvas.undo();
+                }
+            }
+        ));
+        this.square.connect_toggled(glib::clone!(
+            #[weak]
+            this,
+            move |button| {
+                if let Some(canvas) = this.current.borrow().upgrade() {
+                    canvas.set_crop_square(button.is_active());
                 }
             }
         ));
@@ -257,6 +276,7 @@ impl EditTools {
     /// Points the tools at a canvas, which takes the chosen tool, color and size.
     pub(super) fn attach(self: &Rc<Self>, canvas: &Canvas) {
         self.current.replace(canvas.downgrade());
+        canvas.set_crop_square(self.square.is_active());
         canvas.set_tool(self.tool());
         self.show_options(self.tool());
         canvas.set_family(&self.family());
@@ -292,7 +312,7 @@ impl Window {
                 return ui.toast(&gettext("Couldn't open the image"));
             };
             let canvas = Canvas::new(texture);
-            let tools = EditTools::new();
+            let tools = EditTools::new(true);
             tools.attach(&canvas);
             let send = gtk::Button::builder()
                 .icon_name("wassup-send-symbolic")
