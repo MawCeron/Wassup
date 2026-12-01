@@ -152,6 +152,83 @@ impl Window {
         dialog.present(Some(&self.window));
         caption.grab_focus();
     }
+
+    /// Takes what the clipboard holds as an attachment, as WhatsApp Web does:
+    /// files copied from the file manager, or an image. Text is left to the
+    /// composer's own paste.
+    pub(super) fn connect_paste(self: &Rc<Self>) {
+        // Outside the macro, where the translation tools find it.
+        let failed = gettext("Couldn't paste from the clipboard");
+        self.composer.connect_paste_clipboard(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            #[strong]
+            failed,
+            move |composer| {
+                let clipboard = composer.clipboard();
+                let formats = clipboard.formats();
+                let files = formats.contains_type(gdk::FileList::static_type());
+                if !files && !formats.contains_type(gdk::Texture::static_type()) {
+                    return;
+                }
+                composer.stop_signal_emission_by_name("paste-clipboard");
+                let failed = failed.clone();
+                glib::spawn_future_local(async move {
+                    let paths = if files {
+                        pasted_files(&clipboard).await
+                    } else {
+                        pasted_image(&clipboard).await
+                    };
+                    if paths.is_empty() {
+                        ui.toast(&failed);
+                    } else {
+                        ui.preview_files(paths, false);
+                    }
+                });
+            }
+        ));
+    }
+}
+
+/// The files the clipboard holds, leaving out folders.
+async fn pasted_files(clipboard: &gdk::Clipboard) -> Vec<String> {
+    let Ok(value) = clipboard
+        .read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT)
+        .await
+    else {
+        return Vec::new();
+    };
+    value
+        .get::<gdk::FileList>()
+        .map(|list| {
+            list.files()
+                .iter()
+                .filter_map(|file| file.path())
+                .filter(|path| path.is_file())
+                .map(|path| path.to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The image the clipboard holds, written as a PNG where the daemon can read
+/// it. The folder is cleared when Wassup starts.
+async fn pasted_image(clipboard: &gdk::Clipboard) -> Vec<String> {
+    let Ok(Some(texture)) = clipboard.read_texture_future().await else {
+        return Vec::new();
+    };
+    let dir = outgoing_dir();
+    let file = dir.join(format!("pasted-{}.png", glib::monotonic_time()));
+    let saved = std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&dir)
+        .map_err(|e| e.to_string())
+        .and_then(|_| texture.save_to_png(&file).map_err(|e| e.to_string()));
+    match saved {
+        Ok(()) => vec![file.to_string_lossy().into_owned()],
+        Err(_) => Vec::new(),
+    }
 }
 
 impl Preview {

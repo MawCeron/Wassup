@@ -949,6 +949,7 @@ impl Window {
         app.add_action(&quit);
         app.set_accels_for_action("app.quit", &["<Control>q"]);
         ui.connect_viewer();
+        ui.connect_paste();
         ui.connect_message_search();
         ui.connect_reply_bar();
         ui.connect_voice();
