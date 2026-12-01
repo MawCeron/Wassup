@@ -23,8 +23,8 @@ impl Window {
             .map(|a| a.id.clone())
             .unwrap_or_default();
         for sticker in stickers {
-            // Favorites first, recent stickers second.
-            let section = usize::from(sticker.favorite_id.is_empty());
+            // Recent stickers first, favorites second.
+            let section = usize::from(!sticker.favorite_id.is_empty());
             let picture = gtk::Picture::builder()
                 .content_fit(gtk::ContentFit::Contain)
                 .width_request(STICKER_THUMB)
@@ -74,9 +74,37 @@ impl Window {
                 move |_| ui.send_sticker(&sticker)
             ));
             let (heading, grid) = &self.sticker_sections[section];
-            heading.set_visible(true);
+            // The recent stickers need no heading.
+            heading.set_visible(section == 1);
             grid.append(&button);
         }
+        // "Create" takes the first place of the recent stickers.
+        self.sticker_sections[0].1.insert(&self.create_tile(), 0);
+    }
+
+    /// The tile that starts the sticker grid, to make a sticker from an image.
+    fn create_tile(self: &Rc<Self>) -> gtk::Button {
+        let tile = gtk::Button::builder()
+            .child(
+                &gtk::Image::builder()
+                    .icon_name("wassup-add-sticker-symbolic")
+                    .pixel_size(32)
+                    .build(),
+            )
+            .width_request(STICKER_THUMB)
+            .height_request(STICKER_THUMB)
+            .css_classes(["flat"])
+            .tooltip_text(gettext("Create from Image…"))
+            .build();
+        tile.update_property(&[gtk::accessible::Property::Label(&gettext(
+            "Create from Image…",
+        ))]);
+        tile.connect_clicked(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            move |_| ui.choose_sticker_image()
+        ));
+        tile
     }
 
     pub(super) fn choose_sticker_image(self: &Rc<Self>) {
