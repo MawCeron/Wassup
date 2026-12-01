@@ -1,9 +1,10 @@
-"""Draws the pictures of the demo scene: a landscape photo and a link thumbnail.
+"""Draws the pictures of the demo scene: a landscape photo, a link thumbnail and
+the profile pictures.
 
 Usage: art.py <output directory>
 """
 import math, os, random, sys
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 def lerp(a, b, t): return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
@@ -45,3 +46,18 @@ thumb = landscape(400, 210, (110, 150, 190), (240, 215, 170),
                   [(120, 30, (110, 130, 150)), (150, 25, (70, 100, 110)), (180, 20, (40, 70, 70))],
                   (300, 80, 18))
 thumb.save(os.path.join(out, "link.jpg"), quality=88)
+
+# Profile pictures: a gradient and the person's initial.
+font = ImageFont.load_default(size=110)
+for name, letter, top, bottom in [
+    ("sam", "S", (60, 120, 190), (30, 70, 130)),
+    ("ana", "A", (220, 120, 90), (170, 70, 70)),
+    ("luis", "L", (90, 170, 120), (40, 110, 80)),
+    ("marta", "M", (170, 110, 200), (110, 70, 150)),
+]:
+    avatar = Image.new("RGB", (240, 240))
+    d = ImageDraw.Draw(avatar)
+    for y in range(240):
+        d.line([(0, y), (240, y)], fill=lerp(top, bottom, y / 240))
+    d.text((120, 125), letter, font=font, fill=(255, 255, 255), anchor="mm")
+    avatar.save(os.path.join(out, f"avatar-{name}.jpg"), quality=90)

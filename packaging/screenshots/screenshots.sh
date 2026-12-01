@@ -34,12 +34,12 @@ python3 -I "$here/art.py" "$work/media"
 cat > "$work/state/wassup/ui.ini" <<INI
 [window]
 width=1280
-height=720
+height=1000
 maximized=false
 chat=120363000000000010@g.us
 INI
 
-Xvfb $display -screen 0 1280x720x24 >/dev/null 2>&1 &
+Xvfb $display -screen 0 1280x1000x24 >/dev/null 2>&1 &
 pids+=($!)
 XDG_RUNTIME_DIR=$run "$work/demodaemon" -media "$work/media" >"$work/daemon.log" 2>&1 &
 pids+=($!)
