@@ -6,6 +6,63 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
+A chat as faithful as the phone's.
+
+### Added
+
+- Edited and deleted messages: an edited message shows its new text marked
+  as edited, and a deleted one shows a notice and loses its cached files
+  ([#17](https://github.com/MawCeron/Wassup/issues/17)) ([#18](https://github.com/MawCeron/Wassup/issues/18)). The user's own messages can be edited and deleted
+  from their menu, for everyone or only for the user, and the phone follows.
+- Copying a message's text, and reacting with any emoji from the menu.
+- Notifications for reactions to the user's messages, which respect muted
+  chats ([#19](https://github.com/MawCeron/Wassup/issues/19)).
+- Forwarding a message to several chats at once, with the Forwarded mark on
+  forwarded messages ([#20](https://github.com/MawCeron/Wassup/issues/20)).
+- Saving the file of a photo, video, document or audio to a folder, from the
+  message menu.
+- A waveform for voice notes, drawn as they play, shown while recording and
+  sent with the note, next to the sender's picture
+  ([#23](https://github.com/MawCeron/Wassup/issues/23)).
+- Thumbnails for the videos Wassup sends ([#24](https://github.com/MawCeron/Wassup/issues/24)), and a player in the
+  preview before sending one.
+- A preview for several files at once, each with its caption, and files and
+  images pasted from the clipboard as attachments.
+- An image editor, in the preview of a photo and when making a sticker, to
+  crop, draw and write, with undo and redo. Stickers can keep the crop square.
+- Sending GIFs from a video file, and a GIF tab in the sticker picker with the
+  ones the user sent. A GIF plays twice and rests on its first frame, as in
+  WhatsApp Web, and loops in the viewer at twice its size.
+- Channels in a view of their own ([#32](https://github.com/MawCeron/Wassup/issues/32)), with chips for chats, groups,
+  channels and restricted chats, and a dot on a chip when its chats have
+  unread messages.
+
+### Changed
+
+- Reply quotes name an attachment in the language of the interface and show
+  an icon for its kind.
+- The sticker picker lists recent stickers first, without a heading, and
+  starts with a tile to make a new one. Stickers whose file is gone from the
+  servers are left out.
+- Cached files get the usual extension: `.jpg`, `.mp4` and `.ogg`, not
+  `.jfif`, `.f4v` and `.oga`. Files cached by earlier versions are downloaded
+  again when shown.
+
+### Fixed
+
+- A notification of a locked chat opens it after asking for the secret code
+  ([#35](https://github.com/MawCeron/Wassup/issues/35)).
+- A message of a single emoji is shown large ([#36](https://github.com/MawCeron/Wassup/issues/36)).
+- GIFs that stalled on their last frame play again ([#37](https://github.com/MawCeron/Wassup/issues/37)).
+- A message sent again after a failed decryption keeps its original time
+  ([#39](https://github.com/MawCeron/Wassup/issues/39)).
+- The sticker picker no longer crashes at the end of its list.
+- A double click in the composer selects a word instead of maximizing the
+  window.
+- A WebP file attached as a photo is previewed and sent as one.
+
 ## [0.1.1] - 2026-11-03
 
 ### Changed
