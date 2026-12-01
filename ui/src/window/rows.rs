@@ -407,7 +407,17 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             glib::Propagation::Proceed
         });
         bubble.append(&audio);
-        bubble.append(&text);
+        // A deleted message shows the blocked icon before its notice.
+        let blocked = gtk::Image::builder()
+            .icon_name("wassup-blocked-symbolic")
+            .valign(gtk::Align::Center)
+            .css_classes(["dim-label"])
+            .visible(false)
+            .build();
+        let text_row = gtk::Box::builder().spacing(6).build();
+        text_row.append(&blocked);
+        text_row.append(&text);
+        bubble.append(&text_row);
         bubble.append(&footer);
         // Reactions sit on the bubble's bottom edge, outside it, as in
         // WhatsApp; the spacer under the bubble makes room for them.
@@ -564,8 +574,10 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .and_downcast::<gtk::Label>()
             .unwrap();
         let audio = document.next_sibling().and_downcast::<gtk::Box>().unwrap();
-        let text = audio.next_sibling().and_downcast::<gtk::Label>().unwrap();
-        let footer = text.next_sibling().unwrap();
+        let text_row = audio.next_sibling().and_downcast::<gtk::Box>().unwrap();
+        let blocked = text_row.first_child().and_downcast::<gtk::Image>().unwrap();
+        let text = blocked.next_sibling().and_downcast::<gtk::Label>().unwrap();
+        let footer = text_row.next_sibling().unwrap();
         let time = footer.first_child().and_downcast::<gtk::Label>().unwrap();
         let status = time.next_sibling().and_downcast::<gtk::Image>().unwrap();
         show_reactions(&reactions, &msg.reactions);
@@ -652,6 +664,8 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             ));
             text.add_css_class("dim-label");
             text.set_visible(true);
+            text_row.set_visible(true);
+            blocked.set_visible(true);
         } else {
             text.remove_css_class("dim-label");
             text.set_markup(&message_markup(
@@ -660,6 +674,8 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
                 &accent_text_color(),
             ));
             text.set_visible(!msg.text.is_empty());
+            text_row.set_visible(!msg.text.is_empty());
+            blocked.set_visible(false);
         }
         // One emoji alone is shown large, without a bubble, as a sticker is.
         let big_emoji = msg.media.is_none()
