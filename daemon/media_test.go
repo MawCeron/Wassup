@@ -48,6 +48,16 @@ func TestExtension(t *testing.T) {
 	if got := extension("no-name", "application/pdf"); got != ".pdf" {
 		t.Errorf("by type: %q", got)
 	}
+	for typ, want := range map[string]string{
+		"image/jpeg":             ".jpg",
+		"video/mp4":              ".mp4",
+		"audio/ogg; codecs=opus": ".ogg",
+		"image/png":              ".png",
+	} {
+		if got := extension("", typ); got != want {
+			t.Errorf("extension of %q = %q, want %q", typ, got, want)
+		}
+	}
 }
 
 func TestSendMediaNeedsConnection(t *testing.T) {
