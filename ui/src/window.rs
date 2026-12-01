@@ -241,7 +241,8 @@ pub struct Window {
     pin_pending: Cell<bool>,
     composer: gtk::TextView,
     mentions: Mentions,
-    content_view: adw::ToolbarView,
+    /// The reply bar, the composer and the voice recorder, shown while a chat is open.
+    bottom_bars: gtk::Box,
     /// Text of each SendText request awaiting its reply, by request id, so
     /// a message that fails can be put back.
     sending: RefCell<std::collections::HashMap<u64, String>>,
@@ -739,12 +740,22 @@ impl Window {
         let content_view = adw::ToolbarView::new();
         content_view.add_top_bar(&content_header);
         content_view.add_top_bar(&search.bar);
-        content_view.set_content(Some(&content_stack));
         let reply = ReplyBar::new();
-        content_view.add_bottom_bar(&reply.revealer);
-        content_view.add_bottom_bar(&composer_bar);
-        content_view.add_bottom_bar(&voice.bar);
-        content_view.set_reveal_bottom_bars(false);
+        // Below the conversation, in a plain box and not in the toolbar view's
+        // bottom bars: those are window handles, so a double click in the
+        // composer maximized the window instead of selecting a word.
+        let bottom_bars = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .visible(false)
+            .build();
+        bottom_bars.append(&reply.revealer);
+        bottom_bars.append(&composer_bar);
+        bottom_bars.append(&voice.bar);
+        let content_body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content_stack.set_vexpand(true);
+        content_body.append(&content_stack);
+        content_body.append(&bottom_bars);
+        content_view.set_content(Some(&content_body));
         let content = adw::NavigationPage::new(&content_view, "Wassup");
         let split = adw::NavigationSplitView::builder()
             .sidebar(&adw::NavigationPage::new(&sidebar, &gettext("Chats")))
@@ -887,7 +898,7 @@ impl Window {
             pin_pending: Cell::new(false),
             mentions,
             composer,
-            content_view,
+            bottom_bars,
             sending: RefCell::default(),
             restore_chat: RefCell::new(saved.chat),
             conn: RefCell::new(None),
@@ -2088,7 +2099,7 @@ impl Window {
         self.messages.remove_all();
         self.content.set_title("Wassup");
         self.content_stack.set_visible_child_name("empty");
-        self.content_view.set_reveal_bottom_bars(false);
+        self.bottom_bars.set_visible(false);
         if let Some(header) = self.header_title.parent() {
             header.set_visible(false);
         }
@@ -2194,7 +2205,7 @@ impl Window {
         self.show_header(chat);
         self.report_active();
         self.content_stack.set_visible_child_name("messages");
-        self.content_view.set_reveal_bottom_bars(true);
+        self.bottom_bars.set_visible(true);
         self.messages.remove_all();
         self.load_messages(String::new());
         if chat.unread_count > 0 {
