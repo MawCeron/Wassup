@@ -262,6 +262,31 @@ impl Window {
             ));
             content.append(&copy);
         }
+        if !msg.deleted && (!msg.text.is_empty() || msg.media.is_some()) {
+            let forward = gtk::Button::builder()
+                .child(
+                    &adw::ButtonContent::builder()
+                        .icon_name("wassup-forward-symbolic")
+                        .label(gettext("Forward"))
+                        .halign(gtk::Align::Start)
+                        .build(),
+                )
+                .css_classes(["flat"])
+                .build();
+            forward.connect_clicked(glib::clone!(
+                #[weak(rename_to = ui)]
+                self,
+                #[weak]
+                popover,
+                #[strong]
+                msg,
+                move |_| {
+                    popover.popdown();
+                    ui.ask_forward(&msg);
+                }
+            ));
+            content.append(&forward);
+        }
         if can_edit(msg) {
             let edit = gtk::Button::builder()
                 .child(

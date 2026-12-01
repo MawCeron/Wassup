@@ -13,6 +13,7 @@ use crate::ipc::{self, event, request};
 mod animation;
 mod audio;
 mod background;
+mod forward;
 mod gif;
 mod mention;
 mod preview;
@@ -225,6 +226,8 @@ pub struct Window {
     shown_chats: gtk::FilterListModel,
     /// Id of the UnlockChats request awaiting its reply, or 0.
     unlock_request: Cell<u64>,
+    /// Id of the ForwardMessage request awaiting its reply, or 0.
+    forward_request: Cell<u64>,
     /// Locked chat to open once the secret code is accepted, as when its
     /// notification is clicked.
     unlock_open: RefCell<Option<String>>,
@@ -780,6 +783,7 @@ impl Window {
             chat_filter,
             shown_chats,
             unlock_request: Cell::new(0),
+            forward_request: Cell::new(0),
             unlock_open: RefCell::new(None),
             settings_request: Cell::new(0),
             chats_loaded: Cell::new(false),
@@ -1367,6 +1371,13 @@ impl Window {
                 _ => {}
             }
             return;
+        }
+        if event.request_id != 0 && event.request_id == self.forward_request.get() {
+            self.forward_request.set(0);
+            if matches!(event.kind, Some(event::Kind::Ack(_))) {
+                self.toast(&gettext("Message forwarded"));
+                return;
+            }
         }
         if let Some(toast) = self.uploads.borrow_mut().remove(&event.request_id) {
             toast.dismiss();
