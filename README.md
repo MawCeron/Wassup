@@ -3,7 +3,7 @@
 <img src="data/brand/wassup-lockup.svg" alt="Wassup" height="96">
 
 An unofficial, native WhatsApp client for GNOME. No web view, so it stays
-light on memory: about 64 MB for the daemon and the UI together.
+light on memory: about 73 MB for the daemon and the UI together.
 
 [![Release](https://img.shields.io/github/v/release/MawCeron/Wassup?style=for-the-badge)](https://github.com/MawCeron/Wassup/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/Wassup/ci.yml?style=for-the-badge)](https://github.com/MawCeron/Wassup/actions)
@@ -26,7 +26,7 @@ light on memory: about 64 MB for the daemon and the UI together.
 ## About
 
 Wassup speaks the WhatsApp protocol natively instead of wrapping WhatsApp Web,
-so it uses about 64 MB where the clients built on a web view use over
+so it uses about 73 MB where the clients built on a web view use over
 1 GB. It links to your phone as another device, shows your chats in
 a GTK 4 and libadwaita window, and keeps receiving messages and notifying you
 after you close that window.
@@ -145,13 +145,13 @@ or the close button, not quit with `Ctrl+Q`.
 
 ## Memory
 
-With a real account of 29 chats and about 3,500 messages and no chat open, the
-daemon and the UI together use about 64 MB (PSS), against 384 MB for
+With a real account of 38 chats and about 7,200 messages and no chat open, the
+daemon and the UI together use about 73 MB (PSS), against 384 MB for
 Whats4Linux and 1.3 GB for Karere on the same account. The accounts differ in
 history, so read it as an order of magnitude. Emoji are drawn with a bitmap
-font that the package carries, because the default emoji font makes the UI
-grow by hundreds of megabytes once emoji are shown. Method, caveats and every
-figure are in [`docs/performance.md`](docs/performance.md).
+font that the package carries, because the default emoji font makes the UI grow
+by hundreds of megabytes once emoji are shown. Method, caveats and every figure
+are in [`docs/performance.md`](docs/performance.md).
 
 ---
 

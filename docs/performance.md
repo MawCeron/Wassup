@@ -19,6 +19,14 @@ at least five minutes after the account connected, while idle.
 | 2026-10-27 | a4d2cd5 | UI | 1 | 293.1 MB | 344.3 MB | RPM, release build, software rendering, Noto Color Emoji, 9 min up |
 | 2026-10-27 | 6d55533 | daemon | 1 | 29.8 MB | | Release build, 1 h 43 min up, same account |
 | 2026-10-27 | 6d55533 | UI | 1 | 34.1 MB | | Release build, software rendering, Twemoji, no chat open, 5 min up |
+| 2026-12-01 | 0.2.0 | daemon | 1 | 34.1 MB | 36.1 MB | Release build, 5 min up, same account, now with 38 chats and 7229 messages |
+| 2026-12-01 | 0.2.0 | UI | 1 | 38.7 MB | 77.1 MB | Release build, software rendering, Twemoji, no chat open, 5 min up |
+| 2026-12-01 | 0.2.0 | UI | 1 | 56.0 MB | 95.0 MB | The same with a group chat full of photos, stickers, GIFs and voice notes open; the daemon stayed at 34.3 MB |
+
+The 0.2.0 rows come from the same account a month after the 0.1.0 rows, with
+twice the messages (3485 then, 7229 now) and 38 chats instead of 29, so they do
+not compare like for like: part of the 9 MB they add comes from the larger
+store, not from the code.
 
 ## Where the UI's memory goes
 
@@ -211,6 +219,7 @@ whole process tree.
 | Karere 4.3.4 | Flatpak | Chromium, WhatsApp Web | 8 | 1356 MB | 2016 MB | 1162 MB |
 | Wassup 0.1.0-1, same account as Karere below | a4d2cd5 | Go daemon + GTK4, software rendering, release RPM, Noto Color Emoji | 2 | 334 MB | 388 MB | 324 MB |
 | Wassup, same account as Karere below | 6d55533 | The same with Twemoji, no chat open | 2 | 64 MB | | |
+| Wassup 0.2.0, same account, measured on 2026-12-01 | d42d321 | The same, no chat open; the account has grown to 38 chats and 7229 messages | 2 | 73 MB | 113 MB | |
 | Karere 4.3.4, same account as Wassup above | Flatpak | Chromium, WhatsApp Web | 9 | 1327 MB | 1990 MB | 1129 MB |
 
 The first two Wassup rows differ in build, rendering and history, so
