@@ -35,6 +35,8 @@ message Request {
     EditMessage edit_message = 23;
     DeleteMessage delete_message = 24;
     ForwardMessage forward_message = 25;
+    ListGifs list_gifs = 26;
+    SendGif send_gif = 27;
   }
 }
 
@@ -63,6 +65,7 @@ message Event {
     ParticipantList participants = 19;
     // A message was edited or deleted; replaces the one with its id.
     Message message_changed = 20;
+    GifList gifs = 21;
   }
 }
 
@@ -394,6 +397,8 @@ message SendMedia {
   bool as_document = 6;
   // Send an Ogg Opus recording as a voice note.
   bool voice_note = 7;
+  // Send an MP4 as a GIF: WhatsApp plays it silent and looping.
+  bool as_gif = 8;
 }
 
 // The user's favorite stickers, synced from the phone, then the stickers
@@ -428,6 +433,36 @@ message SendSticker {
   string source_message_id = 4;
   // Sends a favorite instead of a sticker from a message.
   string favorite_id = 5;
+}
+
+// The GIFs the user sent most recently in any chat, newest first, without
+// repeats, and only those the UI can show. Answered with gifs.
+message ListGifs {
+  string account_id = 1;
+}
+
+message GifList {
+  repeated Gif gifs = 1;
+}
+
+// A GIF known from a message. The message identifies it for download and for
+// sending it again.
+message Gif {
+  string chat_jid = 1;
+  string message_id = 2;
+  // Cached video; empty until downloaded like any other media.
+  string path = 3;
+  // Small still from the message itself; empty when the sender sent none.
+  string thumbnail_path = 4;
+}
+
+// Sends a known GIF again, reusing the uploaded file. Answered with
+// message_received, or error.
+message SendGif {
+  string account_id = 1;
+  string chat_jid = 2;
+  string source_chat_jid = 3;
+  string source_message_id = 4;
 }
 
 // Adds the sticker of a message to the account's favorites, or removes it,
