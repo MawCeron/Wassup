@@ -387,11 +387,26 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         bubble.append(&link_card);
         bubble.append(&media_button);
         bubble.append(&document);
-        let voice_icon = gtk::Image::builder()
-            .icon_name("wassup-voice-note-symbolic")
-            .tooltip_text(gettext("Voice Message"))
+        // Voice notes show who sent them, with a microphone on the picture.
+        let voice_avatar = gtk::Overlay::builder()
             .valign(gtk::Align::Center)
+            .tooltip_text(gettext("Voice Message"))
             .build();
+        voice_avatar.set_child(Some(
+            &adw::Avatar::builder()
+                .size(VOICE_AVATAR)
+                .show_initials(true)
+                .build(),
+        ));
+        voice_avatar.add_overlay(
+            &gtk::Image::builder()
+                .icon_name("wassup-voice-note-symbolic")
+                .pixel_size(18)
+                .halign(gtk::Align::Start)
+                .valign(gtk::Align::End)
+                .css_classes(["accent"])
+                .build(),
+        );
         let play = gtk::Button::builder()
             .icon_name("wassup-play-symbolic")
             .tooltip_text(gettext("Play"))
@@ -422,7 +437,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .width_request(240)
             .css_classes(["document"])
             .build();
-        audio.append(&voice_icon);
+        audio.append(&voice_avatar);
         audio.append(&play);
         // The time sits under the slider or waveform, as WhatsApp Web puts it.
         length.set_halign(gtk::Align::Start);
@@ -814,7 +829,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         document.set_visible(is_document);
         audio.set_visible(is_audio);
         if let Some(media) = msg.media.as_ref().filter(|_| is_audio) {
-            audio.first_child().unwrap().set_visible(media.voice_note);
+            show_voice_avatar(&audio, owner.get().and_then(std::rc::Weak::upgrade), &msg);
             show_waveform(&audio, media);
             // The playing message keeps its progress when scrolled back to.
             let playing = owner.get().and_then(std::rc::Weak::upgrade).and_then(|ui| {
@@ -1108,6 +1123,8 @@ pub(super) fn day_label(ms: i64) -> String {
         .unwrap_or_default()
 }
 
+/// Side of the sender's picture on a voice note, in pixels.
+const VOICE_AVATAR: i32 = 60;
 /// Side of a link preview's image, in pixels.
 const LINK_THUMB: i32 = 64;
 /// Side of a quoted photo's thumbnail, in pixels.
