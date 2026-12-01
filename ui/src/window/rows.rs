@@ -258,6 +258,19 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .css_classes(["bubble"])
             .build();
         bubble.append(&sender);
+        // Marks a forwarded message, under the sender's name.
+        let forwarded_text = gtk::Label::builder()
+            .css_classes(["caption", "dim-label"])
+            .build();
+        let forwarded = gtk::Box::builder().spacing(4).visible(false).build();
+        forwarded.append(
+            &gtk::Image::builder()
+                .icon_name("wassup-forward-symbolic")
+                .css_classes(["dim-label"])
+                .build(),
+        );
+        forwarded.append(&forwarded_text);
+        bubble.append(&forwarded);
         let quote_name = gtk::Label::builder()
             .xalign(0.0)
             .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -523,7 +536,9 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .and_downcast::<gtk::Label>()
             .unwrap();
         let sender = bubble.first_child().and_downcast::<gtk::Label>().unwrap();
-        let quote = sender.next_sibling().unwrap();
+        let forwarded = sender.next_sibling().and_downcast::<gtk::Box>().unwrap();
+        let forwarded_text = forwarded.last_child().and_downcast::<gtk::Label>().unwrap();
+        let quote = forwarded.next_sibling().unwrap();
         let quote_name = quote
             .first_child()
             .and_then(|b| b.first_child())
@@ -644,6 +659,12 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
                 );
             }
         }
+        forwarded.set_visible(msg.forwarding_score > 0 && !msg.deleted);
+        forwarded_text.set_label(&if msg.forwarding_score >= MANY_FORWARDS {
+            gettext("Forwarded many times")
+        } else {
+            gettext("Forwarded")
+        });
         if let Some(q) = &msg.quote {
             quote_name.set_label(&if q.from_me {
                 gettext("You")
@@ -1033,6 +1054,9 @@ pub(super) fn day_label(ms: i64) -> String {
 const LINK_THUMB: i32 = 64;
 /// Side of a quoted photo's thumbnail, in pixels.
 const QUOTE_THUMB: i32 = 40;
+
+/// WhatsApp calls a message forwarded this many times "forwarded many times".
+const MANY_FORWARDS: u32 = 5;
 
 /// The site a link points to, as a preview shows it: "gnome.org".
 pub(super) fn link_host(url: &str) -> String {
