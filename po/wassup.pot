@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Wassup\n"
 "Report-Msgid-Bugs-To: https://github.com/MawCeron/Wassup/issues\n"
-"POT-Creation-Date: 2026-12-01 10:30-0600\n"
+"POT-Creation-Date: 2026-12-01 11:08-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -211,7 +211,7 @@ msgstr ""
 msgid "No Chat Selected"
 msgstr ""
 
-#: ui/src/window.rs:538 ui/src/window/editor.rs:294
+#: ui/src/window.rs:538 ui/src/window/editor.rs:319
 #: ui/src/window/preview.rs:101
 msgid "Send"
 msgstr ""
@@ -404,7 +404,7 @@ msgid ""
 "keep getting them, close the window instead."
 msgstr ""
 
-#: ui/src/window.rs:1884 ui/src/window.rs:2003 ui/src/window/editor.rs:77
+#: ui/src/window.rs:1884 ui/src/window.rs:2003 ui/src/window/editor.rs:87
 #: ui/src/window/reply.rs:386
 msgid "Cancel"
 msgstr ""
@@ -581,55 +581,59 @@ msgstr ""
 msgid "File saved"
 msgstr ""
 
-#: ui/src/window/editor.rs:49
+#: ui/src/window/editor.rs:52
 msgid "Crop"
 msgstr ""
 
-#: ui/src/window/editor.rs:50
+#: ui/src/window/editor.rs:53
 msgid "Draw"
 msgstr ""
 
-#: ui/src/window/editor.rs:51
+#: ui/src/window/editor.rs:54
 msgid "Text"
 msgstr ""
 
-#: ui/src/window/editor.rs:65
+#: ui/src/window/editor.rs:68
 msgid "Color"
 msgstr ""
 
-#: ui/src/window/editor.rs:69
+#: ui/src/window/editor.rs:72
 msgid "Font"
 msgstr ""
 
-#: ui/src/window/editor.rs:79
-msgid "Apply"
-msgstr ""
-
-#: ui/src/window/editor.rs:88
-msgid "Size"
+#: ui/src/window/editor.rs:82
+msgid "Keep the crop square"
 msgstr ""
 
 #: ui/src/window/editor.rs:91
+msgid "Apply"
+msgstr ""
+
+#: ui/src/window/editor.rs:101
+msgid "Size"
+msgstr ""
+
+#: ui/src/window/editor.rs:104
 msgid "Undo"
 msgstr ""
 
-#: ui/src/window/editor.rs:96
+#: ui/src/window/editor.rs:109
 msgid "Redo"
 msgstr ""
 
-#: ui/src/window/editor.rs:288
+#: ui/src/window/editor.rs:312
 msgid "Couldn't open the image"
 msgstr ""
 
-#: ui/src/window/editor.rs:307 ui/src/window/stickers.rs:123
+#: ui/src/window/editor.rs:331 ui/src/window/stickers.rs:123
 msgid "Create a Sticker"
 msgstr ""
 
-#: ui/src/window/editor.rs:313
+#: ui/src/window/editor.rs:337
 msgid "Couldn't save the edited image"
 msgstr ""
 
-#: ui/src/window/editor.rs:345
+#: ui/src/window/editor.rs:369
 msgid "Write something"
 msgstr ""
 

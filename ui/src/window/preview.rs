@@ -123,7 +123,7 @@ impl Window {
             .margin_start(12)
             .margin_end(12)
             .build();
-        let tools = EditTools::new();
+        let tools = EditTools::new(false);
         let view = adw::ToolbarView::new();
         let header = adw::HeaderBar::new();
         header.pack_start(&tools.undo);

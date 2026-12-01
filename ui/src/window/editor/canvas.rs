@@ -104,6 +104,8 @@ pub struct State {
     /// From 1 to 10; see `stroke_width` and `text_size`.
     size: f32,
     grab: Grab,
+    /// Cropping keeps the crop square.
+    crop_square: bool,
     /// The crop as it was when cropping began, while the user is still cropping:
     /// what Cancel goes back to, and what Apply puts in the history.
     crop_entry: Option<Area>,
@@ -132,6 +134,7 @@ impl Default for State {
             family: String::new(),
             size: 4.0,
             grab: Grab::None,
+            crop_square: false,
             crop_entry: None,
             sample: false,
             sample_token: 0,
@@ -397,6 +400,66 @@ fn paint_sample(
     }
 }
 
+/// A crop made square after a resize that left it a rectangle: its side
+/// follows the handle that was dragged, the edges opposite to it stay still,
+/// and it stays inside the image. `handles` says which edges were dragged.
+fn squared(from: Area, c: Area, handles: (bool, bool, bool, bool), image: (f32, f32)) -> Area {
+    let (left, right, top, bottom) = handles;
+    let (iw, ih) = image;
+    let side = match (left || right, top || bottom) {
+        (true, true) => c.w.max(c.h),
+        (true, false) => c.w,
+        _ => c.h,
+    };
+    let (cx, cy) = (from.x + from.w / 2.0, from.y + from.h / 2.0);
+    let room_w = if left {
+        from.x + from.w
+    } else if right {
+        iw - from.x
+    } else {
+        2.0 * cx.min(iw - cx)
+    };
+    let room_h = if top {
+        from.y + from.h
+    } else if bottom {
+        ih - from.y
+    } else {
+        2.0 * cy.min(ih - cy)
+    };
+    let side = side.clamp(MIN_CROP, room_w.min(room_h).max(MIN_CROP));
+    let x = if left {
+        from.x + from.w - side
+    } else if right {
+        from.x
+    } else {
+        cx - side / 2.0
+    };
+    let y = if top {
+        from.y + from.h - side
+    } else if bottom {
+        from.y
+    } else {
+        cy - side / 2.0
+    };
+    Area {
+        x,
+        y,
+        w: side,
+        h: side,
+    }
+}
+
+/// The largest square that fits in a crop, in its middle.
+fn centered_square(c: Area) -> Area {
+    let side = c.w.min(c.h);
+    Area {
+        x: c.x + (c.w - side) / 2.0,
+        y: c.y + (c.h - side) / 2.0,
+        w: side,
+        h: side,
+    }
+}
+
 impl Canvas {
     pub fn new(image: gdk::Texture) -> Self {
         let canvas: Self = glib::Object::new();
@@ -452,6 +515,9 @@ impl Canvas {
             state.tool = tool;
             if tool == Tool::Crop && state.crop_entry.is_none() {
                 state.crop_entry = Some(state.crop);
+                if state.crop_square {
+                    state.crop = centered_square(state.crop);
+                }
             }
         }
         self.queue_draw();
@@ -469,6 +535,19 @@ impl Canvas {
             }
         }
         self.changed();
+    }
+
+    /// Keeps the crop square, or lets it be any shape again. Turning it on
+    /// takes the largest square inside the crop.
+    pub fn set_crop_square(&self, square: bool) {
+        {
+            let mut state = self.imp().state.borrow_mut();
+            state.crop_square = square;
+            if square && state.tool == Tool::Crop {
+                state.crop = centered_square(state.crop);
+            }
+        }
+        self.queue_draw();
     }
 
     /// Goes back to the crop there was when cropping began.
@@ -771,6 +850,9 @@ impl Canvas {
                         if bottom {
                             c.h = (from.h + ddy).clamp(MIN_CROP, ih - from.y);
                         }
+                        if state.crop_square {
+                            c = squared(from, c, (left, right, top, bottom), (iw, ih));
+                        }
                     }
                     state.crop = c;
                 }
@@ -821,5 +903,69 @@ impl Canvas {
         let node = snapshot.to_node()?;
         let renderer = self.native()?.renderer()?;
         Some(renderer.render_texture(&node, Some(&Rect::new(0.0, 0.0, crop.w, crop.h))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn area(x: f32, y: f32, w: f32, h: f32) -> Area {
+        Area { x, y, w, h }
+    }
+
+    #[test]
+    fn the_largest_square_is_kept_in_the_middle() {
+        assert_eq!(
+            centered_square(area(10.0, 20.0, 300.0, 100.0)),
+            area(110.0, 20.0, 100.0, 100.0)
+        );
+        assert_eq!(
+            centered_square(area(0.0, 0.0, 80.0, 200.0)),
+            area(0.0, 60.0, 80.0, 80.0)
+        );
+    }
+
+    #[test]
+    fn dragging_keeps_the_crop_square_and_inside_the_image() {
+        let image = (1000.0, 800.0);
+        let from = area(100.0, 100.0, 200.0, 200.0);
+        // Dragging the right edge out: the width leads, the left edge stays, and
+        // it grows up and down around its middle.
+        let wide = area(100.0, 100.0, 350.0, 200.0);
+        assert_eq!(
+            squared(from, wide, (false, true, false, false), image),
+            area(100.0, 25.0, 350.0, 350.0)
+        );
+        // Dragging the left edge: the right edge stays still.
+        let left = area(50.0, 100.0, 250.0, 200.0);
+        assert_eq!(
+            squared(from, left, (true, false, false, false), image),
+            area(50.0, 75.0, 250.0, 250.0)
+        );
+        // Dragging the top edge grows it sideways around its middle.
+        let top = area(100.0, 40.0, 200.0, 260.0);
+        assert_eq!(
+            squared(from, top, (false, false, true, false), image),
+            area(70.0, 40.0, 260.0, 260.0)
+        );
+        // A corner leads with the larger side, and keeps the opposite corner.
+        let corner = area(100.0, 100.0, 300.0, 250.0);
+        assert_eq!(
+            squared(from, corner, (false, true, false, true), image),
+            area(100.0, 100.0, 300.0, 300.0)
+        );
+        // It cannot grow out of the image: the room around its middle limits it.
+        let big = area(100.0, 100.0, 5000.0, 200.0);
+        assert_eq!(
+            squared(from, big, (false, true, false, false), image),
+            area(100.0, 0.0, 400.0, 400.0)
+        );
+        // Nor shrink below the smallest crop.
+        let tiny = area(100.0, 100.0, 1.0, 200.0);
+        assert_eq!(
+            squared(from, tiny, (false, true, false, false), image).w,
+            MIN_CROP
+        );
     }
 }
