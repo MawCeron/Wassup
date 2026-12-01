@@ -3,12 +3,17 @@
 use super::*;
 use gettextrs::gettext;
 
+/// How many times its own size a GIF is shown in the viewer.
+const GIF_SCALE: i32 = 2;
+
 /// The viewer's widgets, built once and shown over the window on demand.
 pub(super) struct Viewer {
     pub(super) root: gtk::Overlay,
     picture: gtk::Picture,
     /// Plays videos, with GTK's own play/pause, progress and time.
     video: gtk::Video,
+    /// The GIF on show, which plays in the picture instead.
+    gif: RefCell<Option<gtk::MediaFile>>,
     stack: gtk::Stack,
     spinner: adw::Spinner,
     title: gtk::Label,
@@ -109,6 +114,7 @@ impl Viewer {
             root,
             picture,
             video,
+            gif: RefCell::default(),
             stack,
             spinner,
             title,
@@ -168,8 +174,25 @@ impl Window {
             .as_ref()
             .is_some_and(|m| m.kind() == ipc::MediaKind::Video);
         v.video.set_media_stream(None::<&gtk::MediaStream>);
-        v.stack
-            .set_visible_child_name(if is_video { "video" } else { "photo" });
+        if let Some(old) = v.gif.take() {
+            old.pause();
+            old.clear();
+        }
+        // A GIF is shown at twice its size, not stretched to the window, where it would blur.
+        let is_gif = msg.media.as_ref().is_some_and(|m| m.gif);
+        let align = if is_gif {
+            gtk::Align::Center
+        } else {
+            gtk::Align::Fill
+        };
+        v.picture.set_size_request(-1, -1);
+        v.picture.set_halign(align);
+        v.picture.set_valign(align);
+        v.stack.set_visible_child_name(if is_video && !is_gif {
+            "video"
+        } else {
+            "photo"
+        });
         if is_video {
             self.stop_audio(); // One player at a time.
         }
@@ -197,6 +220,7 @@ impl Window {
         v.spinner.set_visible(true);
         match msg.media.as_ref().map(|m| m.path.as_str()) {
             Some("") => self.request_media(msg), // photo_ready shows it.
+            Some(path) if is_gif => self.play_gif(path),
             Some(path) if is_video => self.play_video(path),
             Some(path) => self.load_photo(&msg.id, path),
             None => {}
@@ -231,6 +255,31 @@ impl Window {
         });
     }
 
+    /// Plays a GIF in the picture, in a loop for as long as the viewer shows it.
+    fn play_gif(&self, path: &str) {
+        let v = &self.viewer;
+        v.spinner.set_visible(false);
+        let media = gtk::MediaFile::for_filename(path);
+        media.set_loop(true);
+        media.set_muted(true);
+        media.connect_prepared_notify(glib::clone!(
+            #[weak(rename_to = picture)]
+            v.picture,
+            move |media| {
+                if media.is_prepared() {
+                    // Twice its own size; the picture shrinks if the window is smaller.
+                    picture.set_size_request(
+                        media.intrinsic_width() * GIF_SCALE,
+                        media.intrinsic_height() * GIF_SCALE,
+                    );
+                    picture.set_paintable(Some(media));
+                    media.play();
+                }
+            }
+        ));
+        v.gif.replace(Some(media));
+    }
+
     fn play_video(&self, path: &str) {
         self.viewer.spinner.set_visible(false);
         self.viewer.video.set_file(Some(&gio::File::for_path(path)));
@@ -245,7 +294,13 @@ impl Window {
             .message(&ready.message_id)
             .and_then(|m| m.media)
             .is_some_and(|m| m.kind() == ipc::MediaKind::Video);
-        if ready.error.is_empty() && is_video {
+        let is_gif = self
+            .message(&ready.message_id)
+            .and_then(|m| m.media)
+            .is_some_and(|m| m.gif);
+        if ready.error.is_empty() && is_gif {
+            self.play_gif(&ready.path);
+        } else if ready.error.is_empty() && is_video {
             self.play_video(&ready.path);
         } else if ready.error.is_empty() {
             self.load_photo(&ready.message_id, &ready.path);
@@ -278,6 +333,10 @@ impl Window {
         v.msg.replace(None);
         v.picture.set_paintable(None::<&gdk::Paintable>); // Frees the large texture.
         v.video.set_media_stream(None::<&gtk::MediaStream>); // And the video pipeline.
+        if let Some(gif) = v.gif.take() {
+            gif.pause();
+            gif.clear();
+        }
         self.page.set_can_focus(true);
         self.page.set_can_target(true);
         self.composer.grab_focus();

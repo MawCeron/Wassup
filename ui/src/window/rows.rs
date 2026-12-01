@@ -183,6 +183,15 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         let media_overlay = gtk::Overlay::builder().child(&clamp_height).build();
         media_overlay.add_overlay(&play_badge);
         media_overlay.add_overlay(&video_length);
+        // A GIF that has played twice rests with this circle over it.
+        let gif_badge = gtk::Label::builder()
+            .label("GIF")
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            .css_classes(["osd", "heading", "gif-badge"])
+            .visible(false)
+            .build();
+        media_overlay.add_overlay(&gif_badge);
         // Buttons, so photos and documents also open from the keyboard.
         let media_button = gtk::Button::builder()
             .child(&media_overlay)
@@ -592,6 +601,10 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .next_sibling()
             .and_downcast::<gtk::Label>()
             .unwrap();
+        let gif_badge = video_length
+            .next_sibling()
+            .and_downcast::<gtk::Label>()
+            .unwrap();
         let document = media_button.next_sibling().unwrap();
         let doc_labels = document.first_child().and_then(|b| b.last_child()).unwrap();
         let doc_name = doc_labels
@@ -738,6 +751,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             RowWidgets {
                 status: status.downgrade(),
                 picture: picture.downgrade(),
+                gif_badge: gif_badge.downgrade(),
                 audio: audio.downgrade(),
                 reactions: reactions.downgrade(),
             },
@@ -750,7 +764,8 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         media_button.set_visible(is_picture || is_video);
         let is_gif = msg.media.as_ref().is_some_and(|m| m.gif);
         play_badge.set_visible(is_video && !is_gif);
-        video_length.set_visible(is_video);
+        video_length.set_visible(is_video && !is_gif);
+        gif_badge.set_visible(false);
         let media_label = match kind {
             Some(ipc::MediaKind::Sticker) => gettext("Sticker"),
             Some(ipc::MediaKind::Video) => gettext("Video"),
@@ -797,12 +812,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             // Only the thumbnail: a video downloads when played, a GIF at once.
             let (width, height) = media_size(media);
             fit_picture(&picture, width, height, false);
-            // A GIF says what it is instead of its length.
-            video_length.set_label(&if media.gif {
-                "GIF".to_owned()
-            } else {
-                clock(media.duration_seconds as f64)
-            });
+            video_length.set_label(&clock(media.duration_seconds as f64));
             if !media.thumbnail_path.is_empty() {
                 show_media(
                     &picture,
@@ -820,7 +830,12 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
                         ui.request_media(&msg);
                     }
                 } else {
-                    gif::play(&picture, &media.path, still_shows(&bound, &msg.id));
+                    gif::play_twice(
+                        &picture,
+                        &gif_badge,
+                        &media.path,
+                        still_shows(&bound, &msg.id),
+                    );
                 }
             }
         }
@@ -997,7 +1012,10 @@ fn fit_picture(picture: &gtk::Picture, width: i32, height: i32, sticker: bool) {
 
 /// Whether a picture still shows the message `id`, for a playback that ends
 /// with its row.
-pub(super) fn still_shows(rows: &BoundRows, id: &str) -> impl Fn(&gtk::Picture) -> bool + 'static {
+pub(super) fn still_shows(
+    rows: &BoundRows,
+    id: &str,
+) -> impl Fn(&gtk::Picture) -> bool + Clone + 'static {
     let (rows, id) = (rows.clone(), id.to_owned());
     move |picture| {
         rows.borrow()
