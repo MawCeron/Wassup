@@ -44,14 +44,79 @@ func quoteOf(m *waE2E.Message) *ipc.Quote {
 	if c == nil {
 		return nil
 	}
-	text := []rune(quotedText(c.GetQuotedMessage()))
+	quoted := c.GetQuotedMessage()
+	kind, voice := quotedKind(quoted)
+	full := quotedText(quoted)
+	if kind != ipc.MediaKind_MEDIA_KIND_UNSPECIFIED && full == mediaLabel(kind, voice) {
+		full = "" // Only the label: it is written when shown, in the language then.
+	}
+	text := []rune(full)
 	if len(text) > maxQuoteRunes {
 		text = append(text[:maxQuoteRunes-1], '…')
 	}
 	return &ipc.Quote{
 		MessageId: c.GetStanzaID(), SenderJid: c.GetParticipant(), Text: string(text),
-		Thumbnail: quotedThumbnail(c.GetQuotedMessage()),
+		Thumbnail: quotedThumbnail(quoted), Kind: kind, VoiceNote: voice,
 	}
+}
+
+// quotedKind says what kind of attachment a quoted message had, and whether
+// it was a voice note.
+func quotedKind(m *waE2E.Message) (ipc.MediaKind, bool) {
+	switch {
+	case m.GetImageMessage() != nil:
+		return ipc.MediaKind_MEDIA_KIND_IMAGE, false
+	case m.GetVideoMessage() != nil:
+		return ipc.MediaKind_MEDIA_KIND_VIDEO, false
+	case m.GetStickerMessage() != nil:
+		return ipc.MediaKind_MEDIA_KIND_STICKER, false
+	case m.GetAudioMessage() != nil:
+		return ipc.MediaKind_MEDIA_KIND_AUDIO, m.GetAudioMessage().GetPTT()
+	case m.GetDocumentMessage() != nil:
+		return ipc.MediaKind_MEDIA_KIND_DOCUMENT, false
+	}
+	return ipc.MediaKind_MEDIA_KIND_UNSPECIFIED, false
+}
+
+// mediaLabel names a kind of attachment, in the current language.
+func mediaLabel(kind ipc.MediaKind, voice bool) string {
+	switch {
+	case voice:
+		return tr("Voice message")
+	case kind == ipc.MediaKind_MEDIA_KIND_IMAGE:
+		return tr("Photo")
+	case kind == ipc.MediaKind_MEDIA_KIND_VIDEO:
+		return tr("Video")
+	case kind == ipc.MediaKind_MEDIA_KIND_STICKER:
+		return tr("Sticker")
+	case kind == ipc.MediaKind_MEDIA_KIND_AUDIO:
+		return tr("Audio")
+	case kind == ipc.MediaKind_MEDIA_KIND_DOCUMENT:
+		return tr("Document")
+	}
+	return ""
+}
+
+// legacyKind recognizes quotes stored before they had a kind, whose text is
+// the label of an attachment, in English or in the language of the time.
+func legacyKind(text string) (kind ipc.MediaKind, voice, ok bool) {
+	for _, c := range []struct {
+		english string
+		kind    ipc.MediaKind
+		voice   bool
+	}{
+		{"Photo", ipc.MediaKind_MEDIA_KIND_IMAGE, false},
+		{"Video", ipc.MediaKind_MEDIA_KIND_VIDEO, false},
+		{"Sticker", ipc.MediaKind_MEDIA_KIND_STICKER, false},
+		{"Voice message", ipc.MediaKind_MEDIA_KIND_AUDIO, true},
+		{"Audio", ipc.MediaKind_MEDIA_KIND_AUDIO, false},
+		{"Document", ipc.MediaKind_MEDIA_KIND_DOCUMENT, false},
+	} {
+		if text == c.english || text == tr(c.english) {
+			return c.kind, c.voice, true
+		}
+	}
+	return 0, false, false
 }
 
 // quotedThumbnail is the small image a quoted photo, video, sticker or
@@ -124,6 +189,11 @@ func (a *account) quoteFromBlob(ctx context.Context, blob []byte) *ipc.Quote {
 	var q ipc.Quote
 	if proto.Unmarshal(blob, &q) != nil {
 		return nil
+	}
+	if q.Kind == ipc.MediaKind_MEDIA_KIND_UNSPECIFIED {
+		if kind, voice, ok := legacyKind(q.Text); ok {
+			q.Kind, q.VoiceNote, q.Text = kind, voice, ""
+		}
 	}
 	a.nameQuote(ctx, &q)
 	a.showQuoteThumbnail(&q)

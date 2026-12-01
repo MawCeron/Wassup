@@ -2758,7 +2758,11 @@ type Quote struct {
 	ThumbnailPath string `protobuf:"bytes,6,opt,name=thumbnail_path,json=thumbnailPath,proto3" json:"thumbnail_path,omitempty"`
 	// The same image as the reply carries it. Only kept in the daemon's
 	// database, never sent to the UI.
-	Thumbnail     []byte `protobuf:"bytes,7,opt,name=thumbnail,proto3" json:"thumbnail,omitempty"`
+	Thumbnail []byte `protobuf:"bytes,7,opt,name=thumbnail,proto3" json:"thumbnail,omitempty"`
+	// What kind of attachment the quoted message had, if any. A photo or a
+	// sticker without a caption has no text: the UI names it, in its language.
+	Kind          MediaKind `protobuf:"varint,8,opt,name=kind,proto3,enum=wassup.ipc.v1.MediaKind" json:"kind,omitempty"`
+	VoiceNote     bool      `protobuf:"varint,9,opt,name=voice_note,json=voiceNote,proto3" json:"voice_note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2840,6 +2844,20 @@ func (x *Quote) GetThumbnail() []byte {
 		return x.Thumbnail
 	}
 	return nil
+}
+
+func (x *Quote) GetKind() MediaKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MediaKind_MEDIA_KIND_UNSPECIFIED
+}
+
+func (x *Quote) GetVoiceNote() bool {
+	if x != nil {
+		return x.VoiceNote
+	}
+	return false
 }
 
 type Media struct {
@@ -4368,7 +4386,7 @@ const file_ipc_proto_rawDesc = "" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12%\n" +
-	"\x0ethumbnail_path\x18\x04 \x01(\tR\rthumbnailPath\"\xd8\x01\n" +
+	"\x0ethumbnail_path\x18\x04 \x01(\tR\rthumbnailPath\"\xa5\x02\n" +
 	"\x05Quote\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1d\n" +
@@ -4379,7 +4397,10 @@ const file_ipc_proto_rawDesc = "" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12\x17\n" +
 	"\afrom_me\x18\x05 \x01(\bR\x06fromMe\x12%\n" +
 	"\x0ethumbnail_path\x18\x06 \x01(\tR\rthumbnailPath\x12\x1c\n" +
-	"\tthumbnail\x18\a \x01(\fR\tthumbnail\"\xc7\x02\n" +
+	"\tthumbnail\x18\a \x01(\fR\tthumbnail\x12,\n" +
+	"\x04kind\x18\b \x01(\x0e2\x18.wassup.ipc.v1.MediaKindR\x04kind\x12\x1d\n" +
+	"\n" +
+	"voice_note\x18\t \x01(\bR\tvoiceNote\"\xc7\x02\n" +
 	"\x05Media\x12,\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x18.wassup.ipc.v1.MediaKindR\x04kind\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
@@ -4637,16 +4658,17 @@ var file_ipc_proto_depIdxs = []int32{
 	24, // 51: wassup.ipc.v1.Message.reactions:type_name -> wassup.ipc.v1.Reaction
 	23, // 52: wassup.ipc.v1.Message.mentions:type_name -> wassup.ipc.v1.Mention
 	24, // 53: wassup.ipc.v1.ReactionsChanged.reactions:type_name -> wassup.ipc.v1.Reaction
-	1,  // 54: wassup.ipc.v1.Media.kind:type_name -> wassup.ipc.v1.MediaKind
-	37, // 55: wassup.ipc.v1.StickerList.stickers:type_name -> wassup.ipc.v1.Sticker
-	42, // 56: wassup.ipc.v1.ParticipantList.participants:type_name -> wassup.ipc.v1.Participant
-	47, // 57: wassup.ipc.v1.SetSettings.settings:type_name -> wassup.ipc.v1.Settings
-	2,  // 58: wassup.ipc.v1.MessageStatusChanged.status:type_name -> wassup.ipc.v1.MessageStatus
-	59, // [59:59] is the sub-list for method output_type
-	59, // [59:59] is the sub-list for method input_type
-	59, // [59:59] is the sub-list for extension type_name
-	59, // [59:59] is the sub-list for extension extendee
-	0,  // [0:59] is the sub-list for field type_name
+	1,  // 54: wassup.ipc.v1.Quote.kind:type_name -> wassup.ipc.v1.MediaKind
+	1,  // 55: wassup.ipc.v1.Media.kind:type_name -> wassup.ipc.v1.MediaKind
+	37, // 56: wassup.ipc.v1.StickerList.stickers:type_name -> wassup.ipc.v1.Sticker
+	42, // 57: wassup.ipc.v1.ParticipantList.participants:type_name -> wassup.ipc.v1.Participant
+	47, // 58: wassup.ipc.v1.SetSettings.settings:type_name -> wassup.ipc.v1.Settings
+	2,  // 59: wassup.ipc.v1.MessageStatusChanged.status:type_name -> wassup.ipc.v1.MessageStatus
+	60, // [60:60] is the sub-list for method output_type
+	60, // [60:60] is the sub-list for method input_type
+	60, // [60:60] is the sub-list for extension type_name
+	60, // [60:60] is the sub-list for extension extendee
+	0,  // [0:60] is the sub-list for field type_name
 }
 
 func init() { file_ipc_proto_init() }

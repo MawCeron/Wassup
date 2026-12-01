@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MawCeron/Wassup/daemon/ipc"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -68,11 +69,35 @@ func TestQuotes(t *testing.T) {
 			t.Fatalf("message %s quote %v", m.Id, m.Quote)
 		}
 		quotes[m.Id] = m.Quote.Text
+		if (m.Quote.Kind == ipc.MediaKind_MEDIA_KIND_IMAGE) != (m.Id == "2") {
+			t.Fatalf("message %s quote kind %v", m.Id, m.Quote.Kind)
+		}
 	}
-	if quotes["1"] != "original" || quotes["2"] != "Photo" || len([]rune(quotes["3"])) != maxQuoteRunes {
+	// A photo without a caption has no text: the UI names it in its language.
+	if quotes["1"] != "original" || quotes["2"] != "" || len([]rune(quotes["3"])) != maxQuoteRunes {
 		t.Fatalf("quote texts %q", quotes)
 	}
 	if quoteOf(&waE2E.Message{Conversation: proto.String("not a reply")}) != nil {
 		t.Fatal("a plain message got a quote")
+	}
+}
+
+func TestLegacyQuoteLabels(t *testing.T) {
+	for _, c := range []struct {
+		text  string
+		kind  ipc.MediaKind
+		voice bool
+		ok    bool
+	}{
+		{"Photo", ipc.MediaKind_MEDIA_KIND_IMAGE, false, true},
+		{"Voice message", ipc.MediaKind_MEDIA_KIND_AUDIO, true, true},
+		{"Audio", ipc.MediaKind_MEDIA_KIND_AUDIO, false, true},
+		{"hola", 0, false, false},
+		{"", 0, false, false},
+	} {
+		kind, voice, ok := legacyKind(c.text)
+		if kind != c.kind || voice != c.voice || ok != c.ok {
+			t.Errorf("legacyKind(%q) = %v, %v, %v; want %v, %v, %v", c.text, kind, voice, ok, c.kind, c.voice, c.ok)
+		}
 	}
 }

@@ -322,6 +322,10 @@ message Quote {
   // The same image as the reply carries it. Only kept in the daemon's
   // database, never sent to the UI.
   bytes thumbnail = 7;
+  // What kind of attachment the quoted message had, if any. A photo or a
+  // sticker without a caption has no text: the UI names it, in its language.
+  MediaKind kind = 8;
+  bool voice_note = 9;
 }
 
 enum MediaKind {
