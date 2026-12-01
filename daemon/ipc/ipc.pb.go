@@ -1828,11 +1828,14 @@ func (x *MessageList) GetMessages() []*Message {
 }
 
 type Account struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Jid           string                 `protobuf:"bytes,2,opt,name=jid,proto3" json:"jid,omitempty"`
-	PushName      string                 `protobuf:"bytes,3,opt,name=push_name,json=pushName,proto3" json:"push_name,omitempty"`
-	State         ConnectionState        `protobuf:"varint,4,opt,name=state,proto3,enum=wassup.ipc.v1.ConnectionState" json:"state,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Jid      string                 `protobuf:"bytes,2,opt,name=jid,proto3" json:"jid,omitempty"`
+	PushName string                 `protobuf:"bytes,3,opt,name=push_name,json=pushName,proto3" json:"push_name,omitempty"`
+	State    ConnectionState        `protobuf:"varint,4,opt,name=state,proto3,enum=wassup.ipc.v1.ConnectionState" json:"state,omitempty"`
+	// The user's own profile picture in the daemon's cache; empty when there
+	// is none or it has not been fetched yet.
+	AvatarPath    string `protobuf:"bytes,5,opt,name=avatar_path,json=avatarPath,proto3" json:"avatar_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1893,6 +1896,13 @@ func (x *Account) GetState() ConnectionState {
 		return x.State
 	}
 	return ConnectionState_CONNECTION_STATE_UNSPECIFIED
+}
+
+func (x *Account) GetAvatarPath() string {
+	if x != nil {
+		return x.AvatarPath
+	}
+	return ""
 }
 
 type Chat struct {
@@ -4713,12 +4723,14 @@ const file_ipc_proto_rawDesc = "" +
 	"\bChatList\x12)\n" +
 	"\x05chats\x18\x01 \x03(\v2\x13.wassup.ipc.v1.ChatR\x05chats\"A\n" +
 	"\vMessageList\x122\n" +
-	"\bmessages\x18\x01 \x03(\v2\x16.wassup.ipc.v1.MessageR\bmessages\"~\n" +
+	"\bmessages\x18\x01 \x03(\v2\x16.wassup.ipc.v1.MessageR\bmessages\"\x9f\x01\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03jid\x18\x02 \x01(\tR\x03jid\x12\x1b\n" +
 	"\tpush_name\x18\x03 \x01(\tR\bpushName\x124\n" +
-	"\x05state\x18\x04 \x01(\x0e2\x1e.wassup.ipc.v1.ConnectionStateR\x05state\"\xbc\x03\n" +
+	"\x05state\x18\x04 \x01(\x0e2\x1e.wassup.ipc.v1.ConnectionStateR\x05state\x12\x1f\n" +
+	"\vavatar_path\x18\x05 \x01(\tR\n" +
+	"avatarPath\"\xbc\x03\n" +
 	"\x04Chat\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x10\n" +
