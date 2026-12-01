@@ -206,7 +206,7 @@ impl Window {
             let long_enough = r.started.elapsed() >= MIN_RECORDING;
             match send_on_exit.get() {
                 Some(true) if long_enough && process.is_successful() => {
-                    ui.send_file(&r.path.to_string_lossy(), "", false, true, false);
+                    ui.send_file(&r.path.to_string_lossy(), "", false, true, false, "");
                 }
                 Some(_) => {
                     std::fs::remove_file(&r.path).ok();

@@ -366,23 +366,32 @@ impl Preview {
         }
     }
 
-    /// Sends every file with its caption, in order.
-    fn send(&self) {
+    /// Sends every file with its caption, in order. A video goes with a
+    /// frame of its own as thumbnail.
+    fn send(self: &Rc<Self>) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let mut sent = false;
-        for item in self.items.borrow().iter() {
-            sent |= ui.send_file(
-                &item.path,
-                item.caption.trim(),
-                self.as_document,
-                false,
-                false,
-            );
-        }
-        if sent {
-            ui.composer.buffer().set_text("");
-        }
+        let files: Vec<(String, String)> = self
+            .items
+            .borrow()
+            .iter()
+            .map(|i| (i.path.clone(), i.caption.trim().to_owned()))
+            .collect();
+        let as_document = self.as_document;
         self.dialog.close();
+        glib::spawn_future_local(async move {
+            let mut sent = false;
+            for (path, caption) in files {
+                let frame = if Kind::of(&path, as_document) == Kind::Video {
+                    ui.video_frame(&path).await.unwrap_or_default()
+                } else {
+                    String::new()
+                };
+                sent |= ui.send_file(&path, &caption, as_document, false, false, &frame);
+            }
+            if sent {
+                ui.composer.buffer().set_text("");
+            }
+        });
     }
 }
 

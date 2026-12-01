@@ -15,6 +15,7 @@ mod audio;
 mod background;
 mod download;
 mod forward;
+mod frame;
 mod gif;
 mod gifs;
 mod mention;
@@ -2223,6 +2224,7 @@ impl Window {
         as_document: bool,
         voice_note: bool,
         as_gif: bool,
+        thumbnail: &str,
     ) -> bool {
         let Some((account_id, chat_jid)) = self.open_ids() else {
             return false;
@@ -2237,6 +2239,7 @@ impl Window {
             as_document,
             voice_note,
             as_gif,
+            thumbnail_path: thumbnail.to_owned(),
         });
         let Some(id) = self.send(request) else {
             return false;
