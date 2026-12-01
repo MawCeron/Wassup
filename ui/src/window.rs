@@ -29,6 +29,7 @@ mod stickers;
 mod third_party;
 mod viewer;
 mod voice;
+mod waveform;
 
 use audio::*;
 use background::*;
@@ -42,6 +43,7 @@ use state::*;
 use stickers::*;
 use viewer::*;
 use voice::*;
+use waveform::*;
 
 /// Side of the QR code on the link screen, in pixels: easy to scan without
 /// crowding the instructions.
