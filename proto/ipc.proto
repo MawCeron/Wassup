@@ -379,6 +379,9 @@ message Media {
   bool favorite = 10;
   // A video WhatsApp shows as a GIF: short, silent and looping.
   bool gif = 11;
+  // The loudness of a voice note along its length, as the phone draws it:
+  // WAVEFORM_BARS values from 0 to 100. Empty when the sender sent none.
+  bytes waveform = 12;
 }
 
 // Sends a local file chosen by the user: JPEG and PNG as a photo, MP4 as a
@@ -403,6 +406,8 @@ message SendMedia {
   // daemon cannot decode video; sent as the video's thumbnail. Empty for
   // none, and ignored for anything but a video.
   string thumbnail_path = 9;
+  // A voice note's waveform, as in Media; the UI makes it from the recording.
+  bytes waveform = 10;
 }
 
 // The user's favorite stickers, synced from the phone, then the stickers

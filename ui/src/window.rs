@@ -2240,6 +2240,7 @@ impl Window {
             voice_note,
             as_gif,
             thumbnail_path: thumbnail.to_owned(),
+            waveform: Vec::new(),
         });
         let Some(id) = self.send(request) else {
             return false;
