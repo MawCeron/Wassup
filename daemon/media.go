@@ -89,10 +89,32 @@ func extension(fileName, mimeType string) string {
 	if len(ext) > 1 && len(ext) <= 10 && strings.TrimLeft(strings.ToLower(ext[1:]), "abcdefghijklmnopqrstuvwxyz0123456789") == "" {
 		return strings.ToLower(ext)
 	}
+	if base, _, err := mime.ParseMediaType(mimeType); err == nil {
+		mimeType = base
+	}
+	if ext, ok := usualExtensions[mimeType]; ok {
+		return ext
+	}
 	if exts, _ := mime.ExtensionsByType(mimeType); len(exts) > 0 {
 		return exts[0]
 	}
 	return ""
+}
+
+// usualExtensions are the extensions people expect for the types WhatsApp
+// carries. The mime package lists a type's extensions alphabetically, so its
+// first is often an odd one: ".jfif" for JPEG, ".f4v" for MP4, ".oga" for Ogg.
+var usualExtensions = map[string]string{
+	"image/jpeg":               ".jpg",
+	"video/mp4":                ".mp4",
+	"video/quicktime":          ".mov",
+	"video/3gpp":               ".3gp",
+	"audio/ogg":                ".ogg",
+	"audio/mpeg":               ".mp3",
+	"audio/mp4":                ".m4a",
+	"audio/aac":                ".aac",
+	"text/plain":               ".txt",
+	"application/vnd.ms-excel": ".xls",
 }
 
 // mediaPath names cached files after their content hash, so the same file
