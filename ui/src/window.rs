@@ -16,6 +16,7 @@ mod background;
 mod download;
 mod forward;
 mod gif;
+mod gifs;
 mod mention;
 mod preview;
 mod qr;
@@ -162,6 +163,9 @@ pub struct Window {
     /// Favorites synced from the phone, then recent stickers, each with its heading.
     sticker_sections: [(gtk::Label, gtk::FlowBox); 2],
     sticker_empty: gtk::Label,
+    /// Stickers of the picker whose file could not be downloaded.
+    failed_stickers: RefCell<std::collections::HashSet<String>>,
+    gif_grid: gtk::FlowBox,
     /// Stickers made here, deleted once the daemon has them, by request id.
     sticker_files: RefCell<std::collections::HashMap<u64, std::path::PathBuf>>,
     /// Picker pictures waiting for their sticker's download, by message id.
@@ -588,7 +592,54 @@ impl Window {
                 .child(&sticker_lists)
                 .build(),
         );
-        let sticker_popover = gtk::Popover::builder().child(&sticker_box).build();
+        // The GIF tab: GIFs from the chats, in a grid.
+        let gif_grid = gtk::FlowBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .homogeneous(true)
+            .min_children_per_line(4)
+            .max_children_per_line(6)
+            .build();
+        let picker_pages = gtk::Stack::new();
+        picker_pages.add_named(&sticker_box, Some("stickers"));
+        picker_pages.add_named(
+            &gtk::ScrolledWindow::builder()
+                .hscrollbar_policy(gtk::PolicyType::Never)
+                .min_content_width(STICKER_THUMB * 5)
+                .max_content_height(STICKER_THUMB * 4)
+                .propagate_natural_height(true)
+                .child(&gif_grid)
+                .build(),
+            Some("gifs"),
+        );
+        let picker_tabs = adw::ToggleGroup::builder().homogeneous(true).build();
+        picker_tabs.add(
+            adw::Toggle::builder()
+                .name("stickers")
+                .icon_name("wassup-stickers-symbolic")
+                .tooltip(gettext("Stickers"))
+                .build(),
+        );
+        picker_tabs.add(
+            adw::Toggle::builder()
+                .name("gifs")
+                .label("GIF")
+                .tooltip("GIF")
+                .build(),
+        );
+        picker_tabs.set_active_name(Some("stickers"));
+        picker_tabs.connect_active_name_notify(glib::clone!(
+            #[weak]
+            picker_pages,
+            move |tabs| {
+                if let Some(name) = tabs.active_name() {
+                    picker_pages.set_visible_child_name(&name);
+                }
+            }
+        ));
+        let picker = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        picker.append(&picker_pages);
+        picker.append(&picker_tabs);
+        let sticker_popover = gtk::Popover::builder().child(&picker).build();
         let stickers_button = gtk::MenuButton::builder()
             .icon_name("wassup-stickers-symbolic")
             .tooltip_text(gettext("Stickers"))
@@ -757,6 +808,8 @@ impl Window {
             sticker_popover,
             sticker_sections,
             sticker_empty,
+            failed_stickers: RefCell::default(),
+            gif_grid,
             sticker_files: RefCell::default(),
             sticker_pictures: RefCell::default(),
             window: window.clone(),
@@ -1125,6 +1178,9 @@ impl Window {
                     ui.send(request::Kind::ListStickers(ipc::ListStickers {
                         account_id: account.id.clone(),
                     }));
+                    ui.send(request::Kind::ListGifs(ipc::ListGifs {
+                        account_id: account.id.clone(),
+                    }));
                 }
             }
         ));
@@ -1450,6 +1506,7 @@ impl Window {
             Some(event::Kind::MediaReady(ready)) => self.media_ready(ready),
             Some(event::Kind::MessagesExpired(gone)) => self.remove_expired(gone),
             Some(event::Kind::Stickers(list)) => self.show_stickers(list.stickers),
+            Some(event::Kind::Gifs(list)) => self.show_gifs(list.gifs),
             Some(event::Kind::Participants(list)) => self.participants_arrived(list),
             Some(event::Kind::ReactionsChanged(changed)) => self.reactions_changed(changed),
             Some(event::Kind::HistoryAdded(added)) => self.history_added(added),
@@ -2153,7 +2210,14 @@ impl Window {
     }
 
     /// Sends a file with a caption. Returns whether the request went out.
-    fn send_file(&self, path: &str, caption: &str, as_document: bool, voice_note: bool) -> bool {
+    fn send_file(
+        &self,
+        path: &str,
+        caption: &str,
+        as_document: bool,
+        voice_note: bool,
+        as_gif: bool,
+    ) -> bool {
         let Some((account_id, chat_jid)) = self.open_ids() else {
             return false;
         };
@@ -2166,6 +2230,7 @@ impl Window {
             as_sticker: false,
             as_document,
             voice_note,
+            as_gif,
         });
         let Some(id) = self.send(request) else {
             return false;
@@ -2411,10 +2476,17 @@ impl Window {
     fn media_ready(self: &Rc<Self>, ready: ipc::MediaReady) {
         self.media_requested.borrow_mut().remove(&ready.message_id);
         let waiting = self.sticker_pictures.borrow_mut().remove(&ready.message_id);
-        if let Some(picture) = waiting.and_then(|p| p.upgrade())
-            && ready.error.is_empty()
-        {
-            show_thumb(&picture, &ready.path);
+        if let Some(picture) = waiting.and_then(|p| p.upgrade()) {
+            if ready.error.is_empty() {
+                show_thumb(&picture, &ready.path);
+            } else {
+                // The file is gone from WhatsApp: the sticker could not be
+                // shown, and sending it would send nothing.
+                self.failed_stickers
+                    .borrow_mut()
+                    .insert(ready.message_id.clone());
+                hide_sticker(&picture);
+            }
         }
         self.photo_ready(&ready);
         let open = self.open_when_ready.borrow_mut().remove(&ready.message_id);
