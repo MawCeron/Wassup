@@ -3160,7 +3160,11 @@ type SendMedia struct {
 	// Send an Ogg Opus recording as a voice note.
 	VoiceNote bool `protobuf:"varint,7,opt,name=voice_note,json=voiceNote,proto3" json:"voice_note,omitempty"`
 	// Send an MP4 as a GIF: WhatsApp plays it silent and looping.
-	AsGif         bool `protobuf:"varint,8,opt,name=as_gif,json=asGif,proto3" json:"as_gif,omitempty"`
+	AsGif bool `protobuf:"varint,8,opt,name=as_gif,json=asGif,proto3" json:"as_gif,omitempty"`
+	// A PNG of one of the video's frames, which the UI makes because the
+	// daemon cannot decode video; sent as the video's thumbnail. Empty for
+	// none, and ignored for anything but a video.
+	ThumbnailPath string `protobuf:"bytes,9,opt,name=thumbnail_path,json=thumbnailPath,proto3" json:"thumbnail_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3249,6 +3253,13 @@ func (x *SendMedia) GetAsGif() bool {
 		return x.AsGif
 	}
 	return false
+}
+
+func (x *SendMedia) GetThumbnailPath() string {
+	if x != nil {
+		return x.ThumbnailPath
+	}
+	return ""
 }
 
 // The user's favorite stickers, synced from the phone, then the stickers
@@ -4814,7 +4825,7 @@ const file_ipc_proto_rawDesc = "" +
 	"\x0ethumbnail_path\x18\t \x01(\tR\rthumbnailPath\x12\x1a\n" +
 	"\bfavorite\x18\n" +
 	" \x01(\bR\bfavorite\x12\x10\n" +
-	"\x03gif\x18\v \x01(\bR\x03gif\"\xe9\x01\n" +
+	"\x03gif\x18\v \x01(\bR\x03gif\"\x90\x02\n" +
 	"\tSendMedia\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
@@ -4827,7 +4838,8 @@ const file_ipc_proto_rawDesc = "" +
 	"asDocument\x12\x1d\n" +
 	"\n" +
 	"voice_note\x18\a \x01(\bR\tvoiceNote\x12\x15\n" +
-	"\x06as_gif\x18\b \x01(\bR\x05asGif\"-\n" +
+	"\x06as_gif\x18\b \x01(\bR\x05asGif\x12%\n" +
+	"\x0ethumbnail_path\x18\t \x01(\tR\rthumbnailPath\"-\n" +
 	"\fListStickers\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\"A\n" +

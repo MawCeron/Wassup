@@ -341,7 +341,7 @@ func evictMedia(root string, limit int64) error {
 
 // sendMedia uploads a local file and sends it: JPEG and PNG as a photo,
 // anything else as a document, or a WebP file as a sticker if asked.
-func (a *account) sendMedia(ctx context.Context, chat, path, caption string, asSticker, asDocument, voiceNote, asGif bool) (*ipc.Message, *ipc.Chat, error) {
+func (a *account) sendMedia(ctx context.Context, chat, path, caption string, thumbnail string, asSticker, asDocument, voiceNote, asGif bool) (*ipc.Message, *ipc.Chat, error) {
 	if !a.client.IsLoggedIn() {
 		return nil, nil, errors.New("account is not connected")
 	}
@@ -438,11 +438,12 @@ func (a *account) sendMedia(ctx context.Context, chat, path, caption string, asS
 			return nil, nil, err
 		}
 		seconds, width, height := mp4Info(f, info.Size())
-		// TODO: send a thumbnail; it needs a decoded frame, which the daemon cannot make.
+		// The UI decodes a frame, which the daemon cannot, and hands it over.
 		content = &waE2E.Message{VideoMessage: &waE2E.VideoMessage{
 			URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey, Mimetype: &mimeType,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
 			Seconds: &seconds, Width: &width, Height: &height, Caption: text,
+			JPEGThumbnail: thumbnailFrom(thumbnail),
 		}}
 		if asGif {
 			content.VideoMessage.GifPlayback = proto.Bool(true)
