@@ -22,7 +22,7 @@ enum Kind {
 impl Kind {
     fn of(path: &str, as_document: bool) -> Self {
         // As a document, a photo or video goes as a file, like any other.
-        if !as_document && is_photo(path) {
+        if !as_document && (is_photo(path) || is_webp(path)) {
             Kind::Photo
         } else if !as_document && is_video(path) {
             Kind::Video
@@ -546,10 +546,13 @@ impl Preview {
             .borrow()
             .iter()
             .map(|i| {
+                // The daemon sends JPEG and PNG as photos, so a WebP photo goes as
+                // a PNG made by the editor, edited or not.
+                let convert = is_webp(&i.path);
                 let path = i
                     .canvas
                     .as_ref()
-                    .filter(|c| c.is_edited())
+                    .filter(|c| convert || c.is_edited())
                     .and_then(save_edit)
                     .unwrap_or_else(|| i.path.clone());
                 (path, i.caption.trim().to_owned())
@@ -657,6 +660,13 @@ fn is_photo(path: &str) -> bool {
     })
 }
 
+/// Whether the file is a WebP image, told by its content.
+fn is_webp(path: &str) -> bool {
+    let mut head = [0; 12];
+    let read = std::fs::File::open(path).and_then(|mut f| f.read(&mut head));
+    read.is_ok_and(|n| n == 12 && &head[..4] == b"RIFF" && &head[8..] == b"WEBP")
+}
+
 /// Whether the daemon will send the file as a video: an MP4 file, by the
 /// same rule as Go's http.DetectContentType, which the daemon uses.
 fn is_video(path: &str) -> bool {
@@ -678,7 +688,7 @@ fn is_video(path: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_photo, is_video};
+    use super::{is_photo, is_video, is_webp};
 
     #[test]
     fn photos_are_told_by_content() {
@@ -692,6 +702,10 @@ mod tests {
         assert!(is_photo(&write("a.bin", b"\xff\xd8\xff\xe0rest")));
         assert!(is_photo(&write("b", b"\x89PNG\r\n\x1a\nrest")));
         assert!(!is_photo(&write("c.jpg", b"%PDF-1.7")));
+        let webp = write("d.webp", b"RIFF\x10\0\0\0WEBPVP8 rest");
+        assert!(is_webp(&webp) && !is_photo(&webp));
+        assert!(!is_webp(&write("e.webp", b"RIFF\x10\0\0\0WAVEfmt ")));
+        assert!(!is_webp(&write("f", b"short")));
         assert!(!is_photo(&dir.join("missing").to_string_lossy()));
         let mp4 = write("d.mov", b"\0\0\0\x18ftypisom\0\0\x02\0mp41isommore");
         assert!(is_video(&mp4) && !is_photo(&mp4));
