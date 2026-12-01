@@ -135,6 +135,11 @@ impl Window {
             frames: RefCell::default(),
             video: RefCell::default(),
         });
+        dialog.connect_closed(glib::clone!(
+            #[weak]
+            preview,
+            move |_| preview.release()
+        ));
         caption.connect_changed(glib::clone!(
             #[weak]
             preview,
@@ -332,6 +337,16 @@ impl Preview {
         }
         self.video.replace(Some(video));
         view.upcast()
+    }
+
+    /// Lets go of what the preview holds when it closes: the player, the
+    /// frames and the widgets, which refer back to the preview.
+    fn release(&self) {
+        if let Some(video) = self.video.take() {
+            video.set_media_stream(None::<&gtk::MediaStream>);
+        }
+        self.frames.borrow_mut().clear();
+        self.dialog.set_child(None::<&gtk::Widget>);
     }
 
     /// A file's thumbnail in the strip: pressing it shows the file, and its
