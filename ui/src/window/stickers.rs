@@ -167,6 +167,7 @@ impl Window {
             as_document: false,
             voice_note: false,
             as_gif: false,
+            thumbnail_path: String::new(),
         });
         match self.send(request) {
             Some(id) => {

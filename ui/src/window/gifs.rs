@@ -110,7 +110,11 @@ impl Window {
             None::<&gio::Cancellable>,
             move |result| {
                 if let (Some(ui), Some(path)) = (ui.upgrade(), result.ok().and_then(|f| f.path())) {
-                    ui.send_file(&path.to_string_lossy(), "", false, false, true);
+                    glib::spawn_future_local(async move {
+                        let path = path.to_string_lossy().into_owned();
+                        let frame = ui.video_frame(&path).await.unwrap_or_default();
+                        ui.send_file(&path, "", false, false, true, &frame);
+                    });
                 }
             },
         );
