@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"flag"
 	"log"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -60,6 +61,7 @@ func serve(conn net.Conn) {
 		case *ipc.Request_ListAccounts:
 			ev.Kind = &ipc.Event_Accounts{Accounts: &ipc.AccountList{Accounts: []*ipc.Account{{
 				Id: account, Jid: me, PushName: "Sam", State: ipc.ConnectionState_CONNECTION_STATE_CONNECTED,
+				AvatarPath: filepath.Join(media, "avatar-sam.jpg"),
 			}}}}
 		case *ipc.Request_GetSettings:
 			ev.Kind = &ipc.Event_Settings{Settings: &ipc.Settings{MediaCacheMb: 500, LinkPreviews: true}}
@@ -98,17 +100,24 @@ func chats() []*ipc.Chat {
 		{AccountId: account, Jid: hikers, Name: "Weekend hikers", IsGroup: true, LastMessageAtMs: at("10:20"),
 			LastMessage: "Perfect, I'll bring the snacks 🥪", LastSenderName: "Luis Ortega"},
 		{AccountId: account, Jid: ana, Name: "Ana Torres", UnreadCount: 2, LastMessageAtMs: at("10:24"),
-			LastMessage: "Did you see the photos from last month?"},
+			LastMessage: "Did you see the photos from last month?", AvatarPath: filepath.Join(media, "avatar-ana.jpg")},
 		{AccountId: account, Jid: "120363000000000011@g.us", Name: "Family", IsGroup: true, UnreadCount: 5, LastMessageAtMs: at("10:02"),
 			LastMessage: "Dinner at my place on Sunday?", LastSenderName: "Marta Ruiz"},
 		{AccountId: account, Jid: luis, Name: "Luis Ortega", LastMessageAtMs: at("09:30"),
-			LastMessage: "Sounds good, see you at 8", LastFromMe: true, LastStatus: read},
+			LastMessage: "Sounds good, see you at 8", LastFromMe: true, LastStatus: read,
+			AvatarPath: filepath.Join(media, "avatar-luis.jpg")},
 		{AccountId: account, Jid: "120363000000000012@g.us", Name: "Book club", IsGroup: true, LastMessageAtMs: at("08:47"),
 			LastMessage: "Next one is The Overstory 📚", LastSenderName: "Camila Reyes"},
 		{AccountId: account, Jid: "15550100104@s.whatsapp.net", Name: "Camila Reyes", LastMessageAtMs: at("08:15"),
 			LastMessage: "👍"},
 		{AccountId: account, Jid: "15550100105@s.whatsapp.net", Name: "Dr. Silva's office", LastMessageAtMs: at("08:02"),
 			LastMessage: "Your appointment is confirmed for Thursday at 10:30"},
+		// A channel and a locked chat, so their chips show, and the dots that
+		// tell the chats that are not on screen have unread messages.
+		{AccountId: account, Jid: "120363000000000020@newsletter", Name: "Trail news", IsChannel: true, UnreadCount: 3,
+			LastMessageAtMs: at("07:30"), LastMessage: "A new route opened near the lake"},
+		{AccountId: account, Jid: "15550100106@s.whatsapp.net", Name: "Private notes", Locked: true, UnreadCount: 1,
+			LastMessageAtMs: at("07:10")},
 	}
 }
 
@@ -142,10 +151,25 @@ func hikerMessages() []*ipc.Message {
 	forecast := m("m7", ana, "09:55", "On it. Here's the forecast for the weekend: https://example.org/forecast")
 	forecast.Link = &ipc.LinkPreview{Url: "https://example.org/forecast", Title: "Weekend forecast: clear skies",
 		Description: "Sunny with a light wind, 18°C at the summit.", ThumbnailPath: filepath.Join(media, "link.jpg")}
+	// A voice note with its waveform, a message passed on from another chat,
+	// one that was deleted, and a reply to the photo, edited after it was sent.
+	voice := m("m9", ana, "09:58", "")
+	voice.Media = &ipc.Media{Kind: ipc.MediaKind_MEDIA_KIND_AUDIO, VoiceNote: true, DurationSeconds: 12, Waveform: waveform()}
+	passed := m("m10", marta, "10:05", "Trail conditions from the park rangers: all routes are open until Sunday.")
+	passed.ForwardingScore = 1
+	deleted := m("m11", luis, "10:08", "")
+	deleted.Deleted = true
+	thanks := m("m12", me, "10:12", "Great shot! Can you send me the original?")
+	thanks.Edited = true
+	thanks.Quote = &ipc.Quote{MessageId: "m5", SenderJid: marta, SenderName: "Marta Ruiz", Kind: ipc.MediaKind_MEDIA_KIND_IMAGE}
 	snacks := m("m8", luis, "10:20", "Perfect, I'll bring the snacks 🥪")
 	snacks.Quote = &ipc.Quote{MessageId: "m6", SenderJid: me, FromMe: true, Text: "Nice! @Ana Torres could you bring the trail map?"}
 	return []*ipc.Message{
 		snacks,
+		thanks,
+		deleted,
+		passed,
+		voice,
 		forecast,
 		mention,
 		photo,
@@ -154,4 +178,19 @@ func hikerMessages() []*ipc.Message {
 		m("m2", marta, "09:14", "Great news. Who's driving on Saturday?"),
 		m("m1", luis, "09:12", "The trail is dry after yesterday's rain, and the creek crossing is easy again."),
 	}
+}
+
+// waveform is a voice note's loudness along its length, 64 values from 0 to 100:
+// a few phrases with pauses between them.
+func waveform() []byte {
+	out := make([]byte, 64)
+	for i := range out {
+		phrase := math.Abs(math.Sin(float64(i) / 9.0))
+		pause := 1.0
+		if i%21 > 16 {
+			pause = 0.08
+		}
+		out[i] = byte(8 + 85*phrase*pause*(0.55+0.45*math.Abs(math.Sin(float64(i)*1.7))))
+	}
+	return out
 }

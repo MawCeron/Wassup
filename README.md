@@ -13,7 +13,7 @@ light on memory: about 64 MB for the daemon and the UI together.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="data/screenshots/chat-dark.png">
-  <img src="data/screenshots/chat-light.png" alt="A group chat in Wassup with a photo, a link preview, a reply and a mention" width="100%">
+  <img src="data/screenshots/chat-light.png" alt="A group chat in Wassup with a photo, a link preview, a voice note with its waveform, a forwarded message, an edited reply and a mention" width="100%">
 </picture>
 
 </div>
