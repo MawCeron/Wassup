@@ -1,6 +1,6 @@
 //! The preview shown before sending a file.
 
-use super::editor::FILL;
+use super::editor::{Canvas, EDIT_SIDE, EditTools, FILL, save_edit};
 use super::*;
 use gettextrs::gettext;
 use std::io::Read;
@@ -36,6 +36,11 @@ impl Kind {
 struct Item {
     path: String,
     caption: String,
+    /// The photo as the editor shows it, once decoded; what the user does to
+    /// it with the tools stays here until the file is sent.
+    canvas: Option<Canvas>,
+    /// The photo is being decoded for the editor.
+    loading: bool,
 }
 
 /// The preview of the files about to be sent: the chosen one in full, a
@@ -50,6 +55,9 @@ struct Preview {
     caption: gtk::Entry,
     strip: gtk::Box,
     strip_scroll: gtk::ScrolledWindow,
+    /// Crop, draw and write on the photo on show.
+    tools: Rc<EditTools>,
+    header: adw::HeaderBar,
     dialog: adw::Dialog,
     /// The first frame of each video, once GTK has decoded it; `None` for one
     /// it could not.
@@ -80,6 +88,8 @@ impl Window {
             .map(|(i, path)| Item {
                 path,
                 caption: if i == 0 { typed.clone() } else { String::new() },
+                canvas: None,
+                loading: false,
             })
             .collect();
         let caption = gtk::Entry::builder()
@@ -113,8 +123,13 @@ impl Window {
             .margin_start(12)
             .margin_end(12)
             .build();
+        let tools = EditTools::new();
         let view = adw::ToolbarView::new();
-        view.add_top_bar(&adw::HeaderBar::new());
+        let header = adw::HeaderBar::new();
+        header.pack_start(&tools.undo);
+        header.pack_start(&tools.redo);
+        view.add_top_bar(&header);
+        view.add_top_bar(&tools.options);
         view.set_content(Some(&stage));
         view.add_bottom_bar(&strip_scroll);
         view.add_bottom_bar(&bottom);
@@ -132,6 +147,8 @@ impl Window {
             caption: caption.clone(),
             strip,
             strip_scroll,
+            tools: tools.clone(),
+            header,
             dialog: dialog.clone(),
             frames: RefCell::default(),
             video: RefCell::default(),
@@ -271,10 +288,27 @@ impl Preview {
         while let Some(child) = self.stage.first_child() {
             self.stage.remove(&child);
         }
-        self.stage.append(&if kind == Kind::Video {
-            self.video_view(&paths[at])
-        } else {
-            preview_of(&ui, &paths[at], kind)
+        let canvas = self.items.borrow()[at].canvas.clone();
+        // The tools take the place of the title while a photo can be edited.
+        self.tools.undo.set_visible(canvas.is_some());
+        self.tools.redo.set_visible(canvas.is_some());
+        self.header
+            .set_title_widget(canvas.is_some().then_some(&self.tools.tools));
+        if canvas.is_none() {
+            self.tools.options.set_reveal_child(false);
+        }
+        self.stage.append(&match (kind, canvas) {
+            (Kind::Video, _) => self.video_view(&paths[at]),
+            // The photo with its tools, once it is decoded.
+            (Kind::Photo, Some(canvas)) => {
+                self.tools.attach(&canvas);
+                canvas.upcast()
+            }
+            (Kind::Photo, None) => {
+                self.load_canvas(at);
+                preview_of(&ui, &paths[at], kind)
+            }
+            _ => preview_of(&ui, &paths[at], kind),
         });
         let caption = self.items.borrow()[at].caption.clone();
         if self.caption.text() != caption {
@@ -349,6 +383,9 @@ impl Preview {
             video.set_media_stream(None::<&gtk::MediaStream>);
         }
         self.frames.borrow_mut().clear();
+        for item in self.items.borrow_mut().iter_mut() {
+            item.canvas = None;
+        }
         self.dialog.set_child(None::<&gtk::Widget>);
     }
 
@@ -452,6 +489,34 @@ impl Preview {
         cell
     }
 
+    /// Decodes a photo for the editor; the preview shows it when it is ready.
+    fn load_canvas(self: &Rc<Self>, at: usize) {
+        let path = {
+            let mut items = self.items.borrow_mut();
+            let Some(item) = items.get_mut(at).filter(|i| !i.loading) else {
+                return;
+            };
+            item.loading = true;
+            item.path.clone()
+        };
+        let preview = self.clone();
+        glib::spawn_future_local(async move {
+            let texture = decode_texture(&path, EDIT_SIDE, EDIT_SIDE).await;
+            let shown = {
+                let mut items = preview.items.borrow_mut();
+                let Some(item) = items.get_mut(at).filter(|i| i.path == path) else {
+                    return;
+                };
+                item.loading = false;
+                item.canvas = texture.map(Canvas::new);
+                item.canvas.is_some() && preview.current.get() == at
+            };
+            if shown {
+                preview.refresh();
+            }
+        });
+    }
+
     /// Takes a file out; the preview closes when none is left.
     fn remove(self: &Rc<Self>, i: usize) {
         let empty = {
@@ -475,11 +540,20 @@ impl Preview {
     /// frame of its own as thumbnail.
     fn send(self: &Rc<Self>) {
         let Some(ui) = self.ui.upgrade() else { return };
+        // A photo the user edited goes as the edited copy.
         let files: Vec<(String, String)> = self
             .items
             .borrow()
             .iter()
-            .map(|i| (i.path.clone(), i.caption.trim().to_owned()))
+            .map(|i| {
+                let path = i
+                    .canvas
+                    .as_ref()
+                    .filter(|c| c.is_edited())
+                    .and_then(save_edit)
+                    .unwrap_or_else(|| i.path.clone());
+                (path, i.caption.trim().to_owned())
+            })
             .collect();
         let as_document = self.as_document;
         self.dialog.close();
