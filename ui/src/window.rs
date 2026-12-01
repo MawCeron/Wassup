@@ -424,7 +424,7 @@ impl Window {
         }
         chat_kinds.set_active_name(Some("chats"));
         let no_chats_found = adw::StatusPage::builder()
-            .icon_name("edit-find-symbolic")
+            .icon_name("wassup-search-symbolic")
             .title(gettext("No Chats Found"))
             .description(gettext("No chat or group has that name"))
             .css_classes(["compact"])

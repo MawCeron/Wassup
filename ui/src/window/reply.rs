@@ -49,7 +49,7 @@ impl ReplyBar {
         labels.append(&name);
         labels.append(&text_row);
         let close = gtk::Button::builder()
-            .icon_name("window-close-symbolic")
+            .icon_name("wassup-close-symbolic")
             .tooltip_text(gettext("Cancel Reply"))
             .valign(gtk::Align::Center)
             .css_classes(["circular", "flat"])
