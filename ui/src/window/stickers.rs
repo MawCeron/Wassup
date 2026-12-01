@@ -130,7 +130,7 @@ impl Window {
             None::<&gio::Cancellable>,
             move |result| {
                 if let (Some(ui), Some(path)) = (ui.upgrade(), result.ok().and_then(|f| f.path())) {
-                    glib::spawn_future_local(async move { ui.send_new_sticker(&path).await });
+                    ui.edit_sticker(&path.to_string_lossy());
                 }
             },
         );
