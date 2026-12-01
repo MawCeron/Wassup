@@ -149,6 +149,7 @@ func (a *account) ipcMedia(blob []byte) *ipc.Media {
 		au := m.GetAudioMessage()
 		media.Kind, media.Size = ipc.MediaKind_MEDIA_KIND_AUDIO, au.GetFileLength()
 		media.DurationSeconds, media.VoiceNote = au.GetSeconds(), au.GetPTT()
+		media.Waveform = au.GetWaveform()
 	case m.GetVideoMessage() != nil:
 		v := m.GetVideoMessage()
 		media.Kind, media.Width, media.Height, media.Size = ipc.MediaKind_MEDIA_KIND_VIDEO, v.GetWidth(), v.GetHeight(), v.GetFileLength()
@@ -353,6 +354,8 @@ type mediaOptions struct {
 	VoiceNote bool
 	// AsGif sends an MP4 as a GIF.
 	AsGif bool
+	// Waveform is a voice note's, the UI having made it from the recording.
+	Waveform []byte
 }
 
 // sendMedia uploads a local file and sends it: JPEG and PNG as a photo,
@@ -447,6 +450,7 @@ func (a *account) sendMedia(ctx context.Context, chat, path string, o mediaOptio
 			Mimetype:      proto.String("audio/ogg; codecs=opus"),
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
 			Seconds: proto.Uint32(oggOpusSeconds(f, info.Size())), PTT: proto.Bool(true),
+			Waveform: validWaveform(o.Waveform),
 		}}
 	} else if video {
 		info, err := f.Stat()

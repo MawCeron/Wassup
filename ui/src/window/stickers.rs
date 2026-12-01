@@ -168,6 +168,7 @@ impl Window {
             voice_note: false,
             as_gif: false,
             thumbnail_path: String::new(),
+            waveform: Vec::new(),
         });
         match self.send(request) {
             Some(id) => {

@@ -3030,7 +3030,10 @@ type Media struct {
 	// A sticker that is one of the account's favorites.
 	Favorite bool `protobuf:"varint,10,opt,name=favorite,proto3" json:"favorite,omitempty"`
 	// A video WhatsApp shows as a GIF: short, silent and looping.
-	Gif           bool `protobuf:"varint,11,opt,name=gif,proto3" json:"gif,omitempty"`
+	Gif bool `protobuf:"varint,11,opt,name=gif,proto3" json:"gif,omitempty"`
+	// The loudness of a voice note along its length, as the phone draws it:
+	// WAVEFORM_BARS values from 0 to 100. Empty when the sender sent none.
+	Waveform      []byte `protobuf:"bytes,12,opt,name=waveform,proto3" json:"waveform,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3142,6 +3145,13 @@ func (x *Media) GetGif() bool {
 	return false
 }
 
+func (x *Media) GetWaveform() []byte {
+	if x != nil {
+		return x.Waveform
+	}
+	return nil
+}
+
 // Sends a local file chosen by the user: JPEG and PNG as a photo, MP4 as a
 // video, anything else as a document. The reply, message_received with the stored message
 // or error, comes once the upload ends; other requests are answered
@@ -3165,6 +3175,8 @@ type SendMedia struct {
 	// daemon cannot decode video; sent as the video's thumbnail. Empty for
 	// none, and ignored for anything but a video.
 	ThumbnailPath string `protobuf:"bytes,9,opt,name=thumbnail_path,json=thumbnailPath,proto3" json:"thumbnail_path,omitempty"`
+	// A voice note's waveform, as in Media; the UI makes it from the recording.
+	Waveform      []byte `protobuf:"bytes,10,opt,name=waveform,proto3" json:"waveform,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3260,6 +3272,13 @@ func (x *SendMedia) GetThumbnailPath() string {
 		return x.ThumbnailPath
 	}
 	return ""
+}
+
+func (x *SendMedia) GetWaveform() []byte {
+	if x != nil {
+		return x.Waveform
+	}
+	return nil
 }
 
 // The user's favorite stickers, synced from the phone, then the stickers
@@ -4811,7 +4830,7 @@ const file_ipc_proto_rawDesc = "" +
 	"\tthumbnail\x18\a \x01(\fR\tthumbnail\x12,\n" +
 	"\x04kind\x18\b \x01(\x0e2\x18.wassup.ipc.v1.MediaKindR\x04kind\x12\x1d\n" +
 	"\n" +
-	"voice_note\x18\t \x01(\bR\tvoiceNote\"\xc7\x02\n" +
+	"voice_note\x18\t \x01(\bR\tvoiceNote\"\xe3\x02\n" +
 	"\x05Media\x12,\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x18.wassup.ipc.v1.MediaKindR\x04kind\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
@@ -4825,7 +4844,8 @@ const file_ipc_proto_rawDesc = "" +
 	"\x0ethumbnail_path\x18\t \x01(\tR\rthumbnailPath\x12\x1a\n" +
 	"\bfavorite\x18\n" +
 	" \x01(\bR\bfavorite\x12\x10\n" +
-	"\x03gif\x18\v \x01(\bR\x03gif\"\x90\x02\n" +
+	"\x03gif\x18\v \x01(\bR\x03gif\x12\x1a\n" +
+	"\bwaveform\x18\f \x01(\fR\bwaveform\"\xac\x02\n" +
 	"\tSendMedia\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
@@ -4839,7 +4859,9 @@ const file_ipc_proto_rawDesc = "" +
 	"\n" +
 	"voice_note\x18\a \x01(\bR\tvoiceNote\x12\x15\n" +
 	"\x06as_gif\x18\b \x01(\bR\x05asGif\x12%\n" +
-	"\x0ethumbnail_path\x18\t \x01(\tR\rthumbnailPath\"-\n" +
+	"\x0ethumbnail_path\x18\t \x01(\tR\rthumbnailPath\x12\x1a\n" +
+	"\bwaveform\x18\n" +
+	" \x01(\fR\bwaveform\"-\n" +
 	"\fListStickers\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\"A\n" +
