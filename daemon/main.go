@@ -555,6 +555,31 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 			}
 		}
 		return nil
+	case *ipc.Request_ForwardMessage:
+		r := k.ForwardMessage
+		a := d.find(r.GetAccountId())
+		if a == nil {
+			fail(errors.New("unknown account"))
+			break
+		}
+		// Sending to several chats takes a while: reply when done, in order
+		// with the other sends, without holding up the connection.
+		a.sends <- func() {
+			done := &ipc.Event{RequestId: req.GetId(), Kind: &ipc.Event_Ack{Ack: &ipc.Ack{}}}
+			err := a.forwardAll(context.Background(), r.GetSourceChatJid(), r.GetMessageId(), r.GetChatJids(), func(msg *ipc.Message, chat *ipc.Chat) {
+				d.broadcast(&ipc.Event{Kind: &ipc.Event_MessageReceived{MessageReceived: msg}})
+				d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			})
+			if err != nil {
+				done.Kind = &ipc.Event_Error{Error: &ipc.Error{Message: err.Error()}}
+			}
+			d.mu.Lock()
+			if err := write(conn, done); err != nil {
+				slog.Warn("write event", "err", err)
+			}
+			d.mu.Unlock()
+		}
+		return nil
 	case *ipc.Request_MarkRead:
 		a := d.find(k.MarkRead.GetAccountId())
 		if a == nil {
