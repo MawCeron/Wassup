@@ -341,7 +341,7 @@ func evictMedia(root string, limit int64) error {
 
 // sendMedia uploads a local file and sends it: JPEG and PNG as a photo,
 // anything else as a document, or a WebP file as a sticker if asked.
-func (a *account) sendMedia(ctx context.Context, chat, path, caption string, asSticker, asDocument, voiceNote bool) (*ipc.Message, *ipc.Chat, error) {
+func (a *account) sendMedia(ctx context.Context, chat, path, caption string, asSticker, asDocument, voiceNote, asGif bool) (*ipc.Message, *ipc.Chat, error) {
 	if !a.client.IsLoggedIn() {
 		return nil, nil, errors.New("account is not connected")
 	}
@@ -362,6 +362,9 @@ func (a *account) sendMedia(ctx context.Context, chat, path, caption string, asS
 	video := !asSticker && !asDocument && sniffed == "video/mp4"
 	if asSticker && sniffed != "image/webp" {
 		return nil, nil, errors.New("stickers must be WebP images")
+	}
+	if asGif && !video {
+		return nil, nil, errors.New("GIFs must be MP4 videos")
 	}
 	if voiceNote && sniffed != "application/ogg" {
 		return nil, nil, errors.New("voice notes must be Ogg Opus recordings")
@@ -441,6 +444,9 @@ func (a *account) sendMedia(ctx context.Context, chat, path, caption string, asS
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
 			Seconds: &seconds, Width: &width, Height: &height, Caption: text,
 		}}
+		if asGif {
+			content.VideoMessage.GifPlayback = proto.Bool(true)
+		}
 	} else {
 		name := filepath.Base(path)
 		content = &waE2E.Message{DocumentMessage: &waE2E.DocumentMessage{
