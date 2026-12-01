@@ -117,6 +117,22 @@ popover.emoji-picker emoji label { font-size: 0.75em; }
 /// which makes the list re-measure and lose its scroll position.
 type BoundRows = Rc<RefCell<std::collections::HashMap<String, RowWidgets>>>;
 
+/// A file to send, and how.
+#[derive(Default)]
+struct Outgoing<'a> {
+    path: &'a str,
+    caption: &'a str,
+    /// A photo or video as a file, at its full quality.
+    as_document: bool,
+    voice_note: bool,
+    /// An MP4 as a GIF.
+    as_gif: bool,
+    /// A PNG of a frame of a video, to send as its thumbnail; empty for none.
+    thumbnail: &'a str,
+    /// A voice note's waveform; empty for none.
+    waveform: Vec<u8>,
+}
+
 struct RowWidgets {
     status: glib::WeakRef<gtk::Image>,
     picture: glib::WeakRef<gtk::Picture>,
@@ -2217,42 +2233,34 @@ impl Window {
     }
 
     /// Sends a file with a caption. Returns whether the request went out.
-    fn send_file(
-        &self,
-        path: &str,
-        caption: &str,
-        as_document: bool,
-        voice_note: bool,
-        as_gif: bool,
-        thumbnail: &str,
-    ) -> bool {
+    fn send_file(&self, file: Outgoing) -> bool {
         let Some((account_id, chat_jid)) = self.open_ids() else {
             return false;
         };
-        let caption = caption.to_owned();
+        let caption = file.caption.to_owned();
         let request = request::Kind::SendMedia(ipc::SendMedia {
             account_id,
             chat_jid,
-            path: path.to_owned(),
+            path: file.path.to_owned(),
             caption: caption.clone(),
             as_sticker: false,
-            as_document,
-            voice_note,
-            as_gif,
-            thumbnail_path: thumbnail.to_owned(),
-            waveform: Vec::new(),
+            as_document: file.as_document,
+            voice_note: file.voice_note,
+            as_gif: file.as_gif,
+            thumbnail_path: file.thumbnail.to_owned(),
+            waveform: file.waveform,
         });
         let Some(id) = self.send(request) else {
             return false;
         };
         self.sending.borrow_mut().insert(id, caption);
-        let name = std::path::Path::new(path)
+        let name = std::path::Path::new(file.path)
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let toast = adw::Toast::builder()
             // TRANSLATORS: {} is a file name.
-            .title(if voice_note {
+            .title(if file.voice_note {
                 gettext("Sending voice message…")
             } else {
                 gettext("Sending {}…").replace("{}", &name)

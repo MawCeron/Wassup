@@ -488,7 +488,13 @@ impl Preview {
                 } else {
                     String::new()
                 };
-                sent |= ui.send_file(&path, &caption, as_document, false, false, &frame);
+                sent |= ui.send_file(Outgoing {
+                    path: &path,
+                    caption: &caption,
+                    as_document,
+                    thumbnail: &frame,
+                    ..Default::default()
+                });
             }
             if sent {
                 ui.composer.buffer().set_text("");
