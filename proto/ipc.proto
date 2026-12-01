@@ -34,6 +34,7 @@ message Request {
     ListParticipants list_participants = 22;
     EditMessage edit_message = 23;
     DeleteMessage delete_message = 24;
+    ForwardMessage forward_message = 25;
   }
 }
 
@@ -224,6 +225,10 @@ message Message {
   bool edited = 15;
   // The sender deleted it for everyone; the text and media are then empty.
   bool deleted = 16;
+  // How many times the message was forwarded before it reached this chat; 0
+  // for one that was not forwarded. WhatsApp calls 5 or more "forwarded many
+  // times".
+  uint32 forwarding_score = 17;
 }
 
 // A mention in a message's text: WhatsApp writes it as "@" and the number of
@@ -287,6 +292,17 @@ message DeleteMessage {
   string chat_jid = 2;
   string message_id = 3;
   bool for_everyone = 4;
+}
+
+// Sends a stored message to other chats as forwarded, without uploading its
+// file again. Answered with ack once every chat has it, or error naming how
+// many chats it did not reach; each sent message also arrives as
+// message_received, to every UI.
+message ForwardMessage {
+  string account_id = 1;
+  string source_chat_jid = 2;
+  string message_id = 3;
+  repeated string chat_jids = 4;
 }
 
 // A message's reactions after someone reacted or took a reaction back.

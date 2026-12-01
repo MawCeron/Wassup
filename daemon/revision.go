@@ -104,7 +104,7 @@ func (a *account) setEdited(ctx context.Context, chat, id, text string) error {
 // message reads one stored message, or nil when there is none.
 func (a *account) message(ctx context.Context, chat, id string) (*ipc.Message, error) {
 	msgs, err := a.queryMessages(ctx, chat, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score FROM wassup_messages
 		WHERE chat_jid = ? AND id = ?`, chat, id)
 	if err != nil || len(msgs) == 0 {
 		return nil, err
