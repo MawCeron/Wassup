@@ -1275,6 +1275,7 @@ impl Window {
         if other_account {
             return; // TODO: switch account once the UI supports several.
         }
+        self.show_kind_of(chat_jid);
         match self.shown_position(chat_jid) {
             Some(pos) => self.show_listed(pos),
             // Locked chats are out of the list until the secret code is given.
@@ -1289,6 +1290,22 @@ impl Window {
             None => {
                 self.restore_chat.replace(Some(chat_jid.to_owned()));
             }
+        }
+    }
+
+    /// Switches to the chip of the kind a chat is, so the list shown has it: a
+    /// group does not appear under Chats. Locked chats wait for their code.
+    fn show_kind_of(&self, jid: &str) {
+        let kind = self
+            .position_of(jid)
+            .and_then(|pos| self.chat_at(pos))
+            .map(|c| c.borrow::<ipc::Chat>().clone())
+            .filter(|chat| !chat.locked)
+            .map(|chat| ChatKind::of(&chat));
+        if let Some(kind) = kind
+            && (self.restricted.get() || self.chat_kind.get() != kind)
+        {
+            self.chat_kinds.set_active_name(Some(kind.name()));
         }
     }
 
@@ -1515,6 +1532,9 @@ impl Window {
                 self.reselect_current();
                 self.show_restricted_chip();
                 let restore = self.restore_chat.take();
+                if let Some(jid) = &restore {
+                    self.show_kind_of(jid);
+                }
                 if let Some(pos) = restore.and_then(|jid| self.shown_position(&jid)) {
                     self.chat_selection.set_selected(pos);
                 }
@@ -2828,7 +2848,7 @@ fn search_key(text: &str) -> String {
 }
 
 /// Which chats the list shows: channels only in their own view.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum ChatKind {
     Chats,
     Groups,
@@ -2851,6 +2871,17 @@ impl ChatKind {
             .iter()
             .find(|(n, _)| *n == name)
             .map_or(ChatKind::Chats, |(_, kind)| *kind)
+    }
+
+    /// The kind a chat belongs to.
+    fn of(chat: &ipc::Chat) -> ChatKind {
+        if chat.is_channel {
+            ChatKind::Channels
+        } else if chat.is_group {
+            ChatKind::Groups
+        } else {
+            ChatKind::Chats
+        }
     }
 
     fn shows(self, chat: &ipc::Chat) -> bool {
@@ -2942,6 +2973,28 @@ fn time_of_day(ms: i64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_chat_is_shown_under_the_kind_it_is() {
+        use super::{ChatKind, ipc};
+        for (is_group, is_channel) in [(false, false), (true, false), (false, true), (true, true)] {
+            let chat = ipc::Chat {
+                is_group,
+                is_channel,
+                ..Default::default()
+            };
+            let kinds: Vec<ChatKind> = ChatKind::NAMES
+                .iter()
+                .map(|(_, kind)| *kind)
+                .filter(|kind| kind.shows(&chat))
+                .collect();
+            assert_eq!(
+                kinds,
+                [ChatKind::of(&chat)],
+                "group {is_group}, channel {is_channel}"
+            );
+        }
+    }
+
     #[test]
     fn the_dialog_lists_the_licenses_of_what_wassup_bundles() {
         use super::third_party::SECTIONS;
