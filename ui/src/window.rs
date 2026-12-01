@@ -80,6 +80,7 @@ const CSS: &str = "
 .link-card { padding: 6px; border-radius: 8px; background: alpha(currentColor, 0.06); }
 .link-thumb { border-radius: 6px; }
 .video-badge { border-radius: 999px; padding: 10px; }
+.kind-dot { background: @accent_bg_color; border-radius: 999px; min-width: 9px; min-height: 9px; }
 .video-length { border-radius: 6px; padding: 1px 6px; }
 .gif-badge { border-radius: 999px; padding: 12px 8px; }
 .preview-thumb { padding: 0; border-radius: 6px; }
@@ -255,6 +256,8 @@ pub struct Window {
     /// The kind of chat the chips above the list select.
     chat_kind: Rc<Cell<ChatKind>>,
     chat_kinds: adw::ToggleGroup,
+    /// The mark on each chip that tells there are unread messages in its chats.
+    kind_dots: RefCell<std::collections::HashMap<&'static str, gtk::Widget>>,
     /// The chips are being put back in order; their changes are not the user's.
     kinds_rebuilding: Cell<bool>,
     /// The chat list, or a message when the search matches nothing.
@@ -434,8 +437,9 @@ impl Window {
             .margin_end(6)
             .margin_bottom(6)
             .build();
+        let mut kind_dots = std::collections::HashMap::new();
         for (name, icon, tooltip) in kind_chips() {
-            chat_kinds.add(kind_toggle(name, icon, &tooltip));
+            chat_kinds.add(kind_toggle(name, icon, &tooltip, &mut kind_dots));
         }
         chat_kinds.set_active_name(Some("chats"));
         let no_chats_found = adw::StatusPage::builder()
@@ -862,6 +866,7 @@ impl Window {
             chat_query,
             chat_kind,
             chat_kinds,
+            kind_dots: RefCell::new(kind_dots),
             kinds_rebuilding: Cell::new(false),
             sidebar_stack,
             chat_filter,
@@ -1011,6 +1016,7 @@ impl Window {
                 }
                 ui.chat_kind.set(ChatKind::from_name(&name));
                 ui.filter_chats(&ui.chat_search.text());
+                ui.update_kind_dots();
             }
         ));
         ui.chat_selection.connect_selected_item_notify(glib::clone!(
@@ -1666,6 +1672,7 @@ impl Window {
                 // after the new one are taken out and put back.
                 self.kinds_rebuilding.set(true);
                 let active = self.chat_kinds.active_name();
+                let mut dots = self.kind_dots.borrow_mut();
                 for (name, ..) in kind_chips().into_iter().skip(1) {
                     if let Some(toggle) = self.chat_kinds.toggle_by_name(name) {
                         self.chat_kinds.remove(&toggle);
@@ -1679,13 +1686,34 @@ impl Window {
                         .build(),
                 );
                 for (name, icon, tooltip) in kind_chips().into_iter().skip(1) {
-                    self.chat_kinds.add(kind_toggle(name, icon, &tooltip));
+                    self.chat_kinds
+                        .add(kind_toggle(name, icon, &tooltip, &mut dots));
                 }
+                drop(dots);
                 self.chat_kinds.set_active_name(active.as_deref());
                 self.kinds_rebuilding.set(false);
             }
             (false, Some(chip)) => self.chat_kinds.remove(&chip),
             _ => {}
+        }
+        self.update_kind_dots();
+    }
+
+    /// Marks the chips of the kinds of chat that have unread messages, except the
+    /// one on screen, whose list shows its own. Locked chats are left out: they
+    /// are meant to stay out of sight.
+    fn update_kind_dots(&self) {
+        let on_screen = (!self.restricted.get()).then(|| self.chat_kind.get());
+        for (name, kind) in ChatKind::NAMES {
+            let unread = (0..self.chats.n_items()).any(|i| {
+                self.chat_at(i).is_some_and(|c| {
+                    let chat = c.borrow::<ipc::Chat>();
+                    !chat.locked && chat.unread_count > 0 && kind.shows(&chat)
+                })
+            });
+            if let Some(dot) = self.kind_dots.borrow().get(name) {
+                dot.set_visible(unread && on_screen != Some(kind));
+            }
         }
     }
 
@@ -2835,11 +2863,31 @@ fn kind_chips() -> [(&'static str, &'static str, String); 3] {
     ]
 }
 
-/// A chip with its icon.
-fn kind_toggle(name: &'static str, icon: &str, tooltip: &str) -> adw::Toggle {
+/// A chip with its icon, and a dot over the corner that tells there are
+/// unread messages; the dot is kept in `dots` to be shown and hidden.
+fn kind_toggle(
+    name: &'static str,
+    icon: &str,
+    tooltip: &str,
+    dots: &mut std::collections::HashMap<&'static str, gtk::Widget>,
+) -> adw::Toggle {
+    let dot = gtk::Box::builder()
+        .css_classes(["kind-dot"])
+        .halign(gtk::Align::End)
+        .valign(gtk::Align::Start)
+        .visible(false)
+        .build();
+    dot.update_property(&[gtk::accessible::Property::Label(&gettext(
+        "Unread messages",
+    ))]);
+    let overlay = gtk::Overlay::builder()
+        .child(&gtk::Image::from_icon_name(icon))
+        .build();
+    overlay.add_overlay(&dot);
+    dots.insert(name, dot.upcast());
     adw::Toggle::builder()
         .name(name)
-        .icon_name(icon)
+        .child(&overlay)
         .tooltip(tooltip)
         .build()
 }
