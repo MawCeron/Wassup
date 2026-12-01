@@ -23,6 +23,11 @@ impl Window {
             .map(|a| a.id.clone())
             .unwrap_or_default();
         for sticker in stickers {
+            if sticker.path.is_empty()
+                && self.failed_stickers.borrow().contains(&sticker.message_id)
+            {
+                continue;
+            }
             // Recent stickers first, favorites second.
             let section = usize::from(!sticker.favorite_id.is_empty());
             let picture = gtk::Picture::builder()
@@ -161,6 +166,7 @@ impl Window {
             as_sticker: true,
             as_document: false,
             voice_note: false,
+            as_gif: false,
         });
         match self.send(request) {
             Some(id) => {
@@ -360,6 +366,17 @@ pub(super) fn show_thumb(picture: &gtk::Picture, path: &str) {
             picture.set_paintable(Some(&texture));
         }
     });
+}
+
+/// Takes a sticker's cell out of the picker.
+pub(super) fn hide_sticker(picture: &gtk::Picture) {
+    if let Some(cell) = picture
+        .ancestor(gtk::FlowBoxChild::static_type())
+        .and_downcast::<gtk::FlowBoxChild>()
+        && let Some(grid) = cell.parent().and_downcast::<gtk::FlowBox>()
+    {
+        grid.remove(&cell);
+    }
 }
 
 #[cfg(test)]
