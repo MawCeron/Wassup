@@ -77,6 +77,7 @@ const CSS: &str = "
 .link-thumb { border-radius: 6px; }
 .video-badge { border-radius: 999px; padding: 10px; }
 .video-length { border-radius: 6px; padding: 1px 6px; }
+.gif-badge { border-radius: 999px; padding: 12px 8px; }
 .viewer { background: rgba(0, 0, 0, 0.92); }
 .viewer-text { color: white; }
 .viewer-caption { background: rgba(0, 0, 0, 0.5); border-radius: 8px; padding: 6px 10px; }
@@ -116,6 +117,8 @@ type BoundRows = Rc<RefCell<std::collections::HashMap<String, RowWidgets>>>;
 struct RowWidgets {
     status: glib::WeakRef<gtk::Image>,
     picture: glib::WeakRef<gtk::Picture>,
+    /// The circle over a GIF that rests.
+    gif_badge: glib::WeakRef<gtk::Label>,
     audio: glib::WeakRef<gtk::Box>,
     reactions: glib::WeakRef<gtk::Label>,
 }
@@ -2263,6 +2266,19 @@ impl Window {
         if media.kind() == ipc::MediaKind::Sticker {
             return self.sticker_menu(anchor, msg);
         }
+        if media.gif {
+            // A resting GIF plays again where it is; one that is playing, or
+            // not here yet, opens in the viewer.
+            let row = self.rows.borrow().get(&msg.id).and_then(|r| {
+                r.picture
+                    .upgrade()
+                    .zip(r.gif_badge.upgrade().filter(|b| b.is_visible()))
+            });
+            if let Some((picture, _)) = row {
+                gif::replay(&picture);
+                return;
+            }
+        }
         if matches!(media.kind(), ipc::MediaKind::Image | ipc::MediaKind::Video) {
             return self.show_in_viewer(msg);
         }
@@ -2537,8 +2553,15 @@ impl Window {
                 .and_then(|r| r.picture.upgrade());
             if let Some(picture) = picture {
                 let wanted = still_shows(&self.rows, &msg.id);
+                let badge = self
+                    .rows
+                    .borrow()
+                    .get(&msg.id)
+                    .and_then(|r| r.gif_badge.upgrade());
                 if kind == ipc::MediaKind::Video {
-                    gif::play(&picture, &ready.path, wanted);
+                    if let Some(badge) = badge {
+                        gif::play_twice(&picture, &badge, &ready.path, wanted);
+                    }
                 } else {
                     let (width, height) = size;
                     show_media(&picture, &ready.path, width, height, &msg.id, &self.rows);
