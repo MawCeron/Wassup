@@ -549,8 +549,9 @@ impl Window {
             .popover(&attach_popover)
             .css_classes(["circular", "flat"])
             .build();
-        // Sticker picker: stickers recently sent or received.
-        let sticker_sections = [gettext("Favorites"), gettext("Recent")].map(|title| {
+        // Sticker picker: the stickers recently sent or received, then the
+        // favorites under their heading.
+        let sticker_sections = [gettext("Recent"), gettext("Favorites")].map(|title| {
             let heading = gtk::Label::builder()
                 .label(&title)
                 .xalign(0.0)
@@ -576,12 +577,7 @@ impl Window {
             .wrap(true)
             .css_classes(["dim-label"])
             .build();
-        let create_sticker = gtk::Button::builder()
-            .label(gettext("Create from Image…"))
-            .css_classes(["flat"])
-            .build();
         let sticker_box = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        sticker_box.append(&create_sticker);
         sticker_box.append(&sticker_empty);
         sticker_box.append(
             &gtk::ScrolledWindow::builder()
@@ -1131,11 +1127,6 @@ impl Window {
                     }));
                 }
             }
-        ));
-        create_sticker.connect_clicked(glib::clone!(
-            #[weak]
-            ui,
-            move |_| ui.choose_sticker_image()
         ));
         for (button, as_document) in [(&attach_media, false), (&attach_document, true)] {
             button.connect_clicked(glib::clone!(
