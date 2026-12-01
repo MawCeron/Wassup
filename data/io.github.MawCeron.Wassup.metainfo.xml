@@ -56,6 +56,30 @@
     <display_length compare="ge">360</display_length>
   </requires>
   <releases>
+    <release version="0.2.0" date="2026-12-01">
+      <description>
+        <p>A chat as faithful as the phone's:</p>
+        <ul>
+          <li>Edited and deleted messages are shown, and can be edited, deleted, copied and forwarded from their menu</li>
+          <li>Reactions to your messages notify, and any emoji can be used to react</li>
+          <li>Voice notes show their waveform, also while recording</li>
+          <li>Videos are sent with a thumbnail and can be watched in the preview before sending</li>
+          <li>Several files can be previewed at once, and files and images can be pasted as attachments</li>
+          <li>Images can be cropped, drawn on and written on before sending, or to make a sticker</li>
+          <li>GIFs can be sent, with a GIF tab in the sticker picker</li>
+          <li>A message's file can be saved to a folder</li>
+          <li>Channels have their own view, and chips mark the kinds of chat with unread messages</li>
+        </ul>
+        <p>Fixes:</p>
+        <ul>
+          <li>Clicking the notification of a locked chat opens it</li>
+          <li>GIFs that stalled on their last frame play again</li>
+          <li>The sticker picker no longer crashes at the end of its list</li>
+          <li>Messages sent again after a decryption failure keep their time</li>
+          <li>A double click in the composer selects a word instead of maximizing the window</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-11-03">
       <description>
         <p>Fixes:</p>

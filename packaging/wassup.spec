@@ -4,7 +4,7 @@
 %global font_version 17.0.3.1
 
 Name:           wassup
-Version:        0.1.1
+Version:        0.2.0
 # No dist tag: one package for every Fedora release whose libraries it needs.
 Release:        1
 Summary:        Unofficial WhatsApp client for GNOME
@@ -120,6 +120,16 @@ fi
 %{_datadir}/wassup
 
 %changelog
+* Tue Dec 01 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.2.0-1
+- Show edited and deleted messages, and edit, delete, copy and forward messages from their menu
+- Notify about reactions, and react with any emoji
+- Draw the waveform of voice notes, show it while recording, and send it
+- Send videos with a thumbnail, and play them in the preview before sending
+- Preview several files at once, paste files and images as attachments, and edit images before sending them or making a sticker
+- Send GIFs, with a GIF tab in the sticker picker, and play them twice as WhatsApp Web does
+- Download a message's file to a folder
+- Show channels apart from chats, and mark the kinds of chat that have unread messages
+- Fix GIFs that stall, a crash in the sticker picker, and a double click in the composer maximizing the window
 * Tue Nov 03 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.1.1-1
 - Keep a reply being written when a new message arrives in the chat
 - Mark the open chat read while it is on screen
