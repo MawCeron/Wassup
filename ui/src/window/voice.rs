@@ -3,6 +3,12 @@
 use super::*;
 use gettextrs::gettext;
 
+/// How many bars of the recording show at once, each a measurement of the
+/// recorder.
+const LIVE_BARS: usize = 48;
+/// How often the recorder measures its level, in nanoseconds.
+const LEVEL_INTERVAL: u64 = 50_000_000;
+
 /// Recordings shorter than this are taken as a slip of the finger.
 const MIN_RECORDING: std::time::Duration = std::time::Duration::from_secs(1);
 
@@ -12,6 +18,8 @@ pub(super) struct VoiceBar {
     pub(super) mic: gtk::Button,
     pub(super) bar: gtk::Box,
     time: gtk::Label,
+    /// The recording's loudness as it goes.
+    wave: gtk::DrawingArea,
     cancel: gtk::Button,
     send: gtk::Button,
     recording: RefCell<Option<Recording>>,
@@ -23,6 +31,8 @@ struct Recording {
     started: std::time::Instant,
     /// Set when the user stops it: whether to send what was recorded.
     send_on_exit: Rc<Cell<Option<bool>>>,
+    /// The level of every moment so far, in dB, as the recorder reports it.
+    levels: Rc<RefCell<Vec<f64>>>,
 }
 
 impl VoiceBar {
@@ -44,10 +54,10 @@ impl VoiceBar {
             .build();
         let time = gtk::Label::builder()
             .label("0:00")
-            .hexpand(true)
-            .xalign(0.0)
+            .xalign(1.0)
             .css_classes(["numeric"])
             .build();
+        let wave = new_waveform();
         let send = gtk::Button::builder()
             .icon_name("wassup-send-symbolic")
             .tooltip_text(gettext("Send Voice Message"))
@@ -63,12 +73,14 @@ impl VoiceBar {
             .build();
         bar.append(&cancel);
         bar.append(&dot);
+        bar.append(&wave);
         bar.append(&time);
         bar.append(&send);
         Self {
             mic,
             bar,
             time,
+            wave,
             cancel,
             send,
             recording: RefCell::default(),
@@ -121,6 +133,7 @@ impl Window {
         let dir = outgoing_dir();
         let path = dir.join(format!("voice-{}.ogg", glib::monotonic_time()));
         let location = format!("location={}", path.display());
+        let interval = format!("interval={LEVEL_INTERVAL}");
         // setpriv makes the kernel kill the recorder if the window dies, so
         // the microphone can never stay open after Wassup, even on a crash.
         let args: Vec<&std::ffi::OsStr> = [
@@ -128,7 +141,8 @@ impl Window {
             "--pdeathsig",
             "KILL",
             "gst-launch-1.0",
-            "-q",
+            // Prints the messages of the pipeline, which carry its levels.
+            "-m",
             "-e",
             "autoaudiosrc",
             "!",
@@ -137,6 +151,10 @@ impl Window {
             "audioresample",
             "!",
             "audio/x-raw,rate=48000,channels=1",
+            "!",
+            "level",
+            &interval,
+            "post-messages=true",
             "!",
             "opusenc",
             "bitrate=24000",
@@ -157,7 +175,7 @@ impl Window {
             .and_then(|_| {
                 gio::Subprocess::newv(
                     &args,
-                    gio::SubprocessFlags::STDOUT_SILENCE | gio::SubprocessFlags::STDERR_SILENCE,
+                    gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_SILENCE,
                 )
                 .map_err(|e| e.to_string())
             });
@@ -167,12 +185,18 @@ impl Window {
             Err(e) => return self.toast(&gettext("Couldn't record: {}").replace("{}", &e)),
         };
         let send_on_exit = Rc::new(Cell::new(None));
+        let levels = Rc::new(RefCell::new(Vec::new()));
         self.voice.recording.replace(Some(Recording {
             process: process.clone(),
             path: path.clone(),
             started: std::time::Instant::now(),
             send_on_exit: send_on_exit.clone(),
+            levels: levels.clone(),
         }));
+        set_live_waveform(&self.voice.wave, &[], LIVE_BARS);
+        if let Some(stdout) = process.stdout_pipe() {
+            self.follow_levels(stdout, levels);
+        }
         self.show_recording_bar(true);
         self.voice.time.set_label("0:00");
         glib::timeout_add_local(
@@ -206,9 +230,11 @@ impl Window {
             let long_enough = r.started.elapsed() >= MIN_RECORDING;
             match send_on_exit.get() {
                 Some(true) if long_enough && process.is_successful() => {
+                    let waveform = bars_from_levels(&r.levels.borrow());
                     ui.send_file(Outgoing {
                         path: &r.path.to_string_lossy(),
                         voice_note: true,
+                        waveform,
                         ..Default::default()
                     });
                 }
@@ -218,6 +244,30 @@ impl Window {
                 None => {
                     std::fs::remove_file(&r.path).ok();
                     ui.toast(&gettext("Couldn't record. Is there a microphone?"));
+                }
+            }
+        });
+    }
+
+    /// Reads the levels the recorder prints and draws them as they come, the
+    /// way the phone shows a voice note growing while it is recorded.
+    fn follow_levels(self: &Rc<Self>, stdout: gio::InputStream, levels: Rc<RefCell<Vec<f64>>>) {
+        let ui = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let lines = gio::DataInputStream::new(&stdout);
+            let mut bars: Vec<u8> = Vec::new();
+            while let Ok(Some(line)) = lines.read_line_utf8_future(glib::Priority::DEFAULT).await {
+                let new = levels_in(&line);
+                if new.is_empty() {
+                    continue;
+                }
+                bars.extend(new.iter().map(|&db| live_bar(db)));
+                levels.borrow_mut().extend(new);
+                let Some(ui) = ui.upgrade() else { return };
+                set_live_waveform(&ui.voice.wave, &bars, LIVE_BARS);
+                // Only what is on screen is kept.
+                if bars.len() > LIVE_BARS {
+                    bars.drain(..bars.len() - LIVE_BARS);
                 }
             }
         });
