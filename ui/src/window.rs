@@ -255,6 +255,8 @@ pub struct Window {
     /// The kind of chat the chips above the list select.
     chat_kind: Rc<Cell<ChatKind>>,
     chat_kinds: adw::ToggleGroup,
+    /// The chips are being put back in order; their changes are not the user's.
+    kinds_rebuilding: Cell<bool>,
     /// The chat list, or a message when the search matches nothing.
     sidebar_stack: gtk::Stack,
     chat_filter: gtk::CustomFilter,
@@ -432,18 +434,8 @@ impl Window {
             .margin_end(6)
             .margin_bottom(6)
             .build();
-        for (name, icon, tooltip) in [
-            ("chats", "wassup-chat-symbolic", gettext("Chats")),
-            ("groups", "wassup-group-chat-symbolic", gettext("Groups")),
-            ("channels", "wassup-channels-symbolic", gettext("Channels")),
-        ] {
-            chat_kinds.add(
-                adw::Toggle::builder()
-                    .name(name)
-                    .icon_name(icon)
-                    .tooltip(tooltip)
-                    .build(),
-            );
+        for (name, icon, tooltip) in kind_chips() {
+            chat_kinds.add(kind_toggle(name, icon, &tooltip));
         }
         chat_kinds.set_active_name(Some("chats"));
         let no_chats_found = adw::StatusPage::builder()
@@ -870,6 +862,7 @@ impl Window {
             chat_query,
             chat_kind,
             chat_kinds,
+            kinds_rebuilding: Cell::new(false),
             sidebar_stack,
             chat_filter,
             shown_chats,
@@ -1001,6 +994,9 @@ impl Window {
             #[weak]
             ui,
             move |group| {
+                if ui.kinds_rebuilding.get() {
+                    return;
+                }
                 let name = group.active_name().unwrap_or_default();
                 if name == "restricted" {
                     if !ui.restricted.get() {
@@ -1657,6 +1653,7 @@ impl Window {
     }
 
     /// The chip of the restricted view is there while there are locked chats.
+    /// It goes after Chats and before Groups.
     fn show_restricted_chip(&self) {
         let any_locked = (0..self.chats.n_items()).any(|i| {
             self.chat_at(i)
@@ -1664,13 +1661,29 @@ impl Window {
         });
         let chip = self.chat_kinds.toggle_by_name("restricted");
         match (any_locked || self.restricted.get(), chip) {
-            (true, None) => self.chat_kinds.add(
-                adw::Toggle::builder()
-                    .name("restricted")
-                    .icon_name("wassup-lock-symbolic")
-                    .tooltip(gettext("Restricted Chats"))
-                    .build(),
-            ),
+            (true, None) => {
+                // A toggle group only adds at the end, so the chips that come
+                // after the new one are taken out and put back.
+                self.kinds_rebuilding.set(true);
+                let active = self.chat_kinds.active_name();
+                for (name, ..) in kind_chips().into_iter().skip(1) {
+                    if let Some(toggle) = self.chat_kinds.toggle_by_name(name) {
+                        self.chat_kinds.remove(&toggle);
+                    }
+                }
+                self.chat_kinds.add(
+                    adw::Toggle::builder()
+                        .name("restricted")
+                        .icon_name("wassup-lock-symbolic")
+                        .tooltip(gettext("Restricted Chats"))
+                        .build(),
+                );
+                for (name, icon, tooltip) in kind_chips().into_iter().skip(1) {
+                    self.chat_kinds.add(kind_toggle(name, icon, &tooltip));
+                }
+                self.chat_kinds.set_active_name(active.as_deref());
+                self.kinds_rebuilding.set(false);
+            }
             (false, Some(chip)) => self.chat_kinds.remove(&chip),
             _ => {}
         }
@@ -2811,6 +2824,24 @@ impl ChatKind {
             ChatKind::Groups => chat.is_group,
         }
     }
+}
+
+/// The chips for the kinds of chat, in order: name, icon and tooltip.
+fn kind_chips() -> [(&'static str, &'static str, String); 3] {
+    [
+        ("chats", "wassup-chat-symbolic", gettext("Chats")),
+        ("groups", "wassup-group-chat-symbolic", gettext("Groups")),
+        ("channels", "wassup-channels-symbolic", gettext("Channels")),
+    ]
+}
+
+/// A chip with its icon.
+fn kind_toggle(name: &'static str, icon: &str, tooltip: &str) -> adw::Toggle {
+    adw::Toggle::builder()
+        .name(name)
+        .icon_name(icon)
+        .tooltip(tooltip)
+        .build()
 }
 
 /// A chat's name, or its phone number when the name is unknown.
