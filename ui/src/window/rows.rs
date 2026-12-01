@@ -276,8 +276,17 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .spacing(2)
             .hexpand(true)
             .build();
+        // The kind of attachment it quotes, as an icon before its text.
+        let quote_icon = gtk::Image::builder()
+            .valign(gtk::Align::Center)
+            .css_classes(["dim-label"])
+            .visible(false)
+            .build();
+        let quote_text_row = gtk::Box::builder().spacing(4).build();
+        quote_text_row.append(&quote_icon);
+        quote_text_row.append(&quote_text);
         quote_labels.append(&quote_name);
-        quote_labels.append(&quote_text);
+        quote_labels.append(&quote_text_row);
         // A quoted photo, video or document shows its thumbnail on the right.
         let quote_thumb = gtk::Picture::builder()
             .content_fit(gtk::ContentFit::Cover)
@@ -521,7 +530,12 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .and_downcast::<gtk::Label>()
             .unwrap();
         let quote_thumb = quote.last_child().and_downcast::<gtk::Picture>().unwrap();
-        let quote_text = quote_name
+        let quote_icon = quote_name
+            .next_sibling()
+            .and_then(|row| row.first_child())
+            .and_downcast::<gtk::Image>()
+            .unwrap();
+        let quote_text = quote_icon
             .next_sibling()
             .and_downcast::<gtk::Label>()
             .unwrap();
@@ -638,7 +652,12 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             } else {
                 q.sender_name.clone()
             });
-            quote_text.set_label(&q.text);
+            quote_text.set_label(&if q.text.is_empty() {
+                kind_label(q.kind(), q.voice_note)
+            } else {
+                q.text.clone()
+            });
+            show_kind_icon(&quote_icon, q.kind());
             quote_thumb.set_paintable(None::<&gdk::Paintable>);
             quote_thumb.set_visible(!q.thumbnail_path.is_empty());
             if !q.thumbnail_path.is_empty() {

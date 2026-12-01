@@ -10,6 +10,7 @@ const QUICK_REACTIONS: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "�
 pub(super) struct ReplyBar {
     pub(super) revealer: gtk::Revealer,
     name: gtk::Label,
+    icon: gtk::Image,
     text: gtk::Label,
     close: gtk::Button,
     /// Id of the message being replied to.
@@ -30,6 +31,15 @@ impl ReplyBar {
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .css_classes(["caption"])
             .build();
+        // The kind of attachment being replied to, before its text.
+        let icon = gtk::Image::builder()
+            .valign(gtk::Align::Center)
+            .css_classes(["dim-label"])
+            .visible(false)
+            .build();
+        let text_row = gtk::Box::builder().spacing(4).build();
+        text_row.append(&icon);
+        text_row.append(&text);
         let labels = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .spacing(2)
@@ -37,7 +47,7 @@ impl ReplyBar {
             .css_classes(["quote"])
             .build();
         labels.append(&name);
-        labels.append(&text);
+        labels.append(&text_row);
         let close = gtk::Button::builder()
             .icon_name("window-close-symbolic")
             .tooltip_text(gettext("Cancel Reply"))
@@ -59,6 +69,7 @@ impl ReplyBar {
         Self {
             revealer,
             name,
+            icon,
             text,
             close,
             target: RefCell::default(),
@@ -88,6 +99,10 @@ impl Window {
         self.reply.target.replace(Some(msg.id.clone()));
         self.reply.name.set_label(&sender_label(msg));
         self.reply.text.set_label(&summary(msg));
+        match msg.media.as_ref() {
+            Some(m) => show_kind_icon(&self.reply.icon, m.kind()),
+            None => self.reply.icon.set_visible(false),
+        }
         self.reply.revealer.set_reveal_child(true);
         self.composer.grab_focus();
     }
@@ -100,6 +115,7 @@ impl Window {
             .replace(Some((msg.id.clone(), msg.text.clone())));
         self.reply.name.set_label(&gettext("Edit Message"));
         self.reply.text.set_label(&summary(msg));
+        self.reply.icon.set_visible(false);
         self.reply
             .close
             .set_tooltip_text(Some(&gettext("Cancel Edit")));
@@ -467,12 +483,34 @@ pub(super) fn sender_label(msg: &ipc::Message) -> String {
 pub(super) fn summary(msg: &ipc::Message) -> String {
     match msg.media.as_ref() {
         _ if !msg.text.is_empty() => msg.text.clone(),
-        Some(m) if m.kind() == ipc::MediaKind::Image => gettext("Photo"),
-        Some(m) if m.kind() == ipc::MediaKind::Video => gettext("Video"),
-        Some(m) if m.kind() == ipc::MediaKind::Sticker => gettext("Sticker"),
-        Some(m) if m.kind() == ipc::MediaKind::Document => gettext("Document"),
-        Some(m) if m.voice_note => gettext("Voice message"),
-        Some(m) if m.kind() == ipc::MediaKind::Audio => gettext("Audio"),
-        _ => String::new(),
+        Some(m) => kind_label(m.kind(), m.voice_note),
+        None => String::new(),
     }
+}
+
+/// The name of a kind of attachment, as a message or quote without a caption
+/// shows it.
+pub(super) fn kind_label(kind: ipc::MediaKind, voice_note: bool) -> String {
+    match kind {
+        ipc::MediaKind::Image => gettext("Photo"),
+        ipc::MediaKind::Video => gettext("Video"),
+        ipc::MediaKind::Sticker => gettext("Sticker"),
+        ipc::MediaKind::Document => gettext("Document"),
+        ipc::MediaKind::Audio if voice_note => gettext("Voice message"),
+        ipc::MediaKind::Audio => gettext("Audio"),
+        ipc::MediaKind::Unspecified => String::new(),
+    }
+}
+
+/// Shows the icon of a kind of attachment, or hides the image for none.
+pub(super) fn show_kind_icon(image: &gtk::Image, kind: ipc::MediaKind) {
+    let icon = match kind {
+        ipc::MediaKind::Image | ipc::MediaKind::Video => Some("wassup-media-symbolic"),
+        ipc::MediaKind::Sticker => Some("wassup-stickers-symbolic"),
+        ipc::MediaKind::Document => Some("wassup-document-symbolic"),
+        ipc::MediaKind::Audio => Some("wassup-voice-note-symbolic"),
+        ipc::MediaKind::Unspecified => None,
+    };
+    image.set_icon_name(icon);
+    image.set_visible(icon.is_some());
 }
