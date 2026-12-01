@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Wassup\n"
 "Report-Msgid-Bugs-To: https://github.com/MawCeron/Wassup/issues\n"
-"POT-Creation-Date: 2026-11-30 16:54-0600\n"
+"POT-Creation-Date: 2026-11-30 16:56-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -38,32 +38,34 @@ msgstr ""
 msgid "New message"
 msgstr ""
 
-#: daemon/notify.go:243 daemon/quote.go:91 ui/src/window/preview.rs:24
-#: ui/src/window/reply.rs:470 ui/src/window/rows.rs:701
-#: ui/src/window/viewer.rs:30
+#: daemon/notify.go:243 daemon/quote.go:87 daemon/quote.go:156
+#: ui/src/window/preview.rs:24 ui/src/window/reply.rs:495
+#: ui/src/window/rows.rs:736 ui/src/window/viewer.rs:30
 msgid "Photo"
 msgstr ""
 
-#: daemon/notify.go:244 daemon/quote.go:95 ui/src/window/reply.rs:472
-#: ui/src/window/rows.rs:699
+#: daemon/notify.go:244 daemon/quote.go:91 daemon/quote.go:160
+#: ui/src/window/reply.rs:497 ui/src/window/rows.rs:734
 msgid "Sticker"
 msgstr ""
 
-#: daemon/notify.go:245 daemon/quote.go:103 ui/src/window.rs:527
-#: ui/src/window/reply.rs:473
+#: daemon/notify.go:245 daemon/quote.go:95 daemon/quote.go:168
+#: ui/src/window.rs:527 ui/src/window/reply.rs:498
 msgid "Document"
 msgstr ""
 
-#: daemon/notify.go:246 daemon/quote.go:100 ui/src/window/reply.rs:475
+#: daemon/notify.go:246 daemon/quote.go:93 daemon/quote.go:165
+#: ui/src/window/reply.rs:500
 msgid "Audio"
 msgstr ""
 
-#: daemon/notify.go:247 daemon/quote.go:93 ui/src/window/reply.rs:471
-#: ui/src/window/rows.rs:700
+#: daemon/notify.go:247 daemon/quote.go:89 daemon/quote.go:158
+#: ui/src/window/reply.rs:496 ui/src/window/rows.rs:735
 msgid "Video"
 msgstr ""
 
-#: daemon/notify.go:250 daemon/quote.go:98 ui/src/window/reply.rs:474
+#: daemon/notify.go:250 daemon/quote.go:85 daemon/quote.go:163
+#: ui/src/window/reply.rs:499
 msgid "Voice message"
 msgstr ""
 
@@ -75,15 +77,15 @@ msgstr ""
 msgid "{name} reacted {emoji} to: {text}"
 msgstr ""
 
-#: daemon/quote.go:105
+#: daemon/quote.go:170
 msgid "Contact"
 msgstr ""
 
-#: daemon/quote.go:107
+#: daemon/quote.go:172
 msgid "Location"
 msgstr ""
 
-#: daemon/quote.go:109 ui/src/window.rs:455
+#: daemon/quote.go:174 ui/src/window.rs:455
 msgid "Message"
 msgstr ""
 
@@ -99,7 +101,7 @@ msgstr ""
 msgid "[Poll]"
 msgstr ""
 
-#: daemon/store.go:444 ui/src/window/rows.rs:651
+#: daemon/store.go:444 ui/src/window/rows.rs:682
 msgid "This message was deleted"
 msgstr ""
 
@@ -400,7 +402,7 @@ msgid ""
 "keep getting them, close the window instead."
 msgstr ""
 
-#: ui/src/window.rs:1793 ui/src/window.rs:1912 ui/src/window/reply.rs:320
+#: ui/src/window.rs:1793 ui/src/window.rs:1912 ui/src/window/reply.rs:336
 msgid "Cancel"
 msgstr ""
 
@@ -546,7 +548,7 @@ msgstr ""
 msgid "Pause"
 msgstr ""
 
-#: ui/src/window/audio.rs:138 ui/src/window/rows.rs:365
+#: ui/src/window/audio.rs:138 ui/src/window/rows.rs:374
 msgid "Play"
 msgstr ""
 
@@ -580,78 +582,78 @@ msgstr ""
 msgid "Send Document"
 msgstr ""
 
-#: ui/src/window/reply.rs:43 ui/src/window/reply.rs:87
+#: ui/src/window/reply.rs:53 ui/src/window/reply.rs:98
 msgid "Cancel Reply"
 msgstr ""
 
-#: ui/src/window/reply.rs:101
+#: ui/src/window/reply.rs:116
 msgid "Edit Message"
 msgstr ""
 
-#: ui/src/window/reply.rs:105
+#: ui/src/window/reply.rs:121
 msgid "Cancel Edit"
 msgstr ""
 
 #. TRANSLATORS: {} is an emoji.
-#: ui/src/window/reply.rs:146
+#: ui/src/window/reply.rs:162
 #, rust-format
 msgid "React with {}"
 msgstr ""
 
-#: ui/src/window/reply.rs:166
+#: ui/src/window/reply.rs:182
 msgid "More Reactions"
 msgstr ""
 
-#: ui/src/window/reply.rs:200
+#: ui/src/window/reply.rs:216
 msgid "Reply"
 msgstr ""
 
-#: ui/src/window/reply.rs:227
+#: ui/src/window/reply.rs:243
 msgid "Copy"
 msgstr ""
 
-#: ui/src/window/reply.rs:254
+#: ui/src/window/reply.rs:270
 msgid "Edit"
 msgstr ""
 
-#: ui/src/window/reply.rs:278
+#: ui/src/window/reply.rs:294
 msgid "Delete"
 msgstr ""
 
-#: ui/src/window/reply.rs:312
+#: ui/src/window/reply.rs:328
 msgid "Delete this message?"
 msgstr ""
 
-#: ui/src/window/reply.rs:316
+#: ui/src/window/reply.rs:332
 msgid "Delete for Everyone"
 msgstr ""
 
-#: ui/src/window/reply.rs:319
+#: ui/src/window/reply.rs:335
 msgid "Delete for Me"
 msgstr ""
 
-#: ui/src/window/reply.rs:458 ui/src/window/rows.rs:623
+#: ui/src/window/reply.rs:474 ui/src/window/rows.rs:649
 #: ui/src/window/search.rs:136 ui/src/window/viewer.rs:181
 msgid "You"
 msgstr ""
 
-#: ui/src/window/rows.rs:361
+#: ui/src/window/rows.rs:370
 msgid "Voice Message"
 msgstr ""
 
-#: ui/src/window/rows.rs:374
+#: ui/src/window/rows.rs:383
 msgid "Playback position"
 msgstr ""
 
-#: ui/src/window/rows.rs:675
+#: ui/src/window/rows.rs:710
 msgid "Edited"
 msgstr ""
 
-#: ui/src/window/rows.rs:983
+#: ui/src/window/rows.rs:1018
 msgid "Today"
 msgstr ""
 
-#: ui/src/window/rows.rs:984
+#: ui/src/window/rows.rs:1019
 msgid "Yesterday"
 msgstr ""
 
