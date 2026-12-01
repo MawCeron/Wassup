@@ -524,6 +524,20 @@ impl Canvas {
         );
     }
 
+    /// Whether anything was done to the image: a crop, strokes or texts.
+    pub fn is_edited(&self) -> bool {
+        let state = self.imp().state.borrow();
+        let (w, h) = state.image_size();
+        !state.history.is_empty()
+            || state.crop
+                != (Area {
+                    x: 0.0,
+                    y: 0.0,
+                    w,
+                    h,
+                })
+    }
+
     pub fn can_redo(&self) -> bool {
         !self.imp().state.borrow().undone.is_empty()
     }
