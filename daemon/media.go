@@ -339,9 +339,25 @@ func evictMedia(root string, limit int64) error {
 	return nil
 }
 
+// mediaOptions says how sendMedia sends a file.
+type mediaOptions struct {
+	Caption string
+	// Thumbnail is a PNG of a frame of a video, which the UI makes because
+	// the daemon cannot decode video.
+	Thumbnail string
+	// AsSticker sends a 512x512 WebP file as a sticker.
+	AsSticker bool
+	// AsDocument sends a photo or video as a file, at its full quality.
+	AsDocument bool
+	// VoiceNote sends an Ogg Opus recording as a voice note.
+	VoiceNote bool
+	// AsGif sends an MP4 as a GIF.
+	AsGif bool
+}
+
 // sendMedia uploads a local file and sends it: JPEG and PNG as a photo,
 // anything else as a document, or a WebP file as a sticker if asked.
-func (a *account) sendMedia(ctx context.Context, chat, path, caption string, thumbnail string, asSticker, asDocument, voiceNote, asGif bool) (*ipc.Message, *ipc.Chat, error) {
+func (a *account) sendMedia(ctx context.Context, chat, path string, o mediaOptions) (*ipc.Message, *ipc.Chat, error) {
 	if !a.client.IsLoggedIn() {
 		return nil, nil, errors.New("account is not connected")
 	}
@@ -358,15 +374,15 @@ func (a *account) sendMedia(ctx context.Context, chat, path, caption string, thu
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(f, head)
 	sniffed := http.DetectContentType(head[:n])
-	photo := !asSticker && !asDocument && (sniffed == "image/jpeg" || sniffed == "image/png")
-	video := !asSticker && !asDocument && sniffed == "video/mp4"
-	if asSticker && sniffed != "image/webp" {
+	photo := !o.AsSticker && !o.AsDocument && (sniffed == "image/jpeg" || sniffed == "image/png")
+	video := !o.AsSticker && !o.AsDocument && sniffed == "video/mp4"
+	if o.AsSticker && sniffed != "image/webp" {
 		return nil, nil, errors.New("stickers must be WebP images")
 	}
-	if asGif && !video {
+	if o.AsGif && !video {
 		return nil, nil, errors.New("GIFs must be MP4 videos")
 	}
-	if voiceNote && sniffed != "application/ogg" {
+	if o.VoiceNote && sniffed != "application/ogg" {
 		return nil, nil, errors.New("voice notes must be Ogg Opus recordings")
 	}
 	mimeType := sniffed
@@ -385,11 +401,11 @@ func (a *account) sendMedia(ctx context.Context, chat, path, caption string, thu
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
 	kind := whatsmeow.MediaDocument
-	if photo || asSticker {
+	if photo || o.AsSticker {
 		kind = whatsmeow.MediaImage // Stickers use the image keys too.
 	} else if video {
 		kind = whatsmeow.MediaVideo
-	} else if voiceNote {
+	} else if o.VoiceNote {
 		kind = whatsmeow.MediaAudio
 	}
 	up, err := a.client.UploadReader(ctx, f, tmp, kind)
@@ -398,11 +414,11 @@ func (a *account) sendMedia(ctx context.Context, chat, path, caption string, thu
 	}
 
 	var text *string
-	if caption != "" {
-		text = proto.String(caption)
+	if o.Caption != "" {
+		text = proto.String(o.Caption)
 	}
 	var content *waE2E.Message
-	if asSticker {
+	if o.AsSticker {
 		// The UI makes stickers at WhatsApp's fixed size.
 		content = &waE2E.Message{StickerMessage: &waE2E.StickerMessage{
 			URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey, Mimetype: proto.String("image/webp"),
@@ -421,7 +437,7 @@ func (a *account) sendMedia(ctx context.Context, chat, path, caption string, thu
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
 			Width: proto.Uint32(uint32(size.Width)), Height: proto.Uint32(uint32(size.Height)), Caption: text,
 		}}
-	} else if voiceNote {
+	} else if o.VoiceNote {
 		info, err := f.Stat()
 		if err != nil {
 			return nil, nil, err
@@ -443,9 +459,9 @@ func (a *account) sendMedia(ctx context.Context, chat, path, caption string, thu
 			URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey, Mimetype: &mimeType,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
 			Seconds: &seconds, Width: &width, Height: &height, Caption: text,
-			JPEGThumbnail: thumbnailFrom(thumbnail),
+			JPEGThumbnail: thumbnailFrom(o.Thumbnail),
 		}}
-		if asGif {
+		if o.AsGif {
 			content.VideoMessage.GifPlayback = proto.Bool(true)
 		}
 	} else {

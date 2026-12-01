@@ -611,7 +611,11 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		// connection's other requests.
 		go func() {
 			done := &ipc.Event{RequestId: req.GetId()}
-			msg, chat, err := a.sendMedia(context.Background(), r.GetChatJid(), r.GetPath(), r.GetCaption(), r.GetThumbnailPath(), r.GetAsSticker(), r.GetAsDocument(), r.GetVoiceNote(), r.GetAsGif())
+			msg, chat, err := a.sendMedia(context.Background(), r.GetChatJid(), r.GetPath(), mediaOptions{
+				Caption: r.GetCaption(), Thumbnail: r.GetThumbnailPath(),
+				AsSticker: r.GetAsSticker(), AsDocument: r.GetAsDocument(),
+				VoiceNote: r.GetVoiceNote(), AsGif: r.GetAsGif(),
+			})
 			if err != nil {
 				done.Kind = &ipc.Event_Error{Error: &ipc.Error{Message: err.Error()}}
 			} else {
