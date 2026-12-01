@@ -48,6 +48,10 @@ It supports one account.
   your recent history; older messages load as you scroll up
 - Sends and receives text, photos, videos, documents, stickers, GIFs and voice
   notes, with replies, reactions, link previews and mentions
+- Shows edited and deleted messages, and edits, deletes, copies and forwards
+  messages from their menu
+- Crops, draws on and writes on a photo before sending it, or before making a
+  sticker from it; pasted files and images are attached
 - Typing `@` in a group lists its members; a mention of you notifies even in a
   muted chat
 - Plays animated stickers and GIFs, and keeps your favorite stickers in sync
@@ -187,8 +191,7 @@ Wassup/
 
 | Release | Focus |
 |---------|-------|
-| 0.2.0 | A chat as faithful as the phone's: edited and deleted messages, reaction notifications, forwarding |
-| 0.3.0 | More kinds of message: polls, contacts and locations, voice waveforms |
+| 0.3.0 | More kinds of message: polls, contacts and locations, and messages from businesses |
 | 0.4.0 | Managing chats: muted marks, archiving, muting, pinning and deleting |
 | 0.5.0 | Accounts and access: several accounts, linking by phone number, an application lock |
 

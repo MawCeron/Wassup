@@ -19,7 +19,17 @@ in [GitHub issues](https://github.com/MawCeron/Wassup/issues).
 - A photo and video viewer inside the window, and a preview before sending
   a file.
 - Stickers: favorites from the phone, adding and removing a favorite from a
-  chat, recent ones, animated ones, and new ones made from images.
+  chat, recent ones, animated ones, and new ones made from images, which can
+  be cropped, drawn on and written on first.
+- Edited and deleted messages shown, and the user's own edited and deleted
+  from the message menu; copying and forwarding messages; saving a file to a
+  folder; notifications for reactions.
+- Waveforms for voice notes, thumbnails for the videos Wassup sends, and
+  GIFs sent from a video file.
+- A preview before sending that holds several files, plays videos, lets
+  files and images be pasted in, and edits photos.
+- Channels in a view of their own, and chips that mark the kinds of chat with
+  unread messages.
 - Mentions: the name of a mentioned person in the text, a notification for
   a mention of the user in a muted chat, and a list of the members of a
   group when typing `@`.
@@ -45,16 +55,10 @@ in [GitHub issues](https://github.com/MawCeron/Wassup/issues).
 Each version has a theme, in the order planned. There are no dates, and
 what a version holds can change as work goes on.
 
-### 0.2.0: a chat as faithful as the phone's
-
-- Edited and deleted messages.
-- Notifications for reactions.
-- Forwarding messages.
-
 ### 0.3.0: more kinds of message
 
 - Polls, contacts and locations, shown and sent.
-- Waveforms for voice notes, and thumbnails for videos you send.
+- Messages from businesses that are not saved as contacts.
 
 ### 0.4.0: managing chats
 
