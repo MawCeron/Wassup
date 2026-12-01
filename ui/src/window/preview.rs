@@ -50,6 +50,11 @@ struct Preview {
     strip: gtk::Box,
     strip_scroll: gtk::ScrolledWindow,
     dialog: adw::Dialog,
+    /// The first frame of each video, once GTK has decoded it; `None` for one
+    /// it could not.
+    frames: RefCell<std::collections::HashMap<String, Option<gdk::Texture>>>,
+    /// The player of the video on show, stopped when the preview closes.
+    video: RefCell<Option<gtk::Video>>,
 }
 
 impl Window {
@@ -127,6 +132,8 @@ impl Window {
             strip,
             strip_scroll,
             dialog: dialog.clone(),
+            frames: RefCell::default(),
+            video: RefCell::default(),
         });
         caption.connect_changed(glib::clone!(
             #[weak]
@@ -251,10 +258,18 @@ impl Preview {
                 Kind::Document => gettext("Send Document"),
             }
         });
+        // Moving to another file stops the video that was playing.
+        if let Some(video) = self.video.take() {
+            video.set_media_stream(None::<&gtk::MediaStream>);
+        }
         while let Some(child) = self.stage.first_child() {
             self.stage.remove(&child);
         }
-        self.stage.append(&preview_of(&ui, &paths[at], kind));
+        self.stage.append(&if kind == Kind::Video {
+            self.video_view(&paths[at])
+        } else {
+            preview_of(&ui, &paths[at], kind)
+        });
         let caption = self.items.borrow()[at].caption.clone();
         if self.caption.text() != caption {
             self.caption.set_text(&caption);
@@ -271,6 +286,54 @@ impl Preview {
         }
     }
 
+    /// Gives `show` the first frame of a video once it is decoded, or `None`
+    /// if it cannot be. Each video is decoded once.
+    fn with_frame(
+        self: &Rc<Self>,
+        ui: &Rc<Window>,
+        path: &str,
+        show: impl Fn(Option<&gdk::Texture>) + 'static,
+    ) {
+        if let Some(cached) = self.frames.borrow().get(path) {
+            return show(cached.as_ref());
+        }
+        let (preview, ui, path) = (self.clone(), ui.clone(), path.to_owned());
+        glib::spawn_future_local(async move {
+            let texture = ui.video_texture(&path, f64::from(PREVIEW_WIDTH)).await;
+            preview.frames.borrow_mut().insert(path, texture.clone());
+            show(texture.as_ref());
+        });
+    }
+
+    /// The big view of a video: a player, so the user can watch it and be
+    /// sure it is the right one; its card if GTK cannot open it.
+    fn video_view(self: &Rc<Self>, path: &str) -> gtk::Widget {
+        let video = gtk::Video::builder()
+            .height_request(PREVIEW_HEIGHT)
+            .css_classes(["media"])
+            .build();
+        video.update_property(&[gtk::accessible::Property::Label(&gettext("Video"))]);
+        video.set_file(Some(&gio::File::for_path(path)));
+        let view = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        view.append(&video);
+        if let Some(stream) = video.media_stream() {
+            let (view, file) = (view.downgrade(), path.to_owned());
+            stream.connect_error_notify(move |stream| {
+                if stream.error().is_none() {
+                    return;
+                }
+                if let Some(view) = view.upgrade() {
+                    while let Some(child) = view.first_child() {
+                        view.remove(&child);
+                    }
+                    view.append(&document_card(&file, true));
+                }
+            });
+        }
+        self.video.replace(Some(video));
+        view.upcast()
+    }
+
     /// A file's thumbnail in the strip: pressing it shows the file, and its
     /// corner button takes the file out.
     fn thumbnail(
@@ -281,7 +344,31 @@ impl Preview {
         chosen: bool,
     ) -> gtk::Overlay {
         let kind = Kind::of(path, self.as_document);
-        let content: gtk::Widget = if kind == Kind::Photo {
+        let content: gtk::Widget = if kind == Kind::Video {
+            // Its first frame once decoded; the icon until then.
+            let picture = gtk::Picture::builder()
+                .content_fit(gtk::ContentFit::Cover)
+                .width_request(STRIP_THUMB)
+                .height_request(STRIP_THUMB)
+                .overflow(gtk::Overflow::Hidden)
+                .build();
+            let icon = gtk::Image::builder()
+                .icon_name("wassup-media-symbolic")
+                .pixel_size(24)
+                .build();
+            let overlay = gtk::Overlay::builder().child(&picture).build();
+            overlay.add_overlay(&icon);
+            let (picture, icon) = (picture.downgrade(), icon.downgrade());
+            self.with_frame(ui, path, move |texture| {
+                if let (Some(texture), Some(picture), Some(icon)) =
+                    (texture, picture.upgrade(), icon.upgrade())
+                {
+                    picture.set_paintable(Some(texture));
+                    icon.set_visible(false);
+                }
+            });
+            overlay.upcast()
+        } else if kind == Kind::Photo {
             let picture = gtk::Picture::builder()
                 .content_fit(gtk::ContentFit::Cover)
                 .width_request(STRIP_THUMB)
