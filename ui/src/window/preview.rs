@@ -7,38 +7,77 @@ use std::io::Read;
 /// Largest size of the image in the preview, in pixels.
 const PREVIEW_WIDTH: i32 = 480;
 const PREVIEW_HEIGHT: i32 = 360;
+/// Side of a file's thumbnail in the strip under the preview.
+const STRIP_THUMB: i32 = 56;
+
+/// What a file goes as, which decides how its preview looks.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Photo,
+    Video,
+    Document,
+}
+
+impl Kind {
+    fn of(path: &str, as_document: bool) -> Self {
+        // As a document, a photo or video goes as a file, like any other.
+        if !as_document && is_photo(path) {
+            Kind::Photo
+        } else if !as_document && is_video(path) {
+            Kind::Video
+        } else {
+            Kind::Document
+        }
+    }
+}
+
+/// A file waiting in the preview, with the caption typed for it.
+struct Item {
+    path: String,
+    caption: String,
+}
+
+/// The preview of the files about to be sent: the chosen one in full, a
+/// caption field for it, and when there are several, a strip to move
+/// between them.
+struct Preview {
+    ui: std::rc::Weak<Window>,
+    items: RefCell<Vec<Item>>,
+    current: Cell<usize>,
+    as_document: bool,
+    stage: gtk::Box,
+    caption: gtk::Entry,
+    strip: gtk::Box,
+    strip_scroll: gtk::ScrolledWindow,
+    dialog: adw::Dialog,
+}
 
 impl Window {
     /// Shows a chosen file over the conversation, with a caption field.
     /// Nothing is sent until the user presses Send; Escape discards it.
     pub(super) fn preview_file(self: &Rc<Self>, path: &str, as_document: bool) {
-        // As a document, a photo or video goes as a file, like any other.
-        let photo = !as_document && is_photo(path);
-        let video = !as_document && !photo && is_video(path);
-        let preview: gtk::Widget = if photo {
-            let picture = gtk::Picture::builder()
-                .content_fit(gtk::ContentFit::Contain)
-                .height_request(PREVIEW_HEIGHT)
-                .css_classes(["media"])
-                .build();
-            picture.update_property(&[gtk::accessible::Property::Label(&gettext("Photo"))]);
-            let weak = picture.downgrade();
-            let scale = self.window.scale_factor().max(1);
-            load_texture(path, PREVIEW_WIDTH, PREVIEW_HEIGHT, scale, move |texture| {
-                if let Some(picture) = weak.upgrade() {
-                    picture.set_paintable(Some(&texture));
-                }
-            });
-            picture.upcast()
-        } else {
-            document_card(path, video).upcast()
-        };
+        self.preview_files(vec![path.to_owned()], as_document);
+    }
+
+    /// Shows several files in one preview, each with its own caption.
+    pub(super) fn preview_files(self: &Rc<Self>, paths: Vec<String>, as_document: bool) {
+        if paths.is_empty() {
+            return;
+        }
         // Whatever was typed before choosing the file becomes its caption.
         let buffer = self.composer.buffer();
         let (start, end) = buffer.bounds();
+        let typed = buffer.text(&start, &end, false).trim().to_owned();
+        let items = paths
+            .into_iter()
+            .enumerate()
+            .map(|(i, path)| Item {
+                path,
+                caption: if i == 0 { typed.clone() } else { String::new() },
+            })
+            .collect();
         let caption = gtk::Entry::builder()
             .placeholder_text(gettext("Add a caption"))
-            .text(buffer.text(&start, &end, false).trim())
             .hexpand(true)
             .build();
         let send = gtk::Button::builder()
@@ -55,53 +94,240 @@ impl Window {
             .build();
         bottom.append(&caption);
         bottom.append(&send);
-        let content = gtk::Box::builder()
+        let stage = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .margin_start(12)
             .margin_end(12)
             .valign(gtk::Align::Center)
             .vexpand(true)
             .build();
-        content.append(&preview);
+        let strip = gtk::Box::builder().spacing(6).build();
+        let strip_scroll = gtk::ScrolledWindow::builder()
+            .child(&strip)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
         let view = adw::ToolbarView::new();
         view.add_top_bar(&adw::HeaderBar::new());
-        view.set_content(Some(&content));
+        view.set_content(Some(&stage));
+        view.add_bottom_bar(&strip_scroll);
         view.add_bottom_bar(&bottom);
         let dialog = adw::Dialog::builder()
-            .title(if photo {
-                gettext("Send Photo")
-            } else if video {
-                gettext("Send Video")
-            } else {
-                gettext("Send Document")
-            })
             .content_width(PREVIEW_WIDTH + 24)
             .child(&view)
             .build();
-
-        let on_send = Rc::new(glib::clone!(
-            #[weak(rename_to = ui)]
-            self,
+        let preview = Rc::new(Preview {
+            ui: Rc::downgrade(self),
+            items: RefCell::new(items),
+            current: Cell::new(0),
+            as_document,
+            stage,
+            caption: caption.clone(),
+            strip,
+            strip_scroll,
+            dialog: dialog.clone(),
+        });
+        caption.connect_changed(glib::clone!(
             #[weak]
-            dialog,
-            #[weak]
-            caption,
-            #[strong(rename_to = path)]
-            path.to_owned(),
-            move || {
-                if ui.send_file(&path, caption.text().trim(), as_document, false, false) {
-                    ui.composer.buffer().set_text("");
+            preview,
+            move |entry| {
+                let at = preview.current.get();
+                if let Some(item) = preview.items.borrow_mut().get_mut(at) {
+                    item.caption = entry.text().to_string();
                 }
-                dialog.close();
             }
         ));
-        send.connect_clicked({
-            let on_send = on_send.clone();
-            move |_| on_send()
-        });
-        caption.connect_activate(move |_| on_send());
+        send.connect_clicked(glib::clone!(
+            #[strong]
+            preview,
+            move |_| preview.send()
+        ));
+        caption.connect_activate(glib::clone!(
+            #[strong]
+            preview,
+            move |_| preview.send()
+        ));
+        preview.refresh();
         dialog.present(Some(&self.window));
         caption.grab_focus();
+    }
+}
+
+impl Preview {
+    /// Redraws everything that depends on the files and the chosen one.
+    fn refresh(self: &Rc<Self>) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let (paths, at) = {
+            let items = self.items.borrow();
+            let paths: Vec<String> = items.iter().map(|i| i.path.clone()).collect();
+            (paths, self.current.get().min(items.len().saturating_sub(1)))
+        };
+        self.current.set(at);
+        let kind = Kind::of(&paths[at], self.as_document);
+        self.dialog.set_title(&if paths.len() > 1 {
+            gettext("Send Files")
+        } else {
+            match kind {
+                Kind::Photo => gettext("Send Photo"),
+                Kind::Video => gettext("Send Video"),
+                Kind::Document => gettext("Send Document"),
+            }
+        });
+        while let Some(child) = self.stage.first_child() {
+            self.stage.remove(&child);
+        }
+        self.stage.append(&preview_of(&ui, &paths[at], kind));
+        let caption = self.items.borrow()[at].caption.clone();
+        if self.caption.text() != caption {
+            self.caption.set_text(&caption);
+            self.caption.set_position(-1);
+        }
+        while let Some(child) = self.strip.first_child() {
+            self.strip.remove(&child);
+        }
+        self.strip_scroll.set_visible(paths.len() > 1);
+        if paths.len() > 1 {
+            for (i, path) in paths.iter().enumerate() {
+                self.strip.append(&self.thumbnail(&ui, i, path, i == at));
+            }
+        }
+    }
+
+    /// A file's thumbnail in the strip: pressing it shows the file, and its
+    /// corner button takes the file out.
+    fn thumbnail(
+        self: &Rc<Self>,
+        ui: &Rc<Window>,
+        i: usize,
+        path: &str,
+        chosen: bool,
+    ) -> gtk::Overlay {
+        let kind = Kind::of(path, self.as_document);
+        let content: gtk::Widget = if kind == Kind::Photo {
+            let picture = gtk::Picture::builder()
+                .content_fit(gtk::ContentFit::Cover)
+                .width_request(STRIP_THUMB)
+                .height_request(STRIP_THUMB)
+                .overflow(gtk::Overflow::Hidden)
+                .build();
+            let weak = picture.downgrade();
+            let scale = ui.window.scale_factor().max(1);
+            load_texture(path, STRIP_THUMB, STRIP_THUMB, scale, move |texture| {
+                if let Some(picture) = weak.upgrade() {
+                    picture.set_paintable(Some(&texture));
+                }
+            });
+            picture.upcast()
+        } else {
+            gtk::Image::builder()
+                .icon_name(if kind == Kind::Video {
+                    "wassup-media-symbolic"
+                } else {
+                    "wassup-document-symbolic"
+                })
+                .pixel_size(24)
+                .width_request(STRIP_THUMB)
+                .height_request(STRIP_THUMB)
+                .build()
+                .upcast()
+        };
+        let name = std::path::Path::new(path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let button = gtk::Button::builder()
+            .child(&content)
+            .css_classes(["flat", "preview-thumb"])
+            .tooltip_text(&name)
+            .build();
+        if chosen {
+            button.add_css_class("chosen");
+        }
+        button.connect_clicked(glib::clone!(
+            #[strong(rename_to = preview)]
+            self,
+            move |_| {
+                preview.current.set(i);
+                preview.refresh();
+            }
+        ));
+        let remove = gtk::Button::builder()
+            .icon_name("wassup-close-symbolic")
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
+            .css_classes(["circular", "osd"])
+            .tooltip_text(gettext("Remove"))
+            .build();
+        remove.connect_clicked(glib::clone!(
+            #[strong(rename_to = preview)]
+            self,
+            move |_| preview.remove(i)
+        ));
+        let cell = gtk::Overlay::new();
+        cell.set_child(Some(&button));
+        cell.add_overlay(&remove);
+        cell
+    }
+
+    /// Takes a file out; the preview closes when none is left.
+    fn remove(self: &Rc<Self>, i: usize) {
+        let empty = {
+            let mut items = self.items.borrow_mut();
+            if i < items.len() {
+                items.remove(i);
+            }
+            items.is_empty()
+        };
+        if empty {
+            self.dialog.close();
+        } else {
+            if self.current.get() >= i && self.current.get() > 0 {
+                self.current.set(self.current.get() - 1);
+            }
+            self.refresh();
+        }
+    }
+
+    /// Sends every file with its caption, in order.
+    fn send(&self) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let mut sent = false;
+        for item in self.items.borrow().iter() {
+            sent |= ui.send_file(
+                &item.path,
+                item.caption.trim(),
+                self.as_document,
+                false,
+                false,
+            );
+        }
+        if sent {
+            ui.composer.buffer().set_text("");
+        }
+        self.dialog.close();
+    }
+}
+
+/// The big view of a file: the photo itself, or its card.
+fn preview_of(ui: &Rc<Window>, path: &str, kind: Kind) -> gtk::Widget {
+    if kind == Kind::Photo {
+        let picture = gtk::Picture::builder()
+            .content_fit(gtk::ContentFit::Contain)
+            .height_request(PREVIEW_HEIGHT)
+            .css_classes(["media"])
+            .build();
+        picture.update_property(&[gtk::accessible::Property::Label(&gettext("Photo"))]);
+        let weak = picture.downgrade();
+        let scale = ui.window.scale_factor().max(1);
+        load_texture(path, PREVIEW_WIDTH, PREVIEW_HEIGHT, scale, move |texture| {
+            if let Some(picture) = weak.upgrade() {
+                picture.set_paintable(Some(&texture));
+            }
+        });
+        picture.upcast()
+    } else {
+        document_card(path, kind == Kind::Video).upcast()
     }
 }
 
