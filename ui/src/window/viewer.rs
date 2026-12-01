@@ -73,7 +73,7 @@ impl Viewer {
             gtk::Align::Center,
         );
         let close = button(
-            "window-close-symbolic",
+            "wassup-close-symbolic",
             gettext("Close"),
             gtk::Align::End,
             gtk::Align::Start,

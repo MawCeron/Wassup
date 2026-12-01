@@ -33,7 +33,7 @@ impl MessageSearch {
             .build();
         bar.connect_entry(&entry);
         let button = gtk::ToggleButton::builder()
-            .icon_name("edit-find-symbolic")
+            .icon_name("wassup-search-symbolic")
             .tooltip_text(gettext("Search Messages"))
             .build();
         button
@@ -64,7 +64,7 @@ impl MessageSearch {
         );
         pages.add_named(
             &adw::StatusPage::builder()
-                .icon_name("edit-find-symbolic")
+                .icon_name("wassup-search-symbolic")
                 .title(gettext("No Messages Found"))
                 .build(),
             Some("none"),
