@@ -207,6 +207,7 @@ func newDaemon(accounts []*account, notify *notifier) *daemon {
 				if _, ok := e.(*events.Connected); ok {
 					a.connectedAt.Store(time.Now().UnixMilli())
 					go a.resyncAppState(context.Background())
+					d.fetchOwnAvatar(a)
 				} else {
 					a.connectedAt.Store(0)
 				}

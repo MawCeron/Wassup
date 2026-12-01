@@ -143,6 +143,7 @@ func (a *account) info() *ipc.Account {
 	info := &ipc.Account{Id: a.id, PushName: a.client.Store.PushName}
 	if jid := a.client.Store.ID; jid != nil {
 		info.Jid = jid.String()
+		info.AvatarPath = a.ownAvatarPath(context.Background())
 	}
 	switch {
 	case a.client.IsLoggedIn():

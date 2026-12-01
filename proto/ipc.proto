@@ -173,6 +173,9 @@ message Account {
   string jid = 2;
   string push_name = 3;
   ConnectionState state = 4;
+  // The user's own profile picture in the daemon's cache; empty when there
+  // is none or it has not been fetched yet.
+  string avatar_path = 5;
 }
 
 message Chat {
