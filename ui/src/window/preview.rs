@@ -1,5 +1,6 @@
 //! The preview shown before sending a file.
 
+use super::editor::FILL;
 use super::*;
 use gettextrs::gettext;
 use std::io::Read;
@@ -103,7 +104,6 @@ impl Window {
             .orientation(gtk::Orientation::Vertical)
             .margin_start(12)
             .margin_end(12)
-            .valign(gtk::Align::Center)
             .vexpand(true)
             .build();
         let strip = gtk::Box::builder().spacing(6).build();
@@ -119,7 +119,8 @@ impl Window {
         view.add_bottom_bar(&strip_scroll);
         view.add_bottom_bar(&bottom);
         let dialog = adw::Dialog::builder()
-            .content_width(PREVIEW_WIDTH + 24)
+            .content_width(FILL)
+            .content_height(FILL)
             .child(&view)
             .build();
         let preview = Rc::new(Preview {
@@ -314,12 +315,14 @@ impl Preview {
     /// sure it is the right one; its card if GTK cannot open it.
     fn video_view(self: &Rc<Self>, path: &str) -> gtk::Widget {
         let video = gtk::Video::builder()
+            .vexpand(true)
             .height_request(PREVIEW_HEIGHT)
             .css_classes(["media"])
             .build();
         video.update_property(&[gtk::accessible::Property::Label(&gettext("Video"))]);
         video.set_file(Some(&gio::File::for_path(path)));
         let view = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        view.set_vexpand(true);
         view.append(&video);
         if let Some(stream) = video.media_stream() {
             let (view, file) = (view.downgrade(), path.to_owned());
@@ -508,6 +511,7 @@ fn preview_of(ui: &Rc<Window>, path: &str, kind: Kind) -> gtk::Widget {
     if kind == Kind::Photo {
         let picture = gtk::Picture::builder()
             .content_fit(gtk::ContentFit::Contain)
+            .vexpand(true)
             .height_request(PREVIEW_HEIGHT)
             .css_classes(["media"])
             .build();
@@ -551,6 +555,8 @@ fn document_card(path: &str, video: bool) -> gtk::Box {
         .margin_top(24)
         .margin_bottom(24)
         .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
+        .vexpand(true)
         .css_classes(["document"])
         .build();
     card.append(
