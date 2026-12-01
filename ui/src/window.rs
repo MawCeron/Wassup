@@ -13,6 +13,7 @@ use crate::ipc::{self, event, request};
 mod animation;
 mod audio;
 mod background;
+mod download;
 mod forward;
 mod gif;
 mod mention;
@@ -29,6 +30,7 @@ mod voice;
 
 use audio::*;
 use background::*;
+use download::*;
 use mention::*;
 use qr::*;
 use reply::*;
@@ -149,6 +151,9 @@ pub struct Window {
     play_when_ready: RefCell<std::collections::HashSet<String>>,
     /// Files to open as soon as their download ends.
     open_when_ready: RefCell<std::collections::HashSet<String>>,
+    /// Messages whose file is being downloaded to be saved, with the name
+    /// to offer for it.
+    save_when_ready: RefCell<std::collections::HashMap<String, String>>,
     /// "Sending…" notice of each upload, by request id.
     uploads: RefCell<std::collections::HashMap<u64, adw::Toast>>,
     /// Requests to add a sticker to the favorites or take it out: the message and what was asked.
@@ -745,6 +750,7 @@ impl Window {
             rows,
             media_requested: RefCell::default(),
             open_when_ready: RefCell::default(),
+            save_when_ready: RefCell::default(),
             player: RefCell::default(),
             play_when_ready: RefCell::default(),
             avatar_requested: RefCell::default(),
@@ -2421,15 +2427,19 @@ impl Window {
         }
         self.photo_ready(&ready);
         let open = self.open_when_ready.borrow_mut().remove(&ready.message_id);
+        let save = self.save_when_ready.borrow_mut().remove(&ready.message_id);
         if !ready.error.is_empty() {
             eprintln!("wassup: couldn't download media: {}", ready.error);
-            if open {
+            if open || save.is_some() {
                 self.toast(&gettext("Couldn't download the file"));
             }
             return;
         }
         if open {
             self.launch(&ready.path);
+        }
+        if let Some(name) = save {
+            self.ask_save(&ready.path, &name);
         }
         if self.play_when_ready.borrow_mut().remove(&ready.message_id) {
             self.start_audio(&ready.message_id, &ready.path);

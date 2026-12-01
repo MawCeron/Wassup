@@ -287,6 +287,31 @@ impl Window {
             ));
             content.append(&forward);
         }
+        if savable(msg) {
+            let download = gtk::Button::builder()
+                .child(
+                    &adw::ButtonContent::builder()
+                        .icon_name("wassup-download-symbolic")
+                        .label(gettext("Download"))
+                        .halign(gtk::Align::Start)
+                        .build(),
+                )
+                .css_classes(["flat"])
+                .build();
+            download.connect_clicked(glib::clone!(
+                #[weak(rename_to = ui)]
+                self,
+                #[weak]
+                popover,
+                #[strong]
+                msg,
+                move |_| {
+                    popover.popdown();
+                    ui.download_media(&msg);
+                }
+            ));
+            content.append(&download);
+        }
         if can_edit(msg) {
             let edit = gtk::Button::builder()
                 .child(

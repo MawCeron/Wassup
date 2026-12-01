@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Wassup\n"
 "Report-Msgid-Bugs-To: https://github.com/MawCeron/Wassup/issues\n"
-"POT-Creation-Date: 2026-12-01 07:19-0600\n"
+"POT-Creation-Date: 2026-12-01 07:31-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -39,33 +39,33 @@ msgid "New message"
 msgstr ""
 
 #: daemon/notify.go:243 daemon/quote.go:87 daemon/quote.go:156
-#: ui/src/window/preview.rs:24 ui/src/window/reply.rs:520
+#: ui/src/window/preview.rs:24 ui/src/window/reply.rs:545
 #: ui/src/window/rows.rs:757 ui/src/window/viewer.rs:30
 msgid "Photo"
 msgstr ""
 
 #: daemon/notify.go:244 daemon/quote.go:91 daemon/quote.go:160
-#: ui/src/window/reply.rs:522 ui/src/window/rows.rs:755
+#: ui/src/window/reply.rs:547 ui/src/window/rows.rs:755
 msgid "Sticker"
 msgstr ""
 
 #: daemon/notify.go:245 daemon/quote.go:95 daemon/quote.go:168
-#: ui/src/window.rs:530 ui/src/window/reply.rs:523
+#: ui/src/window.rs:535 ui/src/window/reply.rs:548
 msgid "Document"
 msgstr ""
 
 #: daemon/notify.go:246 daemon/quote.go:93 daemon/quote.go:165
-#: ui/src/window/reply.rs:525
+#: ui/src/window/reply.rs:550
 msgid "Audio"
 msgstr ""
 
 #: daemon/notify.go:247 daemon/quote.go:89 daemon/quote.go:158
-#: ui/src/window/reply.rs:521 ui/src/window/rows.rs:756
+#: ui/src/window/reply.rs:546 ui/src/window/rows.rs:756
 msgid "Video"
 msgstr ""
 
 #: daemon/notify.go:250 daemon/quote.go:85 daemon/quote.go:163
-#: ui/src/window/reply.rs:524
+#: ui/src/window/reply.rs:549
 msgid "Voice message"
 msgstr ""
 
@@ -85,7 +85,7 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
-#: daemon/quote.go:174 ui/src/window.rs:458
+#: daemon/quote.go:174 ui/src/window.rs:463
 msgid "Message"
 msgstr ""
 
@@ -133,412 +133,412 @@ msgstr ""
 msgid "The image is too detailed to fit in a sticker"
 msgstr ""
 
-#: ui/src/window.rs:243 ui/src/window.rs:707
+#: ui/src/window.rs:248 ui/src/window.rs:712
 msgid "Retry"
 msgstr ""
 
-#: ui/src/window.rs:251
+#: ui/src/window.rs:256
 msgid "Link Wassup to Your Phone"
 msgstr ""
 
-#: ui/src/window.rs:258
+#: ui/src/window.rs:263
 msgid "Open WhatsApp on your phone."
 msgstr ""
 
-#: ui/src/window.rs:259
+#: ui/src/window.rs:264
 msgid "Open Settings, or the ⋮ menu on Android, and choose Linked devices."
 msgstr ""
 
-#: ui/src/window.rs:260
+#: ui/src/window.rs:265
 msgid "Tap Link a device."
 msgstr ""
 
-#: ui/src/window.rs:261
+#: ui/src/window.rs:266
 msgid "Point your phone at this screen to scan the code."
 msgstr ""
 
-#: ui/src/window.rs:281
+#: ui/src/window.rs:286
 msgid "Try Again"
 msgstr ""
 
-#: ui/src/window.rs:300
+#: ui/src/window.rs:305
 msgid "QR code to link this device"
 msgstr ""
 
-#: ui/src/window.rs:371 ui/src/window.rs:401 ui/src/window.rs:673
-#: ui/src/window.rs:1516 ui/src/window.rs:1832 ui/src/window.rs:1981
+#: ui/src/window.rs:376 ui/src/window.rs:406 ui/src/window.rs:678
+#: ui/src/window.rs:1522 ui/src/window.rs:1838 ui/src/window.rs:1987
 msgid "Chats"
 msgstr ""
 
-#: ui/src/window.rs:375
+#: ui/src/window.rs:380
 msgid "_Preferences"
 msgstr ""
 
-#: ui/src/window.rs:376
+#: ui/src/window.rs:381
 msgid "_Keyboard Shortcuts"
 msgstr ""
 
-#: ui/src/window.rs:377
+#: ui/src/window.rs:382
 msgid "_About Wassup"
 msgstr ""
 
-#: ui/src/window.rs:381
+#: ui/src/window.rs:386
 msgid "Main Menu"
 msgstr ""
 
-#: ui/src/window.rs:389 ui/src/window.rs:1834 ui/src/window/forward.rs:55
+#: ui/src/window.rs:394 ui/src/window.rs:1840 ui/src/window/forward.rs:55
 msgid "Search chats"
 msgstr ""
 
-#: ui/src/window.rs:402
+#: ui/src/window.rs:407
 msgid "Groups"
 msgstr ""
 
-#: ui/src/window.rs:403
+#: ui/src/window.rs:408
 msgid "Channels"
 msgstr ""
 
-#: ui/src/window.rs:416
+#: ui/src/window.rs:421
 msgid "No Chats Found"
 msgstr ""
 
-#: ui/src/window.rs:417
+#: ui/src/window.rs:422
 msgid "No chat or group has that name"
 msgstr ""
 
-#: ui/src/window.rs:436
+#: ui/src/window.rs:441
 msgid "No Chat Selected"
 msgstr ""
 
-#: ui/src/window.rs:504 ui/src/window/preview.rs:46
+#: ui/src/window.rs:509 ui/src/window/preview.rs:46
 msgid "Send"
 msgstr ""
 
-#: ui/src/window.rs:520
+#: ui/src/window.rs:525
 msgid "Photos & Videos"
 msgstr ""
 
-#: ui/src/window.rs:542
+#: ui/src/window.rs:547
 msgid "Attach"
 msgstr ""
 
-#: ui/src/window.rs:548
+#: ui/src/window.rs:553
 msgid "Favorites"
 msgstr ""
 
-#: ui/src/window.rs:548
+#: ui/src/window.rs:553
 msgid "Recent"
 msgstr ""
 
-#: ui/src/window.rs:569
+#: ui/src/window.rs:574
 msgid "Your favorite stickers and the ones you send show up here."
 msgstr ""
 
-#: ui/src/window.rs:575
+#: ui/src/window.rs:580
 msgid "Create from Image…"
 msgstr ""
 
-#: ui/src/window.rs:593
+#: ui/src/window.rs:598
 msgid "Stickers"
 msgstr ""
 
-#: ui/src/window.rs:602
+#: ui/src/window.rs:607
 msgid "Emoji"
 msgstr ""
 
-#: ui/src/window.rs:706
+#: ui/src/window.rs:711
 msgid "Reconnecting to the Wassup service…"
 msgstr ""
 
-#: ui/src/window.rs:1261
+#: ui/src/window.rs:1267
 msgid "Can't Reach the Wassup Service"
 msgstr ""
 
-#: ui/src/window.rs:1281 ui/src/window.rs:1511
+#: ui/src/window.rs:1287 ui/src/window.rs:1517
 msgid "Connecting…"
 msgstr ""
 
-#: ui/src/window.rs:1296
+#: ui/src/window.rs:1302
 msgid "Lost Connection to the Wassup Service"
 msgstr ""
 
-#: ui/src/window.rs:1337
+#: ui/src/window.rs:1343
 #, rust-format
 msgid "Couldn't reach the Wassup service: {}"
 msgstr ""
 
-#: ui/src/window.rs:1378
+#: ui/src/window.rs:1384
 msgid "Message forwarded"
 msgstr ""
 
-#: ui/src/window.rs:1409
+#: ui/src/window.rs:1415
 msgid "No Account"
 msgstr ""
 
-#: ui/src/window.rs:1410
+#: ui/src/window.rs:1416
 msgid "The Wassup service has no account yet."
 msgstr ""
 
-#: ui/src/window.rs:1474
+#: ui/src/window.rs:1480
 msgid "The code changes every minute or so."
 msgstr ""
 
 #. TRANSLATORS: {} is the reason, from WhatsApp.
-#: ui/src/window.rs:1482
+#: ui/src/window.rs:1488
 #, rust-format
 msgid "Linking failed: {}"
 msgstr ""
 
-#: ui/src/window.rs:1512
+#: ui/src/window.rs:1518
 msgid "Offline"
 msgstr ""
 
-#: ui/src/window.rs:1580 ui/src/window.rs:1964
+#: ui/src/window.rs:1586 ui/src/window.rs:1970
 msgid "Restricted Chats"
 msgstr ""
 
-#: ui/src/window.rs:1590
+#: ui/src/window.rs:1596
 msgid "Hide Message Content"
 msgstr ""
 
-#: ui/src/window.rs:1591
+#: ui/src/window.rs:1597
 msgid "Notifications say who wrote, but not what"
 msgstr ""
 
-#: ui/src/window.rs:1595
+#: ui/src/window.rs:1601
 msgid "Notifications"
 msgstr ""
 
-#: ui/src/window.rs:1599
+#: ui/src/window.rs:1605
 msgid "Status Icon"
 msgstr ""
 
-#: ui/src/window.rs:1601
+#: ui/src/window.rs:1607
 msgid ""
 "Shows the unread count in the top bar, on desktops that support status icons"
 msgstr ""
 
-#: ui/src/window.rs:1607
+#: ui/src/window.rs:1613
 msgid "Link Previews"
 msgstr ""
 
-#: ui/src/window.rs:1609
+#: ui/src/window.rs:1615
 msgid ""
 "Links you send show the page's title and image. Wassup visits the page to "
 "get them, as your phone does."
 msgstr ""
 
-#: ui/src/window.rs:1614
+#: ui/src/window.rs:1620
 msgid "Messages"
 msgstr ""
 
-#: ui/src/window.rs:1618
+#: ui/src/window.rs:1624
 msgid "Media Cache Size"
 msgstr ""
 
-#: ui/src/window.rs:1619
+#: ui/src/window.rs:1625
 msgid ""
 "Downloaded photos, stickers, documents and audio, in MB. The oldest are "
 "deleted first."
 msgstr ""
 
-#: ui/src/window.rs:1630
+#: ui/src/window.rs:1636
 msgid "Storage"
 msgstr ""
 
-#: ui/src/window.rs:1634
+#: ui/src/window.rs:1640
 msgid "GPU Rendering"
 msgstr ""
 
-#: ui/src/window.rs:1635
+#: ui/src/window.rs:1641
 msgid ""
 "Smoother animations, but uses about 50 MB more memory. Applies after "
 "restarting Wassup."
 msgstr ""
 
-#: ui/src/window.rs:1639
+#: ui/src/window.rs:1645
 msgid "Performance"
 msgstr ""
 
-#: ui/src/window.rs:1644
+#: ui/src/window.rs:1650
 msgid "System Language"
 msgstr ""
 
-#: ui/src/window.rs:1649
+#: ui/src/window.rs:1655
 msgid "Language"
 msgstr ""
 
-#: ui/src/window.rs:1650
+#: ui/src/window.rs:1656
 msgid "Applies after restarting Wassup"
 msgstr ""
 
-#: ui/src/window.rs:1667
+#: ui/src/window.rs:1673
 msgid "Chat Background"
 msgstr ""
 
-#: ui/src/window.rs:1669
+#: ui/src/window.rs:1675
 msgid "Doodles"
 msgstr ""
 
-#: ui/src/window.rs:1670
+#: ui/src/window.rs:1676
 msgid "Plain"
 msgstr ""
 
-#: ui/src/window.rs:1671
+#: ui/src/window.rs:1677
 msgid "Your Picture"
 msgstr ""
 
-#: ui/src/window.rs:1681
+#: ui/src/window.rs:1687
 msgid "Choose Another Picture…"
 msgstr ""
 
-#: ui/src/window.rs:1685
+#: ui/src/window.rs:1691
 msgid "Appearance"
 msgstr ""
 
-#: ui/src/window.rs:1797
+#: ui/src/window.rs:1803
 msgid "Quit Wassup?"
 msgstr ""
 
-#: ui/src/window.rs:1799
+#: ui/src/window.rs:1805
 msgid ""
 "You won't get notifications of new messages until you open Wassup again. To "
 "keep getting them, close the window instead."
 msgstr ""
 
-#: ui/src/window.rs:1804 ui/src/window.rs:1923 ui/src/window/reply.rs:361
+#: ui/src/window.rs:1810 ui/src/window.rs:1929 ui/src/window/reply.rs:386
 msgid "Cancel"
 msgstr ""
 
-#: ui/src/window.rs:1804
+#: ui/src/window.rs:1810
 msgid "Quit"
 msgstr ""
 
-#: ui/src/window.rs:1835 ui/src/window/search.rs:23
+#: ui/src/window.rs:1841 ui/src/window/search.rs:23
 msgid "Search messages"
 msgstr ""
 
-#: ui/src/window.rs:1836
+#: ui/src/window.rs:1842
 msgid "Open the next or previous chat"
 msgstr ""
 
-#: ui/src/window.rs:1837
+#: ui/src/window.rs:1843
 msgid "Write in the open chat"
 msgstr ""
 
-#: ui/src/window.rs:1838
+#: ui/src/window.rs:1844
 msgid "Back to the chat list"
 msgstr ""
 
-#: ui/src/window.rs:1842
+#: ui/src/window.rs:1848
 msgid "Writing"
 msgstr ""
 
-#: ui/src/window.rs:1844
+#: ui/src/window.rs:1850
 msgid "Send the message"
 msgstr ""
 
-#: ui/src/window.rs:1845
+#: ui/src/window.rs:1851
 msgid "New line"
 msgstr ""
 
-#: ui/src/window.rs:1849
+#: ui/src/window.rs:1855
 msgid "General"
 msgstr ""
 
-#: ui/src/window.rs:1851
+#: ui/src/window.rs:1857
 msgid "Preferences"
 msgstr ""
 
-#: ui/src/window.rs:1852
+#: ui/src/window.rs:1858
 msgid "Keyboard shortcuts"
 msgstr ""
 
-#: ui/src/window.rs:1853
+#: ui/src/window.rs:1859
 msgid "Close the window"
 msgstr ""
 
-#: ui/src/window.rs:1854
+#: ui/src/window.rs:1860
 msgid "Quit and stop notifications"
 msgstr ""
 
-#: ui/src/window.rs:1872
+#: ui/src/window.rs:1878
 msgid ""
 "An unofficial WhatsApp client for GNOME. Wassup is not affiliated with "
 "WhatsApp or Meta."
 msgstr ""
 
 #. TRANSLATORS: Put your name here, as it should be credited.
-#: ui/src/window.rs:1875
+#: ui/src/window.rs:1881
 msgid "translator-credits"
 msgstr ""
 
 #. TRANSLATORS: {} is the name of a license.
-#: ui/src/window.rs:1880
+#: ui/src/window.rs:1886
 #, rust-format
 msgid "Third party code: {}"
 msgstr ""
 
-#: ui/src/window.rs:1910
+#: ui/src/window.rs:1916
 msgid "Secret code"
 msgstr ""
 
-#: ui/src/window.rs:1914
+#: ui/src/window.rs:1920
 msgid "Enter Secret Code"
 msgstr ""
 
-#: ui/src/window.rs:1916
+#: ui/src/window.rs:1922
 msgid ""
 "Enter the secret code you set on your phone to see your restricted chats."
 msgstr ""
 
-#: ui/src/window.rs:1924
+#: ui/src/window.rs:1930
 msgid "Unlock"
 msgstr ""
 
-#: ui/src/window.rs:1966
+#: ui/src/window.rs:1972
 msgid "Restricted chats unlocked"
 msgstr ""
 
-#: ui/src/window.rs:1989
+#: ui/src/window.rs:1995
 msgid "Restricted chats locked"
 msgstr ""
 
-#: ui/src/window.rs:2128
+#: ui/src/window.rs:2134
 msgid "Send a Document"
 msgstr ""
 
-#: ui/src/window.rs:2130
+#: ui/src/window.rs:2136
 msgid "Send Photos or Videos"
 msgstr ""
 
-#: ui/src/window.rs:2136
+#: ui/src/window.rs:2142
 msgid "Photos and videos"
 msgstr ""
 
-#: ui/src/window.rs:2184
+#: ui/src/window.rs:2190
 msgid "Sending voice message…"
 msgstr ""
 
-#: ui/src/window.rs:2186
+#: ui/src/window.rs:2192
 #, rust-format
 msgid "Sending {}…"
 msgstr ""
 
-#: ui/src/window.rs:2427 ui/src/window/viewer.rs:254
+#: ui/src/window.rs:2434 ui/src/window/viewer.rs:254
 msgid "Couldn't download the file"
 msgstr ""
 
-#: ui/src/window.rs:2589
+#: ui/src/window.rs:2599
 msgid "Preparing a code…"
 msgstr ""
 
-#: ui/src/window.rs:2612
+#: ui/src/window.rs:2622
 #, rust-format
 msgid "Used by: {}"
 msgstr ""
 
-#: ui/src/window.rs:2705
+#: ui/src/window.rs:2715
 msgid "Unknown contact"
 msgstr ""
 
@@ -568,6 +568,18 @@ msgstr ""
 #: ui/src/window/background.rs:76
 #, rust-format
 msgid "Couldn't use that picture: {}"
+msgstr ""
+
+#: ui/src/window/download.rs:59 ui/src/window/reply.rs:295
+msgid "Download"
+msgstr ""
+
+#: ui/src/window/download.rs:72 ui/src/window/download.rs:79
+msgid "Couldn't save the file"
+msgstr ""
+
+#: ui/src/window/download.rs:77
+msgid "File saved"
 msgstr ""
 
 #: ui/src/window/forward.rs:82 ui/src/window/reply.rs:270
@@ -624,27 +636,27 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: ui/src/window/reply.rs:295
+#: ui/src/window/reply.rs:320
 msgid "Edit"
 msgstr ""
 
-#: ui/src/window/reply.rs:319
+#: ui/src/window/reply.rs:344
 msgid "Delete"
 msgstr ""
 
-#: ui/src/window/reply.rs:353
+#: ui/src/window/reply.rs:378
 msgid "Delete this message?"
 msgstr ""
 
-#: ui/src/window/reply.rs:357
+#: ui/src/window/reply.rs:382
 msgid "Delete for Everyone"
 msgstr ""
 
-#: ui/src/window/reply.rs:360
+#: ui/src/window/reply.rs:385
 msgid "Delete for Me"
 msgstr ""
 
-#: ui/src/window/reply.rs:499 ui/src/window/rows.rs:670
+#: ui/src/window/reply.rs:524 ui/src/window/rows.rs:670
 #: ui/src/window/search.rs:136 ui/src/window/viewer.rs:181
 msgid "You"
 msgstr ""
