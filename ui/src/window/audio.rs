@@ -86,6 +86,27 @@ impl Window {
         }
     }
 
+    /// The name and the picture to show for whoever sent a message: the user's
+    /// own for their messages, and otherwise the chat of the sender, which in a
+    /// private chat is the chat itself. The path is empty when there is none.
+    pub(super) fn sender_picture(&self, msg: &ipc::Message) -> (String, String) {
+        if msg.from_me {
+            let account = self.account.borrow();
+            return account
+                .as_ref()
+                .map(|a| (a.push_name.clone(), a.avatar_path.clone()))
+                .unwrap_or_default();
+        }
+        let chat = (0..self.chats.n_items())
+            .filter_map(|i| self.chat_at(i))
+            .map(|c| c.borrow::<ipc::Chat>().clone())
+            .find(|c| c.jid == msg.sender_jid || (!c.is_group && c.jid == msg.chat_jid));
+        match chat {
+            Some(chat) => (chat_title(&chat), chat.avatar_path),
+            None => (msg.sender_name.clone(), String::new()),
+        }
+    }
+
     /// Jumps to a point of the playing message, from 0 to 1 of its length.
     pub(super) fn seek_audio_fraction(&self, msg_id: &str, fraction: f64) {
         if let Some(player) = self.player.borrow().as_ref().filter(|p| p.msg_id == msg_id) {
@@ -119,16 +140,8 @@ impl Window {
 
 /// Draws an audio row: play or pause, how far it got, and the time.
 pub(super) fn show_audio(row: &gtk::Box, duration: u32, playing: Option<&gtk::MediaFile>) {
-    let play = row
-        .first_child()
-        .and_then(|w| w.next_sibling())
-        .and_downcast::<gtk::Button>()
-        .unwrap();
-    let stack = play
-        .next_sibling()
-        .and_then(|w| w.first_child())
-        .and_downcast::<gtk::Stack>()
-        .unwrap();
+    let (_, play, track) = audio_parts(row).unwrap();
+    let stack = track.first_child().and_downcast::<gtk::Stack>().unwrap();
     let progress = stack
         .child_by_name("scale")
         .and_downcast::<gtk::Scale>()
@@ -162,11 +175,62 @@ pub(super) fn show_audio(row: &gtk::Box, duration: u32, playing: Option<&gtk::Me
     }));
 }
 
+/// The sender's picture, the play button and the slider or waveform with the
+/// time, of an audio row; the picture moves from one end to the other.
+fn audio_parts(row: &gtk::Box) -> Option<(gtk::Overlay, gtk::Button, gtk::Box)> {
+    let (mut avatar, mut play, mut track) = (None, None, None);
+    let mut child = row.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        match widget.downcast::<gtk::Overlay>() {
+            Ok(overlay) => avatar = Some(overlay),
+            Err(widget) => match widget.downcast::<gtk::Button>() {
+                Ok(button) => play = Some(button),
+                Err(widget) => track = widget.downcast::<gtk::Box>().ok(),
+            },
+        }
+    }
+    Some((avatar?, play?, track?))
+}
+
+/// Shows who sent a voice note on its row, as WhatsApp does: on the right of
+/// a note that arrived and on the left of one the user sent. Audio that is
+/// not a voice note has no picture.
+pub(super) fn show_voice_avatar(row: &gtk::Box, ui: Option<Rc<Window>>, msg: &ipc::Message) {
+    let Some((overlay, _, track)) = audio_parts(row) else {
+        return;
+    };
+    let voice = msg.media.as_ref().is_some_and(|m| m.voice_note);
+    overlay.set_visible(voice);
+    let (Some(ui), true) = (ui, voice) else {
+        return;
+    };
+    if msg.from_me {
+        row.reorder_child_after(&overlay, None::<&gtk::Widget>);
+    } else {
+        row.reorder_child_after(&overlay, Some(&track));
+    }
+    let Some(avatar) = overlay.child().and_downcast::<adw::Avatar>() else {
+        return;
+    };
+    let (name, path) = ui.sender_picture(msg);
+    avatar.set_custom_image(None::<&gdk::Paintable>);
+    avatar.set_text(Some(&name));
+    avatar.set_show_initials(!name.is_empty());
+    avatar.set_icon_name(Some("avatar-default-symbolic"));
+    overlay.set_widget_name(&msg.id);
+    if !path.is_empty() {
+        let (weak, id) = (overlay.downgrade(), msg.id.clone());
+        show_avatar(&avatar, &path, move || {
+            weak.upgrade().is_some_and(|o| o.widget_name() == id)
+        });
+    }
+}
+
 /// The waveform of an audio row.
 fn wave_of(row: &gtk::Box) -> Option<gtk::DrawingArea> {
-    row.first_child()?
-        .next_sibling()?
-        .next_sibling()?
+    audio_parts(row)?
+        .2
         .first_child()
         .and_downcast::<gtk::Stack>()?
         .child_by_name("wave")
