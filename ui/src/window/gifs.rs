@@ -113,7 +113,12 @@ impl Window {
                     glib::spawn_future_local(async move {
                         let path = path.to_string_lossy().into_owned();
                         let frame = ui.video_frame(&path).await.unwrap_or_default();
-                        ui.send_file(&path, "", false, false, true, &frame);
+                        ui.send_file(Outgoing {
+                            path: &path,
+                            as_gif: true,
+                            thumbnail: &frame,
+                            ..Default::default()
+                        });
                     });
                 }
             },
