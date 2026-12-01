@@ -78,6 +78,8 @@ const CSS: &str = "
 .video-badge { border-radius: 999px; padding: 10px; }
 .video-length { border-radius: 6px; padding: 1px 6px; }
 .gif-badge { border-radius: 999px; padding: 12px 8px; }
+.preview-thumb { padding: 0; border-radius: 6px; }
+.preview-thumb.chosen { outline: 2px solid @accent_bg_color; }
 .viewer { background: rgba(0, 0, 0, 0.92); }
 .viewer-text { color: white; }
 .viewer-caption { background: rgba(0, 0, 0, 0.5); border-radius: 8px; padding: 6px 10px; }
