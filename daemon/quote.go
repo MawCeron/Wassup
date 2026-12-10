@@ -15,7 +15,7 @@ const maxQuoteRunes = 200
 // contextsOf lists the context of whichever parts a message has; most
 // messages have one part, so at most one is non-nil.
 func contextsOf(m *waE2E.Message) []*waE2E.ContextInfo {
-	return []*waE2E.ContextInfo{
+	return append([]*waE2E.ContextInfo{
 		m.GetExtendedTextMessage().GetContextInfo(),
 		m.GetImageMessage().GetContextInfo(),
 		m.GetVideoMessage().GetContextInfo(),
@@ -24,7 +24,7 @@ func contextsOf(m *waE2E.Message) []*waE2E.ContextInfo {
 		m.GetStickerMessage().GetContextInfo(),
 		m.GetContactMessage().GetContextInfo(),
 		m.GetLocationMessage().GetContextInfo(),
-	}
+	}, businessContexts(m)...)
 }
 
 // contextOf is the reply information of whichever part a message has.
@@ -171,7 +171,7 @@ func quotedText(m *waE2E.Message) string {
 	case m.GetLocationMessage() != nil, m.GetLiveLocationMessage() != nil:
 		return tr("Location")
 	}
-	return tr("Message")
+	return orLabel(businessText(m), tr("Message"))
 }
 
 func orLabel(text, label string) string {

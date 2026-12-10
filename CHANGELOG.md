@@ -6,6 +6,13 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Messages from businesses with buttons, lists, templates or other
+  interactive parts are shown instead of dropped, and so are the replies
+  made by tapping them, which quote the message they answer
+  ([#33](https://github.com/MawCeron/Wassup/issues/33)).
+
 ## [0.2.0] - 2026-12-01
 
 A chat as faithful as the phone's.
