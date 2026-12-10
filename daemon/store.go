@@ -172,6 +172,9 @@ func messageText(evt *events.Message) string {
 	case m.GetPollCreationMessageV3() != nil:
 		return label(tr("[Poll]"), m.GetPollCreationMessageV3().GetName())
 	}
+	if t := businessText(m); t != "" {
+		return t
+	}
 	// Reactions, receipts and protocol messages are not chat messages.
 	return ""
 }
