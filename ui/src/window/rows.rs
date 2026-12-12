@@ -246,8 +246,12 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .cursor(&gdk::Cursor::from_name("pointer", None).unwrap())
             .build();
         document.connect_clicked(move |button| on_click(button.upcast_ref()));
+        // It expands so that it takes the bubble's whole width. Otherwise the
+        // row gives it only the width of its balanced lines, and the text
+        // breaks early, leaving the bubble empty on its right.
         let text = gtk::Label::builder()
             .xalign(0.0)
+            .hexpand(true)
             .wrap(true)
             .wrap_mode(gtk::pango::WrapMode::WordChar)
             .build();
