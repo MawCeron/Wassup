@@ -85,7 +85,8 @@ Each is named `wassup-<icon>-symbolic` and drawn on a 16×16 canvas.
 | `chat`, `group-chat`, `channels`, `lock` | Kinds of chat; the padlock is for restricted ones |
 | `search`, `menu`, `close`, `previous`, `next` | Navigation |
 | `contact`, `location` | Share a contact or a location (map marker) |
-| `poll`, `pin` | Not used yet: polls and pinned chats |
+| `poll` | Create a poll |
+| `pin` | Not used yet: pinned chats |
 
 Rules for any new interface icon. They follow the GNOME guidelines for UI icons,
 except for the stroke, which is thinner than the 2 px they ask for: at 2 px the

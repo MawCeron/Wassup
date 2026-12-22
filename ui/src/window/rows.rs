@@ -1114,7 +1114,7 @@ pub(super) fn still_shows(
 }
 
 /// Whether two moments fall on the same local day.
-fn same_day(a_ms: i64, b_ms: i64) -> bool {
+pub(super) fn same_day(a_ms: i64, b_ms: i64) -> bool {
     let day = |ms: i64| {
         glib::DateTime::from_unix_local(ms / 1000)
             .ok()

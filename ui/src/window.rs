@@ -22,6 +22,7 @@ mod gifs;
 mod location;
 mod mention;
 mod options;
+mod polls;
 mod preview;
 mod qr;
 mod reply;
@@ -41,6 +42,7 @@ use background::*;
 use download::*;
 use mention::*;
 use options::*;
+use polls::*;
 use qr::*;
 use reply::*;
 use rows::*;
@@ -89,6 +91,11 @@ const CSS: &str = "
 .bubble-actions { margin: 6px -10px -6px -10px; }
 .bubble-action { border-radius: 0; padding: 8px 12px; border-top: 1px solid alpha(var(--window-fg-color), 0.12); }
 .bubble-actions > box > .bubble-action:not(:first-child) { border-left: 1px solid alpha(var(--window-fg-color), 0.12); }
+.poll-option { padding: 4px 6px; margin: 0 -6px; font-weight: normal; }
+.poll-option.right .poll-text { color: var(--success-color); }
+.poll-option.right progress { background: var(--success-bg-color); }
+.poll-option.wrong .poll-text { color: var(--error-color); }
+.poll-option.wrong progress { background: var(--error-bg-color); }
 .place, .place-map { padding: 0; font-weight: normal; }
 /* Up to the edges of the bubble, over its padding. */
 .place-map { margin: 0 -10px; border-radius: 0; }
@@ -590,11 +597,13 @@ impl Window {
         let attach_document = attach_item("wassup-document-symbolic", gettext("Document"));
         let attach_contact = attach_item("wassup-contact-symbolic", gettext("Contact"));
         let attach_location = attach_item("wassup-location-symbolic", gettext("Location"));
+        let attach_poll = attach_item("wassup-poll-symbolic", gettext("Poll"));
         let attach_items = gtk::Box::new(gtk::Orientation::Vertical, 2);
         attach_items.append(&attach_media);
         attach_items.append(&attach_document);
         attach_items.append(&attach_contact);
         attach_items.append(&attach_location);
+        attach_items.append(&attach_poll);
         let attach_popover = gtk::Popover::builder().child(&attach_items).build();
         let attach = gtk::MenuButton::builder()
             .icon_name("wassup-attach-symbolic")
@@ -1287,6 +1296,16 @@ impl Window {
                 ui.ask_location();
             }
         ));
+        attach_poll.connect_clicked(glib::clone!(
+            #[weak]
+            ui,
+            #[weak]
+            attach_popover,
+            move |_| {
+                attach_popover.popdown();
+                ui.ask_poll();
+            }
+        ));
         owner.set(Rc::downgrade(&ui)).ok();
         // Stickers made by a previous run that never reached the daemon.
         if let Ok(entries) = std::fs::read_dir(outgoing_dir()) {
@@ -1635,6 +1654,8 @@ impl Window {
             }
             Some(event::Kind::Participants(list)) => self.participants_arrived(list),
             Some(event::Kind::ReactionsChanged(changed)) => self.reactions_changed(changed),
+            Some(event::Kind::PollChanged(changed)) => self.poll_changed(&changed),
+            Some(event::Kind::PollVotes(votes)) => self.show_votes(&votes),
             Some(event::Kind::HistoryAdded(added)) => self.history_added(added),
             Some(event::Kind::Settings(settings)) => {
                 self.google_maps.set(settings.google_maps);

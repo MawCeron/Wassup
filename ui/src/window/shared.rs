@@ -1,4 +1,4 @@
-//! The people and places shared in a message.
+//! The people and places shared in a message, and where its poll goes.
 
 use super::*;
 use gettextrs::gettext;
@@ -9,12 +9,12 @@ const MAP_HEIGHT: i32 = 150;
 const PIN_WIDTH: i32 = 24;
 const PIN_HEIGHT: i32 = 32;
 
-/// Whether a message shows people or a place instead of its text.
+/// Whether a message shows people, a place or a poll instead of its text.
 pub(super) fn is_shared(msg: &ipc::Message) -> bool {
-    !msg.deleted && (!msg.contacts.is_empty() || msg.place.is_some())
+    !msg.deleted && (!msg.contacts.is_empty() || msg.place.is_some() || msg.poll.is_some())
 }
 
-/// Fills `shared`, above the time, with the people or the place of a message,
+/// Fills `shared`, above the time, with the people, place or poll of a message,
 /// and `actions`, at the end of the bubble, with what can be done with one
 /// person. Several people have their actions next to each. A map with nothing
 /// written under it carries the time itself, in the widgets returned.
@@ -30,6 +30,10 @@ pub(super) fn show_shared(
     shared.set_visible(is_shared(msg));
     shared.remove_css_class("map-only");
     if !is_shared(msg) {
+        return None;
+    }
+    if let Some(poll) = &msg.poll {
+        show_poll(shared, actions, msg, poll, owner);
         return None;
     }
     if let Some(place) = &msg.place {
@@ -267,7 +271,7 @@ fn map_picture(path: &str) -> gtk::Overlay {
     map
 }
 
-fn line(text: &str, classes: &[&str]) -> gtk::Label {
+pub(super) fn line(text: &str, classes: &[&str]) -> gtk::Label {
     gtk::Label::builder()
         .label(text)
         .xalign(0.0)
@@ -374,7 +378,7 @@ impl Window {
     }
 
     /// Builds again the rows of the messages that `change` says it changed.
-    fn change_messages(&self, mut change: impl FnMut(&mut ipc::Message) -> bool) {
+    pub(super) fn change_messages(&self, mut change: impl FnMut(&mut ipc::Message) -> bool) {
         for pos in 0..self.messages.n_items() {
             let Some(item) = self
                 .messages
