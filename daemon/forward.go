@@ -72,7 +72,7 @@ func forwardContent(text string, media, link []byte, score uint32) (*waE2E.Messa
 		// A new poll, without votes; a date in the past would close it already.
 		p := m.PollCreationMessage
 		p.ContextInfo = ctx
-		if pollEnd(p) <= time.Now().UnixMilli() {
+		if pollClosed(p, time.Now()) {
 			p.EndTime = nil
 		}
 		secret := make([]byte, 32)

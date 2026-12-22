@@ -44,18 +44,8 @@ func pollOf(m *waE2E.Message) *waE2E.PollCreationMessage {
 	return nil
 }
 
-// pollEnd is when a poll stops taking votes, in Unix ms, or 0. Nothing
-// documents the unit, so both seconds and milliseconds are understood.
-func pollEnd(p *waE2E.PollCreationMessage) int64 {
-	end := p.GetEndTime()
-	if end > 0 && end < 1e11 { // In ms this would be before 1974.
-		end *= 1000
-	}
-	return max(0, end)
-}
-
 func pollClosed(p *waE2E.PollCreationMessage, now time.Time) bool {
-	end := pollEnd(p)
+	end := p.GetEndTime()
 	return end > 0 && end <= now.UnixMilli()
 }
 
@@ -137,7 +127,7 @@ func (a *account) removeVotes(ctx context.Context, chat, id string) error {
 // showPoll is what the UI shows of the poll in msg, with up to limit of the
 // people who chose each option, the latest first.
 func (a *account) showPoll(ctx context.Context, msg *ipc.Message, p *waE2E.PollCreationMessage, limit int) (*ipc.Poll, error) {
-	poll := &ipc.Poll{Selectable: selectable(p), EndMs: pollEnd(p), CanAdd: p.GetAllowAddOption(), Quiz: isQuiz(p), Anonymous: p.GetHideParticipantName()}
+	poll := &ipc.Poll{Selectable: selectable(p), EndMs: p.GetEndTime(), CanAdd: p.GetAllowAddOption(), Quiz: isQuiz(p), Anonymous: p.GetHideParticipantName()}
 	votes, err := a.votes(ctx, msg.ChatJid, msg.Id)
 	slices.Reverse(votes)
 	answered := false
@@ -398,7 +388,7 @@ func (a *account) pollContent(r *ipc.SendPoll, now time.Time) (*waE2E.Message, e
 	content := a.client.BuildPollCreation(question, options, choices)
 	p := content.PollCreationMessage
 	if r.GetEndMs() != 0 {
-		p.EndTime = proto.Int64(r.GetEndMs() / 1000)
+		p.EndTime = proto.Int64(r.GetEndMs())
 	}
 	if r.Correct != nil {
 		if int(r.GetCorrect()) >= len(options) {

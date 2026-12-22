@@ -236,7 +236,7 @@ func TestChoosingOptions(t *testing.T) {
 	many, one, two, quiz, closed := dayPoll("a", "b", "c"), dayPoll("a", "b", "c"), dayPoll("a", "b", "c"), dayPoll("a", "b"), dayPoll("a", "b")
 	one.SelectableOptionsCount, two.SelectableOptionsCount = proto.Uint32(1), proto.Uint32(2)
 	quiz.PollType = waE2E.PollType_QUIZ.Enum()
-	closed.EndTime = proto.Int64(now.Unix() - 1)
+	closed.EndTime = proto.Int64(now.UnixMilli() - 1)
 	for _, c := range []struct {
 		name   string
 		poll   *waE2E.PollCreationMessage
@@ -262,11 +262,6 @@ func TestChoosingOptions(t *testing.T) {
 			t.Errorf("%s: %v %v", c.name, got, err)
 		}
 	}
-	for _, end := range []int64{1_800_000_000, 1_800_000_000_000} {
-		if got := pollEnd(&waE2E.PollCreationMessage{EndTime: &end}); got != 1_800_000_000_000 {
-			t.Errorf("end %d read as %d", end, got)
-		}
-	}
 }
 
 func TestForwardedPollStartsAnew(t *testing.T) {
@@ -289,7 +284,7 @@ func TestCreatedPolls(t *testing.T) {
 	}
 	p := m.PollCreationMessage
 	if p.GetName() != "Which day?" || p.Options[1].GetOptionName() != "Sun" || p.GetSelectableOptionsCount() != 1 || !p.GetAllowAddOption() ||
-		pollEnd(p) != now.UnixMilli()+60_000 || isQuiz(p) || len(m.GetMessageContextInfo().GetMessageSecret()) != 32 {
+		p.GetEndTime() != now.UnixMilli()+60_000 || isQuiz(p) || len(m.GetMessageContextInfo().GetMessageSecret()) != 32 {
 		t.Fatalf("%v", m)
 	}
 	m, err = a.pollContent(&ipc.SendPoll{Question: "2+2?", Options: []string{"4", "5"}, Multiple: true, CanAdd: true, Correct: proto.Uint32(0)}, now)
