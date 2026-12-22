@@ -1390,7 +1390,9 @@ pub(super) fn show_media(
 pub(super) fn avatar_placeholder(avatar: &adw::Avatar, chat: &ipc::Chat) {
     avatar.set_custom_image(None::<&gdk::Paintable>);
     avatar.set_text(Some(&chat.name));
-    avatar.set_show_initials(!chat.is_group && !chat.name.is_empty());
+    // A number stands for a name that is not known, and has no initials.
+    let named = !chat.name.is_empty() && !chat.name.starts_with('+');
+    avatar.set_show_initials(!chat.is_group && named);
     avatar.set_icon_name(Some(if chat.is_group {
         "system-users-symbolic"
     } else {

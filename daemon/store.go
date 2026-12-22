@@ -379,6 +379,10 @@ func (a *account) chatName(ctx context.Context, evt *events.Message) (string, ui
 	if !evt.Info.IsFromMe {
 		return ownName(evt.Info), 0
 	}
+	// Someone the user wrote to first: their number, which a hidden id lacks.
+	if phone := a.phoneOf(ctx, evt.Info.Chat); evt.Info.Chat.Server == types.HiddenUserServer && phone != "" {
+		return "+" + phone, 0
+	}
 	return "", 0
 }
 
