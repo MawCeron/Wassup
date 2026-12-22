@@ -60,6 +60,12 @@ func forwardContent(text string, media, link []byte, score uint32) (*waE2E.Messa
 		m.DocumentMessage.ContextInfo = ctx
 	case m.StickerMessage != nil:
 		m.StickerMessage.ContextInfo = ctx
+	case m.ContactMessage != nil:
+		m.ContactMessage.ContextInfo = ctx
+	case m.ContactsArrayMessage != nil:
+		m.ContactsArrayMessage.ContextInfo = ctx
+	case m.LocationMessage != nil:
+		m.LocationMessage.ContextInfo, m.LocationMessage.IsLive = ctx, nil
 	default:
 		return nil, errors.New("this message cannot be forwarded")
 	}

@@ -47,7 +47,8 @@ func newDownloads() *downloads {
 }
 
 // mediaOf returns the part of a message needed to download its media, as a
-// message holding only that part, or nil when there is nothing to download.
+// message holding only that part, or what sharedOf returns when there is
+// nothing to download.
 func mediaOf(m *waE2E.Message) *waE2E.Message {
 	switch {
 	case m.GetImageMessage() != nil:
@@ -61,7 +62,7 @@ func mediaOf(m *waE2E.Message) *waE2E.Message {
 	case m.GetVideoMessage() != nil:
 		return &waE2E.Message{VideoMessage: m.GetVideoMessage()}
 	}
-	return nil
+	return sharedOf(m)
 }
 
 // downloadable is the file inside a message from mediaOf, with the file
@@ -124,6 +125,9 @@ func (a *account) mediaPath(m *waE2E.Message) string {
 		return ""
 	}
 	file, ext := downloadable(m)
+	if len(file.GetFileSHA256()) == 0 {
+		return "" // Nothing to download, as in a contact.
+	}
 	return filepath.Join(a.mediaDir, hex.EncodeToString(file.GetFileSHA256())+ext)
 }
 
@@ -135,6 +139,9 @@ func (a *account) ipcMedia(blob []byte) *ipc.Media {
 	var m waE2E.Message
 	if err := proto.Unmarshal(blob, &m); err != nil {
 		return nil
+	}
+	if sharedOf(&m) != nil {
+		return nil // Shown as text and options.
 	}
 	media := &ipc.Media{}
 	switch {

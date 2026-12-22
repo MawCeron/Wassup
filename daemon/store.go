@@ -166,10 +166,8 @@ func messageText(evt *events.Message) string {
 		return "" // Carried as media.
 	case m.GetDocumentMessage() != nil:
 		return m.GetDocumentMessage().GetCaption() // The file is carried as media.
-	case m.GetContactMessage() != nil:
-		return label(tr("[Contact]"), m.GetContactMessage().GetDisplayName())
-	case m.GetLocationMessage() != nil, m.GetLiveLocationMessage() != nil:
-		return tr("[Location]")
+	case sharedOf(m) != nil:
+		return sharedText(m) // The rest is carried as media.
 	case m.GetPollCreationMessage() != nil:
 		return label(tr("[Poll]"), m.GetPollCreationMessage().GetName())
 	case m.GetPollCreationMessageV3() != nil:
@@ -251,6 +249,9 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 
 		ForwardingScore: forwardingScoreOf(evt.Message),
 	}
+	if shared := sharedOf(content); shared != nil {
+		a.showShared(ctx, msg, shared)
+	}
 	msg.Mentions = a.mentionsIn(ctx, text, map[string]string{})
 	if quote != nil {
 		// After the blob is made: the database keeps the image's bytes.
@@ -310,7 +311,7 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 	res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO wassup_messages
 		(chat_jid, id, sender_jid, from_me, timestamp_ms, text, status, media, quote, expires_at_ms, link, forwarding_score, options)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		msg.ChatJid, msg.Id, msg.SenderJid, msg.FromMe, msg.TimestampMs, msg.Text, msg.Status, mediaBlob, quoteBlob, expiresAt, linkBlob, msg.ForwardingScore, optionsBlob)
+		msg.ChatJid, msg.Id, msg.SenderJid, msg.FromMe, msg.TimestampMs, text, msg.Status, mediaBlob, quoteBlob, expiresAt, linkBlob, msg.ForwardingScore, optionsBlob)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -433,9 +434,11 @@ func (a *account) named(ctx context.Context, chat *ipc.Chat) *ipc.Chat {
 // lastMessageText previews a message on one line: its text, or for media
 // without a caption what kind it is, as a quote shows it.
 func lastMessageText(text string, media []byte) string {
-	if text == "" && media != nil {
-		var m waE2E.Message
-		if proto.Unmarshal(media, &m) == nil {
+	var m waE2E.Message
+	if media != nil && proto.Unmarshal(media, &m) == nil {
+		if shared := sharedSummary(&m); shared != "" {
+			text = shared
+		} else if text == "" {
 			text = quotedText(&m)
 		}
 	}
@@ -583,6 +586,12 @@ func (a *account) queryMessages(ctx context.Context, chatJID, query string, args
 		m.Media = a.ipcMedia(mediaBlob)
 		m.Link = a.ipcLink(linkBlob)
 		m.Options = shownOptions(optionsBlob)
+		if m.Media == nil && mediaBlob != nil {
+			var shared waE2E.Message
+			if proto.Unmarshal(mediaBlob, &shared) == nil {
+				a.showShared(ctx, m, &shared)
+			}
+		}
 		m.Quote = a.quoteFromBlob(ctx, quoteBlob)
 		m.Mentions = a.mentionsIn(ctx, m.Text, mentionNames)
 		if !m.FromMe {

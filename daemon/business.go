@@ -41,9 +41,11 @@ type header interface {
 
 // ordinary turns a message only businesses send, or the answer to one, into
 // the text, photo, video or document it looks like, with the options it
-// offers. Any other message is returned as it is.
+// offers, and a live location into a location. Any other message is returned as it is.
 func ordinary(m *waE2E.Message) (*waE2E.Message, []*ipc.Option) {
 	switch {
+	case m.GetLiveLocationMessage() != nil:
+		return liveLocation(m.GetLiveLocationMessage()), nil
 	case m.GetTemplateMessage() != nil:
 		return fromTemplate(m.GetTemplateMessage())
 	case m.GetHighlyStructuredMessage().GetHydratedHsm() != nil:
@@ -165,12 +167,7 @@ func link(label, address string) *ipc.Option {
 }
 
 func call(label, number string) *ipc.Option {
-	digits := strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' {
-			return r
-		}
-		return -1
-	}, number)
+	digits := keepRunes(number, "0123456789")
 	if digits == "" {
 		return nil
 	}

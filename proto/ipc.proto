@@ -236,13 +236,14 @@ message Message {
   // for one that was not forwarded. WhatsApp calls 5 or more "forwarded many
   // times".
   uint32 forwarding_score = 17;
-  // What a business offers under its message, such as buttons or a list.
+  // What a business offers under its message, such as buttons or a list, or
+  // what can be done with a shared contact or location.
   repeated Option options = 18;
 }
 
-// Something a business offers under its message. At most one of url, phone
-// and code is set, and the UI opens or copies it; with none, choosing the
-// option answers the business, with ChooseOption.
+// Something to choose under a message. At most one of url, phone, code and
+// chat_jid is set, and the UI opens or copies it; with none, choosing the
+// option answers the business that sent the message, with ChooseOption.
 message Option {
   string label = 1;
   // A second line, in lists.
@@ -256,6 +257,10 @@ message Option {
   OptionReply reply = 6;
   string id = 7;
   uint32 index = 8;
+  // The chat with a person, which may have no messages yet.
+  string chat_jid = 9;
+  // A picture to show above the label, such as a piece of a map.
+  string picture_path = 10;
 }
 
 enum OptionReply {

@@ -2159,7 +2159,8 @@ type Message struct {
 	// for one that was not forwarded. WhatsApp calls 5 or more "forwarded many
 	// times".
 	ForwardingScore uint32 `protobuf:"varint,17,opt,name=forwarding_score,json=forwardingScore,proto3" json:"forwarding_score,omitempty"`
-	// What a business offers under its message, such as buttons or a list.
+	// What a business offers under its message, such as buttons or a list, or
+	// what can be done with a shared contact or location.
 	Options       []*Option `protobuf:"bytes,18,rep,name=options,proto3" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2321,9 +2322,9 @@ func (x *Message) GetOptions() []*Option {
 	return nil
 }
 
-// Something a business offers under its message. At most one of url, phone
-// and code is set, and the UI opens or copies it; with none, choosing the
-// option answers the business, with ChooseOption.
+// Something to choose under a message. At most one of url, phone, code and
+// chat_jid is set, and the UI opens or copies it; with none, choosing the
+// option answers the business that sent the message, with ChooseOption.
 type Option struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Label string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
@@ -2335,9 +2336,13 @@ type Option struct {
 	Code string `protobuf:"bytes,5,opt,name=code,proto3" json:"code,omitempty"`
 	// How the business expects the answer. Only kept in the daemon's
 	// database, never sent to the UI.
-	Reply         OptionReply `protobuf:"varint,6,opt,name=reply,proto3,enum=wassup.ipc.v1.OptionReply" json:"reply,omitempty"`
-	Id            string      `protobuf:"bytes,7,opt,name=id,proto3" json:"id,omitempty"`
-	Index         uint32      `protobuf:"varint,8,opt,name=index,proto3" json:"index,omitempty"`
+	Reply OptionReply `protobuf:"varint,6,opt,name=reply,proto3,enum=wassup.ipc.v1.OptionReply" json:"reply,omitempty"`
+	Id    string      `protobuf:"bytes,7,opt,name=id,proto3" json:"id,omitempty"`
+	Index uint32      `protobuf:"varint,8,opt,name=index,proto3" json:"index,omitempty"`
+	// The chat with a person, which may have no messages yet.
+	ChatJid string `protobuf:"bytes,9,opt,name=chat_jid,json=chatJid,proto3" json:"chat_jid,omitempty"`
+	// A picture to show above the label, such as a piece of a map.
+	PicturePath   string `protobuf:"bytes,10,opt,name=picture_path,json=picturePath,proto3" json:"picture_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2426,6 +2431,20 @@ func (x *Option) GetIndex() uint32 {
 		return x.Index
 	}
 	return 0
+}
+
+func (x *Option) GetChatJid() string {
+	if x != nil {
+		return x.ChatJid
+	}
+	return ""
+}
+
+func (x *Option) GetPicturePath() string {
+	if x != nil {
+		return x.PicturePath
+	}
+	return ""
 }
 
 // Answers a business with one of the options of its message. Answered with
@@ -5033,7 +5052,7 @@ const file_ipc_proto_rawDesc = "" +
 	"\x06edited\x18\x0f \x01(\bR\x06edited\x12\x18\n" +
 	"\adeleted\x18\x10 \x01(\bR\adeleted\x12)\n" +
 	"\x10forwarding_score\x18\x11 \x01(\rR\x0fforwardingScore\x12/\n" +
-	"\aoptions\x18\x12 \x03(\v2\x15.wassup.ipc.v1.OptionR\aoptions\"\xd4\x01\n" +
+	"\aoptions\x18\x12 \x03(\v2\x15.wassup.ipc.v1.OptionR\aoptions\"\x92\x02\n" +
 	"\x06Option\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x10\n" +
@@ -5042,7 +5061,10 @@ const file_ipc_proto_rawDesc = "" +
 	"\x04code\x18\x05 \x01(\tR\x04code\x120\n" +
 	"\x05reply\x18\x06 \x01(\x0e2\x1a.wassup.ipc.v1.OptionReplyR\x05reply\x12\x0e\n" +
 	"\x02id\x18\a \x01(\tR\x02id\x12\x14\n" +
-	"\x05index\x18\b \x01(\rR\x05index\"\x7f\n" +
+	"\x05index\x18\b \x01(\rR\x05index\x12\x19\n" +
+	"\bchat_jid\x18\t \x01(\tR\achatJid\x12!\n" +
+	"\fpicture_path\x18\n" +
+	" \x01(\tR\vpicturePath\"\x7f\n" +
 	"\fChooseOption\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +

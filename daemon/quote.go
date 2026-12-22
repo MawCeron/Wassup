@@ -23,6 +23,7 @@ func contextsOf(m *waE2E.Message) []*waE2E.ContextInfo {
 		m.GetDocumentMessage().GetContextInfo(),
 		m.GetStickerMessage().GetContextInfo(),
 		m.GetContactMessage().GetContextInfo(),
+		m.GetContactsArrayMessage().GetContextInfo(),
 		m.GetLocationMessage().GetContextInfo(),
 	}
 }
@@ -166,10 +167,10 @@ func quotedText(m *waE2E.Message) string {
 	case m.GetDocumentMessage() != nil:
 		d := m.GetDocumentMessage()
 		return orLabel(d.GetCaption(), orLabel(d.GetFileName(), tr("Document")))
-	case m.GetContactMessage() != nil:
-		return orLabel(m.GetContactMessage().GetDisplayName(), tr("Contact"))
-	case m.GetLocationMessage() != nil, m.GetLiveLocationMessage() != nil:
-		return tr("Location")
+	case m.GetContactMessage() != nil, m.GetContactsArrayMessage() != nil:
+		return orLabel(sharedText(m), tr("Contact"))
+	case m.GetLocationMessage() != nil:
+		return orLabel(sharedText(m), tr("Location"))
 	}
 	return tr("Message")
 }

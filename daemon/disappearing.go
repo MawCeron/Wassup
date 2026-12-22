@@ -53,6 +53,12 @@ func withExpiration(content *waE2E.Message, secs uint32) *waE2E.Message {
 		set(&m.VideoMessage.ContextInfo)
 	case m.StickerMessage != nil:
 		set(&m.StickerMessage.ContextInfo)
+	case m.ContactMessage != nil:
+		set(&m.ContactMessage.ContextInfo)
+	case m.ContactsArrayMessage != nil:
+		set(&m.ContactsArrayMessage.ContextInfo)
+	case m.LocationMessage != nil:
+		set(&m.LocationMessage.ContextInfo)
 	case m.ButtonsResponseMessage != nil:
 		set(&m.ButtonsResponseMessage.ContextInfo)
 	case m.ListResponseMessage != nil:
@@ -176,6 +182,9 @@ func (a *account) cachedFiles(media, link, quote []byte) []string {
 	}
 	var m waE2E.Message
 	if media != nil && proto.Unmarshal(media, &m) == nil && m.GetStickerMessage() == nil {
+		if path := a.thumbCachePath(m.GetLocationMessage().GetJPEGThumbnail()); path != "" {
+			files = append(files, path)
+		}
 		if path := a.mediaPath(&m); path != "" {
 			files = append(files, path, a.thumbPath(&m))
 		}
