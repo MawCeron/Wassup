@@ -3,6 +3,14 @@
 use super::*;
 use gettextrs::gettext;
 
+/// Puts Wassup's magnifier in a search field. GTK draws the system's and has
+/// no property to change it, but it is the image the field starts with.
+pub(super) fn own_search_icon(entry: &gtk::SearchEntry) {
+    if let Some(image) = entry.first_child().and_downcast::<gtk::Image>() {
+        image.set_icon_name(Some("wassup-search-symbolic"));
+    }
+}
+
 /// The search bar under the conversation header and its results.
 pub(super) struct MessageSearch {
     pub(super) bar: gtk::SearchBar,
@@ -23,6 +31,7 @@ impl MessageSearch {
             .placeholder_text(gettext("Search messages"))
             .hexpand(true)
             .build();
+        own_search_icon(&entry);
         let bar = gtk::SearchBar::builder()
             .child(
                 &adw::Clamp::builder()

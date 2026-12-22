@@ -194,9 +194,9 @@ impl Window {
             .child(
                 &adw::ButtonContent::builder()
                     .icon_name(if favorite {
-                        "non-starred-symbolic"
+                        "wassup-star-outline-symbolic"
                     } else {
-                        "starred-symbolic"
+                        "wassup-star-symbolic"
                     })
                     .label(if favorite {
                         gettext("Remove from Favorites")

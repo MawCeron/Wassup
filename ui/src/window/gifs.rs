@@ -74,7 +74,7 @@ impl Window {
         let tile = gtk::Button::builder()
             .child(
                 &gtk::Image::builder()
-                    .icon_name("document-open-symbolic")
+                    .icon_name("wassup-folder-symbolic")
                     .pixel_size(32)
                     .build(),
             )

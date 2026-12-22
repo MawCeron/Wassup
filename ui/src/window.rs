@@ -417,7 +417,7 @@ impl Window {
         menu.append(Some(&gettext("_About Wassup")), Some("win.about"));
         sidebar_header.pack_end(
             &gtk::MenuButton::builder()
-                .icon_name("open-menu-symbolic")
+                .icon_name("wassup-menu-symbolic")
                 .tooltip_text(gettext("Main Menu"))
                 .primary(true)
                 .menu_model(&menu)
@@ -431,6 +431,7 @@ impl Window {
             .margin_end(6)
             .margin_bottom(6)
             .build();
+        own_search_icon(&chat_search);
         let chat_kinds = adw::ToggleGroup::builder()
             .homogeneous(true)
             .margin_start(6)

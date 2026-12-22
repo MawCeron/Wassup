@@ -57,6 +57,7 @@ impl Window {
             .margin_end(12)
             .margin_bottom(6)
             .build();
+        own_search_icon(&search);
         let query = Rc::new(RefCell::new(String::new()));
         list.set_filter_func(glib::clone!(
             #[strong]

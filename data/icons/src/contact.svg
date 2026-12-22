@@ -1,6 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
   <title>Contact</title>
-  <path d="M5 5 A3 3 0 1 0 11 5 A3 3 0 1 0 5 5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M3 14 A5 3 0 0 1 13 14Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M5.25 4.75 A2.75 2.75 0 1 0 10.75 4.75 A2.75 2.75 0 1 0 5.25 4.75Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M2.75 13.5 A3 3 0 0 1 5.75 10.5 H10.25 A3 3 0 0 1 13.25 13.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
