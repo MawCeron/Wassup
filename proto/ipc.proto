@@ -40,6 +40,7 @@ message Request {
     ChooseOption choose_option = 28;
     ListContacts list_contacts = 29;
     SendContacts send_contacts = 30;
+    SendLocation send_location = 31;
   }
 }
 
@@ -563,6 +564,17 @@ message SendContacts {
   string account_id = 1;
   string chat_jid = 2;
   repeated string contact_jids = 3;
+}
+
+// Sends a place on the map, in degrees. Answered with message_received, or
+// error.
+message SendLocation {
+  string account_id = 1;
+  string chat_jid = 2;
+  double latitude = 3;
+  double longitude = 4;
+  // What the place is called; can be empty.
+  string name = 5;
 }
 
 message Participant {

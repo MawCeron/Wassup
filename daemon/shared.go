@@ -244,3 +244,15 @@ func (a *account) sendContacts(ctx context.Context, chat string, jids []string) 
 	}
 	return a.send(ctx, chat, content)
 }
+
+// locationContent builds the message that shares a place; name can be empty.
+func locationContent(latitude, longitude float64, name string) (*waE2E.Message, error) {
+	if !validPoint(latitude, longitude) {
+		return nil, errors.New("these are not coordinates")
+	}
+	l := &waE2E.LocationMessage{DegreesLatitude: &latitude, DegreesLongitude: &longitude}
+	if name = strings.TrimSpace(name); name != "" {
+		l.Name = &name
+	}
+	return &waE2E.Message{LocationMessage: l}, nil
+}

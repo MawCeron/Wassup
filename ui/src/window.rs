@@ -19,6 +19,7 @@ mod forward;
 mod frame;
 mod gif;
 mod gifs;
+mod location;
 mod mention;
 mod options;
 mod preview;
@@ -566,10 +567,12 @@ impl Window {
         let attach_media = attach_item("wassup-media-symbolic", gettext("Photos & Videos"));
         let attach_document = attach_item("wassup-document-symbolic", gettext("Document"));
         let attach_contact = attach_item("wassup-contact-symbolic", gettext("Contact"));
+        let attach_location = attach_item("wassup-location-symbolic", gettext("Location"));
         let attach_items = gtk::Box::new(gtk::Orientation::Vertical, 2);
         attach_items.append(&attach_media);
         attach_items.append(&attach_document);
         attach_items.append(&attach_contact);
+        attach_items.append(&attach_location);
         let attach_popover = gtk::Popover::builder().child(&attach_items).build();
         let attach = gtk::MenuButton::builder()
             .icon_name("wassup-attach-symbolic")
@@ -1247,6 +1250,16 @@ impl Window {
             move |_| {
                 attach_popover.popdown();
                 ui.ask_contacts();
+            }
+        ));
+        attach_location.connect_clicked(glib::clone!(
+            #[weak]
+            ui,
+            #[weak]
+            attach_popover,
+            move |_| {
+                attach_popover.popdown();
+                ui.ask_location();
             }
         ));
         owner.set(Rc::downgrade(&ui)).ok();

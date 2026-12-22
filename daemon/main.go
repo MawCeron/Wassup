@@ -763,6 +763,18 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
 			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
 		}
+	case *ipc.Request_SendLocation:
+		r := k.SendLocation
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if content, err := locationContent(r.GetLatitude(), r.GetLongitude(), r.GetName()); err != nil {
+			fail(err)
+		} else if msg, chat, err := a.send(context.Background(), r.GetChatJid(), content); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+		}
 	case *ipc.Request_SendSticker:
 		r := k.SendSticker
 		if a := d.find(r.GetAccountId()); a == nil {

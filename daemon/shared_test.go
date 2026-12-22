@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -220,6 +221,24 @@ func TestSendingContacts(t *testing.T) {
 	}
 	for _, bad := range [][]string{nil, {"99@lid"}, {"1@g.us"}, {"@s.whatsapp.net"}} {
 		if m, err := a.contactsContent(ctx, bad); err == nil {
+			t.Fatalf("%v: %v", bad, m)
+		}
+	}
+}
+
+func TestSendingLocations(t *testing.T) {
+	m, err := locationContent(19.4326, -99.1332, " Central Café ")
+	if l := m.GetLocationMessage(); err != nil || l.GetDegreesLatitude() != 19.4326 || l.GetDegreesLongitude() != -99.1332 || l.GetName() != "Central Café" {
+		t.Fatalf("%v %v", m, err)
+	}
+	if withExpiration(m, 60).GetLocationMessage().GetContextInfo().GetExpiration() != 60 {
+		t.Fatal("it does not follow the chat's timer")
+	}
+	if m, err = locationContent(1, 2, ""); err != nil || m.GetLocationMessage().Name != nil {
+		t.Fatalf("%v %v", m, err)
+	}
+	for _, bad := range [][2]float64{{91, 0}, {0, -181}, {math.NaN(), 0}, {0, math.Inf(1)}} {
+		if m, err := locationContent(bad[0], bad[1], ""); err == nil {
 			t.Fatalf("%v: %v", bad, m)
 		}
 	}

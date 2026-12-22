@@ -278,6 +278,7 @@ type Request struct {
 	//	*Request_ChooseOption
 	//	*Request_ListContacts
 	//	*Request_SendContacts
+	//	*Request_SendLocation
 	Kind          isRequest_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -588,6 +589,15 @@ func (x *Request) GetSendContacts() *SendContacts {
 	return nil
 }
 
+func (x *Request) GetSendLocation() *SendLocation {
+	if x != nil {
+		if x, ok := x.Kind.(*Request_SendLocation); ok {
+			return x.SendLocation
+		}
+	}
+	return nil
+}
+
 type isRequest_Kind interface {
 	isRequest_Kind()
 }
@@ -708,6 +718,10 @@ type Request_SendContacts struct {
 	SendContacts *SendContacts `protobuf:"bytes,30,opt,name=send_contacts,json=sendContacts,proto3,oneof"`
 }
 
+type Request_SendLocation struct {
+	SendLocation *SendLocation `protobuf:"bytes,31,opt,name=send_location,json=sendLocation,proto3,oneof"`
+}
+
 func (*Request_ListAccounts) isRequest_Kind() {}
 
 func (*Request_ListChats) isRequest_Kind() {}
@@ -765,6 +779,8 @@ func (*Request_ChooseOption) isRequest_Kind() {}
 func (*Request_ListContacts) isRequest_Kind() {}
 
 func (*Request_SendContacts) isRequest_Kind() {}
+
+func (*Request_SendLocation) isRequest_Kind() {}
 
 // Daemon -> UI. Either the reply to a Request or a pushed update.
 type Event struct {
@@ -4421,6 +4437,85 @@ func (x *SendContacts) GetContactJids() []string {
 	return nil
 }
 
+// Sends a place on the map, in degrees. Answered with message_received, or
+// error.
+type SendLocation struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	ChatJid   string                 `protobuf:"bytes,2,opt,name=chat_jid,json=chatJid,proto3" json:"chat_jid,omitempty"`
+	Latitude  float64                `protobuf:"fixed64,3,opt,name=latitude,proto3" json:"latitude,omitempty"`
+	Longitude float64                `protobuf:"fixed64,4,opt,name=longitude,proto3" json:"longitude,omitempty"`
+	// What the place is called; can be empty.
+	Name          string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendLocation) Reset() {
+	*x = SendLocation{}
+	mi := &file_ipc_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendLocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendLocation) ProtoMessage() {}
+
+func (x *SendLocation) ProtoReflect() protoreflect.Message {
+	mi := &file_ipc_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendLocation.ProtoReflect.Descriptor instead.
+func (*SendLocation) Descriptor() ([]byte, []int) {
+	return file_ipc_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *SendLocation) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *SendLocation) GetChatJid() string {
+	if x != nil {
+		return x.ChatJid
+	}
+	return ""
+}
+
+func (x *SendLocation) GetLatitude() float64 {
+	if x != nil {
+		return x.Latitude
+	}
+	return 0
+}
+
+func (x *SendLocation) GetLongitude() float64 {
+	if x != nil {
+		return x.Longitude
+	}
+	return 0
+}
+
+func (x *SendLocation) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type Participant struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The id to mention: the one the group uses to address the person.
@@ -4434,7 +4529,7 @@ type Participant struct {
 
 func (x *Participant) Reset() {
 	*x = Participant{}
-	mi := &file_ipc_proto_msgTypes[49]
+	mi := &file_ipc_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4446,7 +4541,7 @@ func (x *Participant) String() string {
 func (*Participant) ProtoMessage() {}
 
 func (x *Participant) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[49]
+	mi := &file_ipc_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4459,7 +4554,7 @@ func (x *Participant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Participant.ProtoReflect.Descriptor instead.
 func (*Participant) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{49}
+	return file_ipc_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *Participant) GetJid() string {
@@ -4496,7 +4591,7 @@ type UnlockChats struct {
 
 func (x *UnlockChats) Reset() {
 	*x = UnlockChats{}
-	mi := &file_ipc_proto_msgTypes[50]
+	mi := &file_ipc_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4508,7 +4603,7 @@ func (x *UnlockChats) String() string {
 func (*UnlockChats) ProtoMessage() {}
 
 func (x *UnlockChats) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[50]
+	mi := &file_ipc_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4521,7 +4616,7 @@ func (x *UnlockChats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlockChats.ProtoReflect.Descriptor instead.
 func (*UnlockChats) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{50}
+	return file_ipc_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *UnlockChats) GetAccountId() string {
@@ -4548,7 +4643,7 @@ type Quit struct {
 
 func (x *Quit) Reset() {
 	*x = Quit{}
-	mi := &file_ipc_proto_msgTypes[51]
+	mi := &file_ipc_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4560,7 +4655,7 @@ func (x *Quit) String() string {
 func (*Quit) ProtoMessage() {}
 
 func (x *Quit) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[51]
+	mi := &file_ipc_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4573,7 +4668,7 @@ func (x *Quit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Quit.ProtoReflect.Descriptor instead.
 func (*Quit) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{51}
+	return file_ipc_proto_rawDescGZIP(), []int{52}
 }
 
 // The user's preferences, stored in config.json. Answered with settings.
@@ -4585,7 +4680,7 @@ type GetSettings struct {
 
 func (x *GetSettings) Reset() {
 	*x = GetSettings{}
-	mi := &file_ipc_proto_msgTypes[52]
+	mi := &file_ipc_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4597,7 +4692,7 @@ func (x *GetSettings) String() string {
 func (*GetSettings) ProtoMessage() {}
 
 func (x *GetSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[52]
+	mi := &file_ipc_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4610,7 +4705,7 @@ func (x *GetSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettings.ProtoReflect.Descriptor instead.
 func (*GetSettings) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{52}
+	return file_ipc_proto_rawDescGZIP(), []int{53}
 }
 
 // Saves and applies preferences. Answered with settings, or error if a
@@ -4624,7 +4719,7 @@ type SetSettings struct {
 
 func (x *SetSettings) Reset() {
 	*x = SetSettings{}
-	mi := &file_ipc_proto_msgTypes[53]
+	mi := &file_ipc_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4636,7 +4731,7 @@ func (x *SetSettings) String() string {
 func (*SetSettings) ProtoMessage() {}
 
 func (x *SetSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[53]
+	mi := &file_ipc_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4649,7 +4744,7 @@ func (x *SetSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSettings.ProtoReflect.Descriptor instead.
 func (*SetSettings) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{53}
+	return file_ipc_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SetSettings) GetSettings() *Settings {
@@ -4683,7 +4778,7 @@ type Settings struct {
 
 func (x *Settings) Reset() {
 	*x = Settings{}
-	mi := &file_ipc_proto_msgTypes[54]
+	mi := &file_ipc_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4695,7 +4790,7 @@ func (x *Settings) String() string {
 func (*Settings) ProtoMessage() {}
 
 func (x *Settings) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[54]
+	mi := &file_ipc_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4708,7 +4803,7 @@ func (x *Settings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Settings.ProtoReflect.Descriptor instead.
 func (*Settings) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{54}
+	return file_ipc_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *Settings) GetHideNotificationContent() bool {
@@ -4772,7 +4867,7 @@ type FetchAvatar struct {
 
 func (x *FetchAvatar) Reset() {
 	*x = FetchAvatar{}
-	mi := &file_ipc_proto_msgTypes[55]
+	mi := &file_ipc_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4784,7 +4879,7 @@ func (x *FetchAvatar) String() string {
 func (*FetchAvatar) ProtoMessage() {}
 
 func (x *FetchAvatar) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[55]
+	mi := &file_ipc_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4797,7 +4892,7 @@ func (x *FetchAvatar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchAvatar.ProtoReflect.Descriptor instead.
 func (*FetchAvatar) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{55}
+	return file_ipc_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *FetchAvatar) GetAccountId() string {
@@ -4827,7 +4922,7 @@ type DownloadMedia struct {
 
 func (x *DownloadMedia) Reset() {
 	*x = DownloadMedia{}
-	mi := &file_ipc_proto_msgTypes[56]
+	mi := &file_ipc_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4839,7 +4934,7 @@ func (x *DownloadMedia) String() string {
 func (*DownloadMedia) ProtoMessage() {}
 
 func (x *DownloadMedia) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[56]
+	mi := &file_ipc_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4852,7 +4947,7 @@ func (x *DownloadMedia) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadMedia.ProtoReflect.Descriptor instead.
 func (*DownloadMedia) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{56}
+	return file_ipc_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *DownloadMedia) GetAccountId() string {
@@ -4890,7 +4985,7 @@ type MediaReady struct {
 
 func (x *MediaReady) Reset() {
 	*x = MediaReady{}
-	mi := &file_ipc_proto_msgTypes[57]
+	mi := &file_ipc_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4902,7 +4997,7 @@ func (x *MediaReady) String() string {
 func (*MediaReady) ProtoMessage() {}
 
 func (x *MediaReady) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[57]
+	mi := &file_ipc_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4915,7 +5010,7 @@ func (x *MediaReady) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaReady.ProtoReflect.Descriptor instead.
 func (*MediaReady) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{57}
+	return file_ipc_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *MediaReady) GetAccountId() string {
@@ -4966,7 +5061,7 @@ type MessagesExpired struct {
 
 func (x *MessagesExpired) Reset() {
 	*x = MessagesExpired{}
-	mi := &file_ipc_proto_msgTypes[58]
+	mi := &file_ipc_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4978,7 +5073,7 @@ func (x *MessagesExpired) String() string {
 func (*MessagesExpired) ProtoMessage() {}
 
 func (x *MessagesExpired) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[58]
+	mi := &file_ipc_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4991,7 +5086,7 @@ func (x *MessagesExpired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessagesExpired.ProtoReflect.Descriptor instead.
 func (*MessagesExpired) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{58}
+	return file_ipc_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *MessagesExpired) GetAccountId() string {
@@ -5028,7 +5123,7 @@ type MessageStatusChanged struct {
 
 func (x *MessageStatusChanged) Reset() {
 	*x = MessageStatusChanged{}
-	mi := &file_ipc_proto_msgTypes[59]
+	mi := &file_ipc_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5040,7 +5135,7 @@ func (x *MessageStatusChanged) String() string {
 func (*MessageStatusChanged) ProtoMessage() {}
 
 func (x *MessageStatusChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[59]
+	mi := &file_ipc_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5053,7 +5148,7 @@ func (x *MessageStatusChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageStatusChanged.ProtoReflect.Descriptor instead.
 func (*MessageStatusChanged) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{59}
+	return file_ipc_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *MessageStatusChanged) GetAccountId() string {
@@ -5088,7 +5183,7 @@ var File_ipc_proto protoreflect.FileDescriptor
 
 const file_ipc_proto_rawDesc = "" +
 	"\n" +
-	"\tipc.proto\x12\rwassup.ipc.v1\"\xf8\x0e\n" +
+	"\tipc.proto\x12\rwassup.ipc.v1\"\xbc\x0f\n" +
 	"\aRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12B\n" +
 	"\rlist_accounts\x18\x02 \x01(\v2\x1b.wassup.ipc.v1.ListAccountsH\x00R\flistAccounts\x129\n" +
@@ -5123,7 +5218,8 @@ const file_ipc_proto_rawDesc = "" +
 	"\bsend_gif\x18\x1b \x01(\v2\x16.wassup.ipc.v1.SendGifH\x00R\asendGif\x12B\n" +
 	"\rchoose_option\x18\x1c \x01(\v2\x1b.wassup.ipc.v1.ChooseOptionH\x00R\fchooseOption\x12B\n" +
 	"\rlist_contacts\x18\x1d \x01(\v2\x1b.wassup.ipc.v1.ListContactsH\x00R\flistContacts\x12B\n" +
-	"\rsend_contacts\x18\x1e \x01(\v2\x1b.wassup.ipc.v1.SendContactsH\x00R\fsendContactsB\x06\n" +
+	"\rsend_contacts\x18\x1e \x01(\v2\x1b.wassup.ipc.v1.SendContactsH\x00R\fsendContacts\x12B\n" +
+	"\rsend_location\x18\x1f \x01(\v2\x1b.wassup.ipc.v1.SendLocationH\x00R\fsendLocationB\x06\n" +
 	"\x04kind\"\xb9\n" +
 	"\n" +
 	"\x05Event\x12\x1d\n" +
@@ -5438,7 +5534,14 @@ const file_ipc_proto_rawDesc = "" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
 	"\bchat_jid\x18\x02 \x01(\tR\achatJid\x12!\n" +
-	"\fcontact_jids\x18\x03 \x03(\tR\vcontactJids\"T\n" +
+	"\fcontact_jids\x18\x03 \x03(\tR\vcontactJids\"\x96\x01\n" +
+	"\fSendLocation\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
+	"\bchat_jid\x18\x02 \x01(\tR\achatJid\x12\x1a\n" +
+	"\blatitude\x18\x03 \x01(\x01R\blatitude\x12\x1c\n" +
+	"\tlongitude\x18\x04 \x01(\x01R\tlongitude\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\"T\n" +
 	"\vParticipant\x12\x10\n" +
 	"\x03jid\x18\x01 \x01(\tR\x03jid\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
@@ -5531,7 +5634,7 @@ func file_ipc_proto_rawDescGZIP() []byte {
 }
 
 var file_ipc_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_ipc_proto_msgTypes = make([]protoimpl.MessageInfo, 60)
+var file_ipc_proto_msgTypes = make([]protoimpl.MessageInfo, 61)
 var file_ipc_proto_goTypes = []any{
 	(ConnectionState)(0),         // 0: wassup.ipc.v1.ConnectionState
 	(OptionReply)(0),             // 1: wassup.ipc.v1.OptionReply
@@ -5586,17 +5689,18 @@ var file_ipc_proto_goTypes = []any{
 	(*ListContacts)(nil),         // 50: wassup.ipc.v1.ListContacts
 	(*ContactList)(nil),          // 51: wassup.ipc.v1.ContactList
 	(*SendContacts)(nil),         // 52: wassup.ipc.v1.SendContacts
-	(*Participant)(nil),          // 53: wassup.ipc.v1.Participant
-	(*UnlockChats)(nil),          // 54: wassup.ipc.v1.UnlockChats
-	(*Quit)(nil),                 // 55: wassup.ipc.v1.Quit
-	(*GetSettings)(nil),          // 56: wassup.ipc.v1.GetSettings
-	(*SetSettings)(nil),          // 57: wassup.ipc.v1.SetSettings
-	(*Settings)(nil),             // 58: wassup.ipc.v1.Settings
-	(*FetchAvatar)(nil),          // 59: wassup.ipc.v1.FetchAvatar
-	(*DownloadMedia)(nil),        // 60: wassup.ipc.v1.DownloadMedia
-	(*MediaReady)(nil),           // 61: wassup.ipc.v1.MediaReady
-	(*MessagesExpired)(nil),      // 62: wassup.ipc.v1.MessagesExpired
-	(*MessageStatusChanged)(nil), // 63: wassup.ipc.v1.MessageStatusChanged
+	(*SendLocation)(nil),         // 53: wassup.ipc.v1.SendLocation
+	(*Participant)(nil),          // 54: wassup.ipc.v1.Participant
+	(*UnlockChats)(nil),          // 55: wassup.ipc.v1.UnlockChats
+	(*Quit)(nil),                 // 56: wassup.ipc.v1.Quit
+	(*GetSettings)(nil),          // 57: wassup.ipc.v1.GetSettings
+	(*SetSettings)(nil),          // 58: wassup.ipc.v1.SetSettings
+	(*Settings)(nil),             // 59: wassup.ipc.v1.Settings
+	(*FetchAvatar)(nil),          // 60: wassup.ipc.v1.FetchAvatar
+	(*DownloadMedia)(nil),        // 61: wassup.ipc.v1.DownloadMedia
+	(*MediaReady)(nil),           // 62: wassup.ipc.v1.MediaReady
+	(*MessagesExpired)(nil),      // 63: wassup.ipc.v1.MessagesExpired
+	(*MessageStatusChanged)(nil), // 64: wassup.ipc.v1.MessageStatusChanged
 }
 var file_ipc_proto_depIdxs = []int32{
 	6,  // 0: wassup.ipc.v1.Request.list_accounts:type_name -> wassup.ipc.v1.ListAccounts
@@ -5606,15 +5710,15 @@ var file_ipc_proto_depIdxs = []int32{
 	11, // 4: wassup.ipc.v1.Request.link_account:type_name -> wassup.ipc.v1.LinkAccount
 	14, // 5: wassup.ipc.v1.Request.mark_read:type_name -> wassup.ipc.v1.MarkRead
 	15, // 6: wassup.ipc.v1.Request.set_active_chat:type_name -> wassup.ipc.v1.SetActiveChat
-	60, // 7: wassup.ipc.v1.Request.download_media:type_name -> wassup.ipc.v1.DownloadMedia
+	61, // 7: wassup.ipc.v1.Request.download_media:type_name -> wassup.ipc.v1.DownloadMedia
 	38, // 8: wassup.ipc.v1.Request.send_media:type_name -> wassup.ipc.v1.SendMedia
-	59, // 9: wassup.ipc.v1.Request.fetch_avatar:type_name -> wassup.ipc.v1.FetchAvatar
+	60, // 9: wassup.ipc.v1.Request.fetch_avatar:type_name -> wassup.ipc.v1.FetchAvatar
 	39, // 10: wassup.ipc.v1.Request.list_stickers:type_name -> wassup.ipc.v1.ListStickers
 	42, // 11: wassup.ipc.v1.Request.send_sticker:type_name -> wassup.ipc.v1.SendSticker
-	54, // 12: wassup.ipc.v1.Request.unlock_chats:type_name -> wassup.ipc.v1.UnlockChats
-	56, // 13: wassup.ipc.v1.Request.get_settings:type_name -> wassup.ipc.v1.GetSettings
-	57, // 14: wassup.ipc.v1.Request.set_settings:type_name -> wassup.ipc.v1.SetSettings
-	55, // 15: wassup.ipc.v1.Request.quit:type_name -> wassup.ipc.v1.Quit
+	55, // 12: wassup.ipc.v1.Request.unlock_chats:type_name -> wassup.ipc.v1.UnlockChats
+	57, // 13: wassup.ipc.v1.Request.get_settings:type_name -> wassup.ipc.v1.GetSettings
+	58, // 14: wassup.ipc.v1.Request.set_settings:type_name -> wassup.ipc.v1.SetSettings
+	56, // 15: wassup.ipc.v1.Request.quit:type_name -> wassup.ipc.v1.Quit
 	9,  // 16: wassup.ipc.v1.Request.search_messages:type_name -> wassup.ipc.v1.SearchMessages
 	30, // 17: wassup.ipc.v1.Request.react:type_name -> wassup.ipc.v1.React
 	28, // 18: wassup.ipc.v1.Request.load_older:type_name -> wassup.ipc.v1.LoadOlder
@@ -5628,54 +5732,55 @@ var file_ipc_proto_depIdxs = []int32{
 	25, // 26: wassup.ipc.v1.Request.choose_option:type_name -> wassup.ipc.v1.ChooseOption
 	50, // 27: wassup.ipc.v1.Request.list_contacts:type_name -> wassup.ipc.v1.ListContacts
 	52, // 28: wassup.ipc.v1.Request.send_contacts:type_name -> wassup.ipc.v1.SendContacts
-	17, // 29: wassup.ipc.v1.Event.error:type_name -> wassup.ipc.v1.Error
-	18, // 30: wassup.ipc.v1.Event.accounts:type_name -> wassup.ipc.v1.AccountList
-	19, // 31: wassup.ipc.v1.Event.chats:type_name -> wassup.ipc.v1.ChatList
-	20, // 32: wassup.ipc.v1.Event.messages:type_name -> wassup.ipc.v1.MessageList
-	21, // 33: wassup.ipc.v1.Event.account_changed:type_name -> wassup.ipc.v1.Account
-	22, // 34: wassup.ipc.v1.Event.chat_changed:type_name -> wassup.ipc.v1.Chat
-	23, // 35: wassup.ipc.v1.Event.message_received:type_name -> wassup.ipc.v1.Message
-	12, // 36: wassup.ipc.v1.Event.qr_code:type_name -> wassup.ipc.v1.QrCode
-	13, // 37: wassup.ipc.v1.Event.link_failed:type_name -> wassup.ipc.v1.LinkFailed
-	63, // 38: wassup.ipc.v1.Event.message_status_changed:type_name -> wassup.ipc.v1.MessageStatusChanged
-	16, // 39: wassup.ipc.v1.Event.ack:type_name -> wassup.ipc.v1.Ack
-	61, // 40: wassup.ipc.v1.Event.media_ready:type_name -> wassup.ipc.v1.MediaReady
-	40, // 41: wassup.ipc.v1.Event.stickers:type_name -> wassup.ipc.v1.StickerList
-	62, // 42: wassup.ipc.v1.Event.messages_expired:type_name -> wassup.ipc.v1.MessagesExpired
-	58, // 43: wassup.ipc.v1.Event.settings:type_name -> wassup.ipc.v1.Settings
-	34, // 44: wassup.ipc.v1.Event.reactions_changed:type_name -> wassup.ipc.v1.ReactionsChanged
-	29, // 45: wassup.ipc.v1.Event.history_added:type_name -> wassup.ipc.v1.HistoryAdded
-	49, // 46: wassup.ipc.v1.Event.participants:type_name -> wassup.ipc.v1.ParticipantList
-	23, // 47: wassup.ipc.v1.Event.message_changed:type_name -> wassup.ipc.v1.Message
-	44, // 48: wassup.ipc.v1.Event.gifs:type_name -> wassup.ipc.v1.GifList
-	51, // 49: wassup.ipc.v1.Event.contacts:type_name -> wassup.ipc.v1.ContactList
-	21, // 50: wassup.ipc.v1.AccountList.accounts:type_name -> wassup.ipc.v1.Account
-	22, // 51: wassup.ipc.v1.ChatList.chats:type_name -> wassup.ipc.v1.Chat
-	23, // 52: wassup.ipc.v1.MessageList.messages:type_name -> wassup.ipc.v1.Message
-	0,  // 53: wassup.ipc.v1.Account.state:type_name -> wassup.ipc.v1.ConnectionState
-	3,  // 54: wassup.ipc.v1.Chat.last_status:type_name -> wassup.ipc.v1.MessageStatus
-	3,  // 55: wassup.ipc.v1.Message.status:type_name -> wassup.ipc.v1.MessageStatus
-	37, // 56: wassup.ipc.v1.Message.media:type_name -> wassup.ipc.v1.Media
-	36, // 57: wassup.ipc.v1.Message.quote:type_name -> wassup.ipc.v1.Quote
-	35, // 58: wassup.ipc.v1.Message.link:type_name -> wassup.ipc.v1.LinkPreview
-	27, // 59: wassup.ipc.v1.Message.reactions:type_name -> wassup.ipc.v1.Reaction
-	26, // 60: wassup.ipc.v1.Message.mentions:type_name -> wassup.ipc.v1.Mention
-	24, // 61: wassup.ipc.v1.Message.options:type_name -> wassup.ipc.v1.Option
-	1,  // 62: wassup.ipc.v1.Option.reply:type_name -> wassup.ipc.v1.OptionReply
-	27, // 63: wassup.ipc.v1.ReactionsChanged.reactions:type_name -> wassup.ipc.v1.Reaction
-	2,  // 64: wassup.ipc.v1.Quote.kind:type_name -> wassup.ipc.v1.MediaKind
-	2,  // 65: wassup.ipc.v1.Media.kind:type_name -> wassup.ipc.v1.MediaKind
-	41, // 66: wassup.ipc.v1.StickerList.stickers:type_name -> wassup.ipc.v1.Sticker
-	45, // 67: wassup.ipc.v1.GifList.gifs:type_name -> wassup.ipc.v1.Gif
-	53, // 68: wassup.ipc.v1.ParticipantList.participants:type_name -> wassup.ipc.v1.Participant
-	53, // 69: wassup.ipc.v1.ContactList.contacts:type_name -> wassup.ipc.v1.Participant
-	58, // 70: wassup.ipc.v1.SetSettings.settings:type_name -> wassup.ipc.v1.Settings
-	3,  // 71: wassup.ipc.v1.MessageStatusChanged.status:type_name -> wassup.ipc.v1.MessageStatus
-	72, // [72:72] is the sub-list for method output_type
-	72, // [72:72] is the sub-list for method input_type
-	72, // [72:72] is the sub-list for extension type_name
-	72, // [72:72] is the sub-list for extension extendee
-	0,  // [0:72] is the sub-list for field type_name
+	53, // 29: wassup.ipc.v1.Request.send_location:type_name -> wassup.ipc.v1.SendLocation
+	17, // 30: wassup.ipc.v1.Event.error:type_name -> wassup.ipc.v1.Error
+	18, // 31: wassup.ipc.v1.Event.accounts:type_name -> wassup.ipc.v1.AccountList
+	19, // 32: wassup.ipc.v1.Event.chats:type_name -> wassup.ipc.v1.ChatList
+	20, // 33: wassup.ipc.v1.Event.messages:type_name -> wassup.ipc.v1.MessageList
+	21, // 34: wassup.ipc.v1.Event.account_changed:type_name -> wassup.ipc.v1.Account
+	22, // 35: wassup.ipc.v1.Event.chat_changed:type_name -> wassup.ipc.v1.Chat
+	23, // 36: wassup.ipc.v1.Event.message_received:type_name -> wassup.ipc.v1.Message
+	12, // 37: wassup.ipc.v1.Event.qr_code:type_name -> wassup.ipc.v1.QrCode
+	13, // 38: wassup.ipc.v1.Event.link_failed:type_name -> wassup.ipc.v1.LinkFailed
+	64, // 39: wassup.ipc.v1.Event.message_status_changed:type_name -> wassup.ipc.v1.MessageStatusChanged
+	16, // 40: wassup.ipc.v1.Event.ack:type_name -> wassup.ipc.v1.Ack
+	62, // 41: wassup.ipc.v1.Event.media_ready:type_name -> wassup.ipc.v1.MediaReady
+	40, // 42: wassup.ipc.v1.Event.stickers:type_name -> wassup.ipc.v1.StickerList
+	63, // 43: wassup.ipc.v1.Event.messages_expired:type_name -> wassup.ipc.v1.MessagesExpired
+	59, // 44: wassup.ipc.v1.Event.settings:type_name -> wassup.ipc.v1.Settings
+	34, // 45: wassup.ipc.v1.Event.reactions_changed:type_name -> wassup.ipc.v1.ReactionsChanged
+	29, // 46: wassup.ipc.v1.Event.history_added:type_name -> wassup.ipc.v1.HistoryAdded
+	49, // 47: wassup.ipc.v1.Event.participants:type_name -> wassup.ipc.v1.ParticipantList
+	23, // 48: wassup.ipc.v1.Event.message_changed:type_name -> wassup.ipc.v1.Message
+	44, // 49: wassup.ipc.v1.Event.gifs:type_name -> wassup.ipc.v1.GifList
+	51, // 50: wassup.ipc.v1.Event.contacts:type_name -> wassup.ipc.v1.ContactList
+	21, // 51: wassup.ipc.v1.AccountList.accounts:type_name -> wassup.ipc.v1.Account
+	22, // 52: wassup.ipc.v1.ChatList.chats:type_name -> wassup.ipc.v1.Chat
+	23, // 53: wassup.ipc.v1.MessageList.messages:type_name -> wassup.ipc.v1.Message
+	0,  // 54: wassup.ipc.v1.Account.state:type_name -> wassup.ipc.v1.ConnectionState
+	3,  // 55: wassup.ipc.v1.Chat.last_status:type_name -> wassup.ipc.v1.MessageStatus
+	3,  // 56: wassup.ipc.v1.Message.status:type_name -> wassup.ipc.v1.MessageStatus
+	37, // 57: wassup.ipc.v1.Message.media:type_name -> wassup.ipc.v1.Media
+	36, // 58: wassup.ipc.v1.Message.quote:type_name -> wassup.ipc.v1.Quote
+	35, // 59: wassup.ipc.v1.Message.link:type_name -> wassup.ipc.v1.LinkPreview
+	27, // 60: wassup.ipc.v1.Message.reactions:type_name -> wassup.ipc.v1.Reaction
+	26, // 61: wassup.ipc.v1.Message.mentions:type_name -> wassup.ipc.v1.Mention
+	24, // 62: wassup.ipc.v1.Message.options:type_name -> wassup.ipc.v1.Option
+	1,  // 63: wassup.ipc.v1.Option.reply:type_name -> wassup.ipc.v1.OptionReply
+	27, // 64: wassup.ipc.v1.ReactionsChanged.reactions:type_name -> wassup.ipc.v1.Reaction
+	2,  // 65: wassup.ipc.v1.Quote.kind:type_name -> wassup.ipc.v1.MediaKind
+	2,  // 66: wassup.ipc.v1.Media.kind:type_name -> wassup.ipc.v1.MediaKind
+	41, // 67: wassup.ipc.v1.StickerList.stickers:type_name -> wassup.ipc.v1.Sticker
+	45, // 68: wassup.ipc.v1.GifList.gifs:type_name -> wassup.ipc.v1.Gif
+	54, // 69: wassup.ipc.v1.ParticipantList.participants:type_name -> wassup.ipc.v1.Participant
+	54, // 70: wassup.ipc.v1.ContactList.contacts:type_name -> wassup.ipc.v1.Participant
+	59, // 71: wassup.ipc.v1.SetSettings.settings:type_name -> wassup.ipc.v1.Settings
+	3,  // 72: wassup.ipc.v1.MessageStatusChanged.status:type_name -> wassup.ipc.v1.MessageStatus
+	73, // [73:73] is the sub-list for method output_type
+	73, // [73:73] is the sub-list for method input_type
+	73, // [73:73] is the sub-list for extension type_name
+	73, // [73:73] is the sub-list for extension extendee
+	0,  // [0:73] is the sub-list for field type_name
 }
 
 func init() { file_ipc_proto_init() }
@@ -5713,6 +5818,7 @@ func file_ipc_proto_init() {
 		(*Request_ChooseOption)(nil),
 		(*Request_ListContacts)(nil),
 		(*Request_SendContacts)(nil),
+		(*Request_SendLocation)(nil),
 	}
 	file_ipc_proto_msgTypes[1].OneofWrappers = []any{
 		(*Event_Error)(nil),
@@ -5743,7 +5849,7 @@ func file_ipc_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ipc_proto_rawDesc), len(file_ipc_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   60,
+			NumMessages:   61,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
