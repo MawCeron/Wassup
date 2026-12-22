@@ -12,6 +12,10 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   dropped before: they show their text, photo and options, and an option
   answers the business, opens a link, calls or copies a code
   ([#33](https://github.com/MawCeron/Wassup/issues/33)).
+- Shared contacts and locations show their details, which were only a
+  placeholder: write to a contact or copy their number, and open a location on
+  OpenStreetMap. Both can be sent from the attach menu, a location from a map
+  link or coordinates ([#22](https://github.com/MawCeron/Wassup/issues/22)).
 
 ### Changed
 
