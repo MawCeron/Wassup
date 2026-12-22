@@ -82,6 +82,7 @@ func (a *account) markDeleted(ctx context.Context, chat, id string) error {
 		WHERE chat_jid = ? AND id = ?`, chat, id)
 	if err == nil {
 		a.removeFiles(files)
+		err = a.removeVotes(ctx, chat, id)
 	}
 	return err
 }
@@ -130,16 +131,19 @@ func (a *account) mayRevise(ctx context.Context, e *events.Message, sender strin
 // sameUser reports whether two ids are one person, who can appear by phone
 // number or by hidden (LID) id.
 func (a *account) sameUser(ctx context.Context, x, y types.JID) bool {
-	phone := func(j types.JID) types.JID {
-		j = j.ToNonAD()
-		if j.Server == types.HiddenUserServer && a.client.Store.LIDs != nil {
-			if pn, err := a.client.Store.LIDs.GetPNForLID(ctx, j); err == nil && !pn.IsEmpty() {
-				return pn.ToNonAD()
-			}
+	return a.byPhone(ctx, x) == a.byPhone(ctx, y)
+}
+
+// byPhone is a person's id by phone number when it is known, and otherwise
+// the one given, without the device.
+func (a *account) byPhone(ctx context.Context, j types.JID) types.JID {
+	j = j.ToNonAD()
+	if j.Server == types.HiddenUserServer && a.client.Store.LIDs != nil {
+		if pn, err := a.client.Store.LIDs.GetPNForLID(ctx, j); err == nil && !pn.IsEmpty() {
+			return pn.ToNonAD()
 		}
-		return j
 	}
-	return phone(x) == phone(y)
+	return j
 }
 
 // filesOnlyOf lists the cached files that belong to this message alone. Files

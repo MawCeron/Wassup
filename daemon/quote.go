@@ -25,6 +25,7 @@ func contextsOf(m *waE2E.Message) []*waE2E.ContextInfo {
 		m.GetContactMessage().GetContextInfo(),
 		m.GetContactsArrayMessage().GetContextInfo(),
 		m.GetLocationMessage().GetContextInfo(),
+		m.GetPollCreationMessage().GetContextInfo(),
 	}
 }
 
@@ -171,6 +172,8 @@ func quotedText(m *waE2E.Message) string {
 		return orLabel(sharedText(m), tr("Contact"))
 	case m.GetLocationMessage() != nil:
 		return orLabel(sharedText(m), tr("Location"))
+	case pollOf(m) != nil:
+		return orLabel(pollOf(m).GetName(), tr("Poll"))
 	}
 	return tr("Message")
 }

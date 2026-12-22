@@ -101,6 +101,17 @@ ALTER TABLE wassup_messages ADD COLUMN forwarding_score INTEGER NOT NULL DEFAULT
 `, `
 -- What a business offers under its message, as a serialized ipc.Message with only them.
 ALTER TABLE wassup_messages ADD COLUMN options BLOB;
+`, `
+-- The options each person chose in a poll, as their hashes one after another;
+-- none when they took their vote back.
+CREATE TABLE wassup_poll_votes (
+	chat_jid TEXT NOT NULL,
+	message_id TEXT NOT NULL,
+	sender_jid TEXT NOT NULL,
+	options BLOB NOT NULL,
+	timestamp_ms INTEGER NOT NULL,
+	PRIMARY KEY (chat_jid, message_id, sender_jid)
+);
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {
@@ -143,14 +154,6 @@ func messageText(evt *events.Message) string {
 		return "" // TODO: apply edits to the stored message instead of skipping them.
 	}
 	m := evt.Message
-	label := func(kind string, details ...string) string {
-		for _, d := range details {
-			if d != "" {
-				return kind + " " + d
-			}
-		}
-		return kind
-	}
 	switch {
 	case m.GetConversation() != "":
 		return m.GetConversation()
@@ -168,10 +171,6 @@ func messageText(evt *events.Message) string {
 		return m.GetDocumentMessage().GetCaption() // The file is carried as media.
 	case sharedOf(m) != nil:
 		return sharedText(m) // The rest is carried as media.
-	case m.GetPollCreationMessage() != nil:
-		return label(tr("[Poll]"), m.GetPollCreationMessage().GetName())
-	case m.GetPollCreationMessageV3() != nil:
-		return label(tr("[Poll]"), m.GetPollCreationMessageV3().GetName())
 	}
 	// Reactions, receipts and protocol messages are not chat messages.
 	return ""

@@ -59,6 +59,8 @@ func withExpiration(content *waE2E.Message, secs uint32) *waE2E.Message {
 		set(&m.ContactsArrayMessage.ContextInfo)
 	case m.LocationMessage != nil:
 		set(&m.LocationMessage.ContextInfo)
+	case m.PollCreationMessage != nil:
+		set(&m.PollCreationMessage.ContextInfo)
 	case m.ButtonsResponseMessage != nil:
 		set(&m.ButtonsResponseMessage.ContextInfo)
 	case m.ListResponseMessage != nil:
@@ -115,11 +117,13 @@ func (a *account) expire(ctx context.Context, now time.Time) (map[string][]strin
 	if err != nil {
 		return nil, err
 	}
-	// Their reactions go with them.
-	_, err = a.db.ExecContext(ctx, `DELETE FROM wassup_reactions WHERE NOT EXISTS (SELECT 1 FROM wassup_messages m
-		WHERE m.chat_jid = wassup_reactions.chat_jid AND m.id = wassup_reactions.message_id)`)
-	if err != nil {
-		return nil, err
+	// Their reactions and votes go with them.
+	for _, table := range []string{"wassup_reactions", "wassup_poll_votes"} {
+		_, err = a.db.ExecContext(ctx, `DELETE FROM `+table+` AS t WHERE NOT EXISTS (SELECT 1 FROM wassup_messages m
+			WHERE m.chat_jid = t.chat_jid AND m.id = t.message_id)`)
+		if err != nil {
+			return nil, err
+		}
 	}
 	for _, f := range files {
 		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {

@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"google.golang.org/protobuf/proto"
@@ -66,6 +68,16 @@ func forwardContent(text string, media, link []byte, score uint32) (*waE2E.Messa
 		m.ContactsArrayMessage.ContextInfo = ctx
 	case m.LocationMessage != nil:
 		m.LocationMessage.ContextInfo, m.LocationMessage.IsLive = ctx, nil
+	case m.PollCreationMessage != nil:
+		// A new poll, without votes; a date in the past would close it already.
+		p := m.PollCreationMessage
+		p.ContextInfo = ctx
+		if pollEnd(p) <= time.Now().UnixMilli() {
+			p.EndTime = nil
+		}
+		secret := make([]byte, 32)
+		rand.Read(secret) // Never fails.
+		m.MessageContextInfo = &waE2E.MessageContextInfo{MessageSecret: secret}
 	default:
 		return nil, errors.New("this message cannot be forwarded")
 	}

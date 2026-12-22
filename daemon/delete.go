@@ -91,7 +91,7 @@ func (a *account) deleteForMe(ctx context.Context, chat, id string) error {
 	return nil
 }
 
-// removeMessage drops a message, its reactions and the files only it used.
+// removeMessage drops a message, its reactions, its votes and the files only it used.
 // It says whether the message was there.
 func (a *account) removeMessage(ctx context.Context, chat, id string) (bool, error) {
 	var one int
@@ -106,6 +106,9 @@ func (a *account) removeMessage(ctx context.Context, chat, id string) (bool, err
 		return false, err
 	}
 	if _, err := a.db.ExecContext(ctx, `DELETE FROM wassup_reactions WHERE chat_jid = ? AND message_id = ?`, chat, id); err != nil {
+		return true, err
+	}
+	if err := a.removeVotes(ctx, chat, id); err != nil {
 		return true, err
 	}
 	a.removeFiles(files)

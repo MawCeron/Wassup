@@ -13,7 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// sharedOf returns the contacts or the location of a message, as a message
+// sharedOf returns the contacts, the location or the poll of a message, as a message
 // holding only that part, or nil for any other. It is stored like media, so
 // that it can be forwarded whole.
 func sharedOf(m *waE2E.Message) *waE2E.Message {
@@ -24,6 +24,8 @@ func sharedOf(m *waE2E.Message) *waE2E.Message {
 		return &waE2E.Message{ContactsArrayMessage: m.GetContactsArrayMessage()}
 	case m.GetLocationMessage() != nil:
 		return &waE2E.Message{LocationMessage: m.GetLocationMessage()}
+	case m.GetPollCreationMessage() != nil:
+		return &waE2E.Message{PollCreationMessage: m.GetPollCreationMessage()}
 	}
 	return nil
 }
@@ -44,8 +46,8 @@ func contactsIn(m *waE2E.Message) []*waE2E.ContactMessage {
 	return m.GetContactsArrayMessage().GetContacts()
 }
 
-// sharedText is what a shared message says: the names of its contacts, or the
-// name and address of its place. It is empty when there are none.
+// sharedText is what a shared message says: the names of its contacts, the
+// name and address of its place, or the question of its poll. It is empty when there are none.
 func sharedText(m *waE2E.Message) string {
 	var lines []string
 	add := func(line string) {
@@ -60,6 +62,7 @@ func sharedText(m *waE2E.Message) string {
 	add(l.GetName())
 	add(l.GetAddress())
 	add(l.GetComment())
+	add(m.GetPollCreationMessage().GetName())
 	return strings.Join(lines, "\n")
 }
 
@@ -71,14 +74,16 @@ func sharedSummary(m *waE2E.Message) string {
 		label = tr("[Location]")
 	case m.GetContactMessage() != nil, m.GetContactsArrayMessage() != nil:
 		label = tr("[Contact]")
+	case m.GetPollCreationMessage() != nil:
+		label = tr("[Poll]")
 	default:
 		return ""
 	}
 	return strings.TrimSpace(label + " " + strings.ReplaceAll(sharedText(m), "\n", ", "))
 }
 
-// showShared fills in what the UI shows of a shared message: its people or its
-// place, and a text when it has none.
+// showShared fills in what the UI shows of a shared message: its people, its
+// place or its poll, and a text when it has none.
 func (a *account) showShared(ctx context.Context, msg *ipc.Message, m *waE2E.Message) {
 	if l := m.GetLocationMessage(); l != nil {
 		msg.Text = orLabel(msg.Text, tr("Location"))
@@ -89,6 +94,14 @@ func (a *account) showShared(ctx context.Context, msg *ipc.Message, m *waE2E.Mes
 			if path := a.mapPath(l.GetDegreesLatitude(), l.GetDegreesLongitude()); a.maps.Load() && exists(path) {
 				msg.Place.MapPath = path
 			}
+		}
+		return
+	}
+	if p := m.GetPollCreationMessage(); p != nil {
+		msg.Text = orLabel(msg.Text, tr("Poll"))
+		var err error
+		if msg.Poll, err = a.showPoll(ctx, msg, p, previewVoters); err != nil {
+			a.log.Warn("read votes", "err", err)
 		}
 		return
 	}

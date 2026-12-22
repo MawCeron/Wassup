@@ -42,6 +42,8 @@ message Request {
     SendContacts send_contacts = 30;
     SendLocation send_location = 31;
     FetchMap fetch_map = 32;
+    VotePoll vote_poll = 33;
+    ListVotes list_votes = 34;
   }
 }
 
@@ -74,6 +76,8 @@ message Event {
     ContactList contacts = 22;
     PersonAvatar person_avatar = 23;
     MapReady map_ready = 24;
+    PollChanged poll_changed = 25;
+    PollVotes poll_votes = 26;
   }
 }
 
@@ -250,6 +254,62 @@ message Message {
   repeated SharedContact contacts = 19;
   // The place shared in the message. The text then has its name and address.
   Place place = 20;
+  // The poll in the message. The text then has its question.
+  Poll poll = 21;
+}
+
+message Poll {
+  repeated PollOption options = 1;
+  // How many options a person can choose; 0 means all.
+  uint32 selectable = 2;
+  // When it stops taking votes, in Unix ms; 0 means never.
+  int64 end_ms = 3;
+  // Anyone in the chat can add options.
+  bool can_add = 4;
+  // One option is the correct one, and an answer cannot be changed.
+  bool quiz = 5;
+  // Whoever made it chose not to show who voted.
+  bool anonymous = 6;
+}
+
+message PollOption {
+  string name = 1;
+  uint32 votes = 2;
+  // The user voted for it.
+  bool mine = 3;
+  // It is the correct one. Only told once the user can no longer answer.
+  bool correct = 4;
+  // Some of the people who voted for it, or all of them in poll_votes.
+  repeated Participant voters = 5;
+}
+
+// Chooses an option of a poll, or takes it back. Answered with poll_changed.
+message VotePoll {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  string option = 4;
+  bool chosen = 5;
+}
+
+// Asks who voted for what. Answered with poll_votes.
+message ListVotes {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+}
+
+// The votes of a poll, or its options, changed.
+message PollChanged {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  Poll poll = 4;
+}
+
+message PollVotes {
+  string question = 1;
+  Poll poll = 2;
 }
 
 message SharedContact {

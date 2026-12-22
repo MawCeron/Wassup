@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -39,6 +40,8 @@ type account struct {
 	// Whether sent links get a preview of the page.
 	linkPreviews atomic.Bool
 	maps         atomic.Bool
+	// One vote at a time, as each one says all the options chosen.
+	voting sync.Mutex
 	// Texts to send, one after another, so a slow link preview does not
 	// let a later message overtake it.
 	sends     chan func()

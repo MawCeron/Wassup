@@ -412,6 +412,12 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 		d.notifyReaction(ctx, a, e, changed)
 		return
 	}
+	if changed, isVote := a.onVote(ctx, e); isVote {
+		if changed != nil {
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_PollChanged{PollChanged: changed}})
+		}
+		return
+	}
 	msg, chat, err := a.saveMessage(ctx, e)
 	if err != nil {
 		a.log.Error("save message", "id", e.Info.ID, "err", err)
@@ -827,6 +833,25 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		} else {
 			d.fetchAvatar(a, k.FetchAvatar.GetChatJid())
 			ev.Kind = &ipc.Event_Ack{Ack: &ipc.Ack{}}
+		}
+	case *ipc.Request_VotePoll:
+		r := k.VotePoll
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if changed, err := a.vote(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption(), r.GetChosen()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_PollChanged{PollChanged: changed}
+			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+		}
+	case *ipc.Request_ListVotes:
+		r := k.ListVotes
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if votes, err := a.listVotes(context.Background(), r.GetChatJid(), r.GetMessageId()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_PollVotes{PollVotes: votes}
 		}
 	case *ipc.Request_FetchMap:
 		if a := d.find(k.FetchMap.GetAccountId()); a == nil {
