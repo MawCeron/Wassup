@@ -41,6 +41,7 @@ message Request {
     ListContacts list_contacts = 29;
     SendContacts send_contacts = 30;
     SendLocation send_location = 31;
+    FetchMap fetch_map = 32;
   }
 }
 
@@ -72,6 +73,7 @@ message Event {
     GifList gifs = 21;
     ContactList contacts = 22;
     PersonAvatar person_avatar = 23;
+    MapReady map_ready = 24;
   }
 }
 
@@ -273,6 +275,23 @@ message Place {
   string picture_path = 6;
   // It moves, but only the phone gets where to.
   bool live = 7;
+  // A map around the point, in the cache; empty when it has not been fetched.
+  string map_path = 8;
+}
+
+// Asks for the map around a point, to show a place. Answered with ack;
+// map_ready follows, unless maps are turned off or it could not be fetched.
+message FetchMap {
+  string account_id = 1;
+  double latitude = 2;
+  double longitude = 3;
+}
+
+message MapReady {
+  string account_id = 1;
+  double latitude = 2;
+  double longitude = 3;
+  string path = 4;
 }
 
 // Something a business offers under its message. At most one of url, phone
@@ -651,6 +670,8 @@ message Settings {
   string chat_background = 7;
   // Read by the UI: open places in Google Maps instead of OpenStreetMap.
   bool google_maps = 8;
+  // Show places on a map, fetched from OpenStreetMap.
+  bool maps = 9;
 }
 
 // Fetches a chat's profile or group picture into the cache. Answered with

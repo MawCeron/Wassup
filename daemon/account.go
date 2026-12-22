@@ -38,6 +38,7 @@ type account struct {
 	mediaCacheMB atomic.Int32
 	// Whether sent links get a preview of the page.
 	linkPreviews atomic.Bool
+	maps         atomic.Bool
 	// Texts to send, one after another, so a slow link preview does not
 	// let a later message overtake it.
 	sends     chan func()

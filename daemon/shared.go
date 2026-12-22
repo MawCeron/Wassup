@@ -86,6 +86,9 @@ func (a *account) showShared(ctx context.Context, msg *ipc.Message, m *waE2E.Mes
 			Comment: strings.TrimSpace(l.GetComment()), Live: l.GetIsLive(), PicturePath: a.cacheThumbnail(l.GetJPEGThumbnail())}
 		if l.DegreesLatitude != nil && l.DegreesLongitude != nil && validPoint(l.GetDegreesLatitude(), l.GetDegreesLongitude()) {
 			msg.Place.Latitude, msg.Place.Longitude = l.DegreesLatitude, l.DegreesLongitude
+			if path := a.mapPath(l.GetDegreesLatitude(), l.GetDegreesLongitude()); a.maps.Load() && exists(path) {
+				msg.Place.MapPath = path
+			}
 		}
 		return
 	}

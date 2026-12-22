@@ -83,6 +83,7 @@ func run() error {
 		a.avatarDir = filepath.Join(cache, "avatars", a.id)
 		a.mediaCacheMB.Store(int32(cfg.MediaCacheMB))
 		a.linkPreviews.Store(!cfg.NoLinkPreviews)
+		a.maps.Store(!cfg.NoMaps)
 		for _, dir := range []string{a.mediaDir, a.avatarDir} {
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				closeAccounts(accounts)
@@ -825,6 +826,13 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 			fail(errors.New("unknown account"))
 		} else {
 			d.fetchAvatar(a, k.FetchAvatar.GetChatJid())
+			ev.Kind = &ipc.Event_Ack{Ack: &ipc.Ack{}}
+		}
+	case *ipc.Request_FetchMap:
+		if a := d.find(k.FetchMap.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else {
+			d.fetchMap(a, k.FetchMap.GetLatitude(), k.FetchMap.GetLongitude())
 			ev.Kind = &ipc.Event_Ack{Ack: &ipc.Ack{}}
 		}
 	case *ipc.Request_DownloadMedia:

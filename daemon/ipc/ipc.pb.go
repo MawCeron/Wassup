@@ -279,6 +279,7 @@ type Request struct {
 	//	*Request_ListContacts
 	//	*Request_SendContacts
 	//	*Request_SendLocation
+	//	*Request_FetchMap
 	Kind          isRequest_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -598,6 +599,15 @@ func (x *Request) GetSendLocation() *SendLocation {
 	return nil
 }
 
+func (x *Request) GetFetchMap() *FetchMap {
+	if x != nil {
+		if x, ok := x.Kind.(*Request_FetchMap); ok {
+			return x.FetchMap
+		}
+	}
+	return nil
+}
+
 type isRequest_Kind interface {
 	isRequest_Kind()
 }
@@ -722,6 +732,10 @@ type Request_SendLocation struct {
 	SendLocation *SendLocation `protobuf:"bytes,31,opt,name=send_location,json=sendLocation,proto3,oneof"`
 }
 
+type Request_FetchMap struct {
+	FetchMap *FetchMap `protobuf:"bytes,32,opt,name=fetch_map,json=fetchMap,proto3,oneof"`
+}
+
 func (*Request_ListAccounts) isRequest_Kind() {}
 
 func (*Request_ListChats) isRequest_Kind() {}
@@ -782,6 +796,8 @@ func (*Request_SendContacts) isRequest_Kind() {}
 
 func (*Request_SendLocation) isRequest_Kind() {}
 
+func (*Request_FetchMap) isRequest_Kind() {}
+
 // Daemon -> UI. Either the reply to a Request or a pushed update.
 type Event struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -811,6 +827,7 @@ type Event struct {
 	//	*Event_Gifs
 	//	*Event_Contacts
 	//	*Event_PersonAvatar
+	//	*Event_MapReady
 	Kind          isEvent_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1058,6 +1075,15 @@ func (x *Event) GetPersonAvatar() *PersonAvatar {
 	return nil
 }
 
+func (x *Event) GetMapReady() *MapReady {
+	if x != nil {
+		if x, ok := x.Kind.(*Event_MapReady); ok {
+			return x.MapReady
+		}
+	}
+	return nil
+}
+
 type isEvent_Kind interface {
 	isEvent_Kind()
 }
@@ -1151,6 +1177,10 @@ type Event_PersonAvatar struct {
 	PersonAvatar *PersonAvatar `protobuf:"bytes,23,opt,name=person_avatar,json=personAvatar,proto3,oneof"`
 }
 
+type Event_MapReady struct {
+	MapReady *MapReady `protobuf:"bytes,24,opt,name=map_ready,json=mapReady,proto3,oneof"`
+}
+
 func (*Event_Error) isEvent_Kind() {}
 
 func (*Event_Accounts) isEvent_Kind() {}
@@ -1194,6 +1224,8 @@ func (*Event_Gifs) isEvent_Kind() {}
 func (*Event_Contacts) isEvent_Kind() {}
 
 func (*Event_PersonAvatar) isEvent_Kind() {}
+
+func (*Event_MapReady) isEvent_Kind() {}
 
 type ListAccounts struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2504,7 +2536,9 @@ type Place struct {
 	// The piece of a map the sender attached, in the cache; can be empty.
 	PicturePath string `protobuf:"bytes,6,opt,name=picture_path,json=picturePath,proto3" json:"picture_path,omitempty"`
 	// It moves, but only the phone gets where to.
-	Live          bool `protobuf:"varint,7,opt,name=live,proto3" json:"live,omitempty"`
+	Live bool `protobuf:"varint,7,opt,name=live,proto3" json:"live,omitempty"`
+	// A map around the point, in the cache; empty when it has not been fetched.
+	MapPath       string `protobuf:"bytes,8,opt,name=map_path,json=mapPath,proto3" json:"map_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2588,6 +2622,143 @@ func (x *Place) GetLive() bool {
 	return false
 }
 
+func (x *Place) GetMapPath() string {
+	if x != nil {
+		return x.MapPath
+	}
+	return ""
+}
+
+// Asks for the map around a point, to show a place. Answered with ack;
+// map_ready follows, unless maps are turned off or it could not be fetched.
+type FetchMap struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Latitude      float64                `protobuf:"fixed64,2,opt,name=latitude,proto3" json:"latitude,omitempty"`
+	Longitude     float64                `protobuf:"fixed64,3,opt,name=longitude,proto3" json:"longitude,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FetchMap) Reset() {
+	*x = FetchMap{}
+	mi := &file_ipc_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FetchMap) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FetchMap) ProtoMessage() {}
+
+func (x *FetchMap) ProtoReflect() protoreflect.Message {
+	mi := &file_ipc_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FetchMap.ProtoReflect.Descriptor instead.
+func (*FetchMap) Descriptor() ([]byte, []int) {
+	return file_ipc_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *FetchMap) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *FetchMap) GetLatitude() float64 {
+	if x != nil {
+		return x.Latitude
+	}
+	return 0
+}
+
+func (x *FetchMap) GetLongitude() float64 {
+	if x != nil {
+		return x.Longitude
+	}
+	return 0
+}
+
+type MapReady struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Latitude      float64                `protobuf:"fixed64,2,opt,name=latitude,proto3" json:"latitude,omitempty"`
+	Longitude     float64                `protobuf:"fixed64,3,opt,name=longitude,proto3" json:"longitude,omitempty"`
+	Path          string                 `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MapReady) Reset() {
+	*x = MapReady{}
+	mi := &file_ipc_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MapReady) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MapReady) ProtoMessage() {}
+
+func (x *MapReady) ProtoReflect() protoreflect.Message {
+	mi := &file_ipc_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MapReady.ProtoReflect.Descriptor instead.
+func (*MapReady) Descriptor() ([]byte, []int) {
+	return file_ipc_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *MapReady) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *MapReady) GetLatitude() float64 {
+	if x != nil {
+		return x.Latitude
+	}
+	return 0
+}
+
+func (x *MapReady) GetLongitude() float64 {
+	if x != nil {
+		return x.Longitude
+	}
+	return 0
+}
+
+func (x *MapReady) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
 // Something a business offers under its message. At most one of url, phone
 // and code is set, and the UI opens or copies it; with none, choosing the
 // option answers the business, with ChooseOption.
@@ -2611,7 +2782,7 @@ type Option struct {
 
 func (x *Option) Reset() {
 	*x = Option{}
-	mi := &file_ipc_proto_msgTypes[22]
+	mi := &file_ipc_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2623,7 +2794,7 @@ func (x *Option) String() string {
 func (*Option) ProtoMessage() {}
 
 func (x *Option) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[22]
+	mi := &file_ipc_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2636,7 +2807,7 @@ func (x *Option) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Option.ProtoReflect.Descriptor instead.
 func (*Option) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{22}
+	return file_ipc_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Option) GetLabel() string {
@@ -2710,7 +2881,7 @@ type ChooseOption struct {
 
 func (x *ChooseOption) Reset() {
 	*x = ChooseOption{}
-	mi := &file_ipc_proto_msgTypes[23]
+	mi := &file_ipc_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2722,7 +2893,7 @@ func (x *ChooseOption) String() string {
 func (*ChooseOption) ProtoMessage() {}
 
 func (x *ChooseOption) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[23]
+	mi := &file_ipc_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2735,7 +2906,7 @@ func (x *ChooseOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChooseOption.ProtoReflect.Descriptor instead.
 func (*ChooseOption) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{23}
+	return file_ipc_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ChooseOption) GetAccountId() string {
@@ -2779,7 +2950,7 @@ type Mention struct {
 
 func (x *Mention) Reset() {
 	*x = Mention{}
-	mi := &file_ipc_proto_msgTypes[24]
+	mi := &file_ipc_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2791,7 +2962,7 @@ func (x *Mention) String() string {
 func (*Mention) ProtoMessage() {}
 
 func (x *Mention) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[24]
+	mi := &file_ipc_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2804,7 +2975,7 @@ func (x *Mention) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Mention.ProtoReflect.Descriptor instead.
 func (*Mention) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{24}
+	return file_ipc_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Mention) GetToken() string {
@@ -2834,7 +3005,7 @@ type Reaction struct {
 
 func (x *Reaction) Reset() {
 	*x = Reaction{}
-	mi := &file_ipc_proto_msgTypes[25]
+	mi := &file_ipc_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2846,7 +3017,7 @@ func (x *Reaction) String() string {
 func (*Reaction) ProtoMessage() {}
 
 func (x *Reaction) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[25]
+	mi := &file_ipc_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2859,7 +3030,7 @@ func (x *Reaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reaction.ProtoReflect.Descriptor instead.
 func (*Reaction) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{25}
+	return file_ipc_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Reaction) GetEmoji() string {
@@ -2896,7 +3067,7 @@ type LoadOlder struct {
 
 func (x *LoadOlder) Reset() {
 	*x = LoadOlder{}
-	mi := &file_ipc_proto_msgTypes[26]
+	mi := &file_ipc_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2908,7 +3079,7 @@ func (x *LoadOlder) String() string {
 func (*LoadOlder) ProtoMessage() {}
 
 func (x *LoadOlder) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[26]
+	mi := &file_ipc_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2921,7 +3092,7 @@ func (x *LoadOlder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadOlder.ProtoReflect.Descriptor instead.
 func (*LoadOlder) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{26}
+	return file_ipc_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *LoadOlder) GetAccountId() string {
@@ -2950,7 +3121,7 @@ type HistoryAdded struct {
 
 func (x *HistoryAdded) Reset() {
 	*x = HistoryAdded{}
-	mi := &file_ipc_proto_msgTypes[27]
+	mi := &file_ipc_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2962,7 +3133,7 @@ func (x *HistoryAdded) String() string {
 func (*HistoryAdded) ProtoMessage() {}
 
 func (x *HistoryAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[27]
+	mi := &file_ipc_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2975,7 +3146,7 @@ func (x *HistoryAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryAdded.ProtoReflect.Descriptor instead.
 func (*HistoryAdded) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{27}
+	return file_ipc_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *HistoryAdded) GetAccountId() string {
@@ -3006,7 +3177,7 @@ type React struct {
 
 func (x *React) Reset() {
 	*x = React{}
-	mi := &file_ipc_proto_msgTypes[28]
+	mi := &file_ipc_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3018,7 +3189,7 @@ func (x *React) String() string {
 func (*React) ProtoMessage() {}
 
 func (x *React) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[28]
+	mi := &file_ipc_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3031,7 +3202,7 @@ func (x *React) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use React.ProtoReflect.Descriptor instead.
 func (*React) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{28}
+	return file_ipc_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *React) GetAccountId() string {
@@ -3079,7 +3250,7 @@ type EditMessage struct {
 
 func (x *EditMessage) Reset() {
 	*x = EditMessage{}
-	mi := &file_ipc_proto_msgTypes[29]
+	mi := &file_ipc_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3091,7 +3262,7 @@ func (x *EditMessage) String() string {
 func (*EditMessage) ProtoMessage() {}
 
 func (x *EditMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[29]
+	mi := &file_ipc_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3104,7 +3275,7 @@ func (x *EditMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditMessage.ProtoReflect.Descriptor instead.
 func (*EditMessage) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{29}
+	return file_ipc_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *EditMessage) GetAccountId() string {
@@ -3158,7 +3329,7 @@ type DeleteMessage struct {
 
 func (x *DeleteMessage) Reset() {
 	*x = DeleteMessage{}
-	mi := &file_ipc_proto_msgTypes[30]
+	mi := &file_ipc_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3170,7 +3341,7 @@ func (x *DeleteMessage) String() string {
 func (*DeleteMessage) ProtoMessage() {}
 
 func (x *DeleteMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[30]
+	mi := &file_ipc_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3183,7 +3354,7 @@ func (x *DeleteMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMessage.ProtoReflect.Descriptor instead.
 func (*DeleteMessage) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{30}
+	return file_ipc_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DeleteMessage) GetAccountId() string {
@@ -3230,7 +3401,7 @@ type ForwardMessage struct {
 
 func (x *ForwardMessage) Reset() {
 	*x = ForwardMessage{}
-	mi := &file_ipc_proto_msgTypes[31]
+	mi := &file_ipc_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3242,7 +3413,7 @@ func (x *ForwardMessage) String() string {
 func (*ForwardMessage) ProtoMessage() {}
 
 func (x *ForwardMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[31]
+	mi := &file_ipc_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3255,7 +3426,7 @@ func (x *ForwardMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForwardMessage.ProtoReflect.Descriptor instead.
 func (*ForwardMessage) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{31}
+	return file_ipc_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ForwardMessage) GetAccountId() string {
@@ -3299,7 +3470,7 @@ type ReactionsChanged struct {
 
 func (x *ReactionsChanged) Reset() {
 	*x = ReactionsChanged{}
-	mi := &file_ipc_proto_msgTypes[32]
+	mi := &file_ipc_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3311,7 +3482,7 @@ func (x *ReactionsChanged) String() string {
 func (*ReactionsChanged) ProtoMessage() {}
 
 func (x *ReactionsChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[32]
+	mi := &file_ipc_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3324,7 +3495,7 @@ func (x *ReactionsChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactionsChanged.ProtoReflect.Descriptor instead.
 func (*ReactionsChanged) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{32}
+	return file_ipc_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ReactionsChanged) GetAccountId() string {
@@ -3369,7 +3540,7 @@ type LinkPreview struct {
 
 func (x *LinkPreview) Reset() {
 	*x = LinkPreview{}
-	mi := &file_ipc_proto_msgTypes[33]
+	mi := &file_ipc_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3381,7 +3552,7 @@ func (x *LinkPreview) String() string {
 func (*LinkPreview) ProtoMessage() {}
 
 func (x *LinkPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[33]
+	mi := &file_ipc_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3394,7 +3565,7 @@ func (x *LinkPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkPreview.ProtoReflect.Descriptor instead.
 func (*LinkPreview) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{33}
+	return file_ipc_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *LinkPreview) GetUrl() string {
@@ -3452,7 +3623,7 @@ type Quote struct {
 
 func (x *Quote) Reset() {
 	*x = Quote{}
-	mi := &file_ipc_proto_msgTypes[34]
+	mi := &file_ipc_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3464,7 +3635,7 @@ func (x *Quote) String() string {
 func (*Quote) ProtoMessage() {}
 
 func (x *Quote) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[34]
+	mi := &file_ipc_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3477,7 +3648,7 @@ func (x *Quote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Quote.ProtoReflect.Descriptor instead.
 func (*Quote) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{34}
+	return file_ipc_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Quote) GetMessageId() string {
@@ -3576,7 +3747,7 @@ type Media struct {
 
 func (x *Media) Reset() {
 	*x = Media{}
-	mi := &file_ipc_proto_msgTypes[35]
+	mi := &file_ipc_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3588,7 +3759,7 @@ func (x *Media) String() string {
 func (*Media) ProtoMessage() {}
 
 func (x *Media) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[35]
+	mi := &file_ipc_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3601,7 +3772,7 @@ func (x *Media) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Media.ProtoReflect.Descriptor instead.
 func (*Media) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{35}
+	return file_ipc_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *Media) GetKind() MediaKind {
@@ -3719,7 +3890,7 @@ type SendMedia struct {
 
 func (x *SendMedia) Reset() {
 	*x = SendMedia{}
-	mi := &file_ipc_proto_msgTypes[36]
+	mi := &file_ipc_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3731,7 +3902,7 @@ func (x *SendMedia) String() string {
 func (*SendMedia) ProtoMessage() {}
 
 func (x *SendMedia) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[36]
+	mi := &file_ipc_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3744,7 +3915,7 @@ func (x *SendMedia) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMedia.ProtoReflect.Descriptor instead.
 func (*SendMedia) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{36}
+	return file_ipc_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SendMedia) GetAccountId() string {
@@ -3829,7 +4000,7 @@ type ListStickers struct {
 
 func (x *ListStickers) Reset() {
 	*x = ListStickers{}
-	mi := &file_ipc_proto_msgTypes[37]
+	mi := &file_ipc_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3841,7 +4012,7 @@ func (x *ListStickers) String() string {
 func (*ListStickers) ProtoMessage() {}
 
 func (x *ListStickers) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[37]
+	mi := &file_ipc_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3854,7 +4025,7 @@ func (x *ListStickers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStickers.ProtoReflect.Descriptor instead.
 func (*ListStickers) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{37}
+	return file_ipc_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListStickers) GetAccountId() string {
@@ -3873,7 +4044,7 @@ type StickerList struct {
 
 func (x *StickerList) Reset() {
 	*x = StickerList{}
-	mi := &file_ipc_proto_msgTypes[38]
+	mi := &file_ipc_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3885,7 +4056,7 @@ func (x *StickerList) String() string {
 func (*StickerList) ProtoMessage() {}
 
 func (x *StickerList) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[38]
+	mi := &file_ipc_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3898,7 +4069,7 @@ func (x *StickerList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StickerList.ProtoReflect.Descriptor instead.
 func (*StickerList) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{38}
+	return file_ipc_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *StickerList) GetStickers() []*Sticker {
@@ -3925,7 +4096,7 @@ type Sticker struct {
 
 func (x *Sticker) Reset() {
 	*x = Sticker{}
-	mi := &file_ipc_proto_msgTypes[39]
+	mi := &file_ipc_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3937,7 +4108,7 @@ func (x *Sticker) String() string {
 func (*Sticker) ProtoMessage() {}
 
 func (x *Sticker) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[39]
+	mi := &file_ipc_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3950,7 +4121,7 @@ func (x *Sticker) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Sticker.ProtoReflect.Descriptor instead.
 func (*Sticker) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{39}
+	return file_ipc_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *Sticker) GetChatJid() string {
@@ -3997,7 +4168,7 @@ type SendSticker struct {
 
 func (x *SendSticker) Reset() {
 	*x = SendSticker{}
-	mi := &file_ipc_proto_msgTypes[40]
+	mi := &file_ipc_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4009,7 +4180,7 @@ func (x *SendSticker) String() string {
 func (*SendSticker) ProtoMessage() {}
 
 func (x *SendSticker) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[40]
+	mi := &file_ipc_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4022,7 +4193,7 @@ func (x *SendSticker) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendSticker.ProtoReflect.Descriptor instead.
 func (*SendSticker) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{40}
+	return file_ipc_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SendSticker) GetAccountId() string {
@@ -4071,7 +4242,7 @@ type ListGifs struct {
 
 func (x *ListGifs) Reset() {
 	*x = ListGifs{}
-	mi := &file_ipc_proto_msgTypes[41]
+	mi := &file_ipc_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4083,7 +4254,7 @@ func (x *ListGifs) String() string {
 func (*ListGifs) ProtoMessage() {}
 
 func (x *ListGifs) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[41]
+	mi := &file_ipc_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4096,7 +4267,7 @@ func (x *ListGifs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGifs.ProtoReflect.Descriptor instead.
 func (*ListGifs) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{41}
+	return file_ipc_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListGifs) GetAccountId() string {
@@ -4115,7 +4286,7 @@ type GifList struct {
 
 func (x *GifList) Reset() {
 	*x = GifList{}
-	mi := &file_ipc_proto_msgTypes[42]
+	mi := &file_ipc_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4127,7 +4298,7 @@ func (x *GifList) String() string {
 func (*GifList) ProtoMessage() {}
 
 func (x *GifList) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[42]
+	mi := &file_ipc_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4140,7 +4311,7 @@ func (x *GifList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GifList.ProtoReflect.Descriptor instead.
 func (*GifList) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{42}
+	return file_ipc_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GifList) GetGifs() []*Gif {
@@ -4166,7 +4337,7 @@ type Gif struct {
 
 func (x *Gif) Reset() {
 	*x = Gif{}
-	mi := &file_ipc_proto_msgTypes[43]
+	mi := &file_ipc_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4178,7 +4349,7 @@ func (x *Gif) String() string {
 func (*Gif) ProtoMessage() {}
 
 func (x *Gif) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[43]
+	mi := &file_ipc_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4191,7 +4362,7 @@ func (x *Gif) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Gif.ProtoReflect.Descriptor instead.
 func (*Gif) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{43}
+	return file_ipc_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *Gif) GetChatJid() string {
@@ -4236,7 +4407,7 @@ type SendGif struct {
 
 func (x *SendGif) Reset() {
 	*x = SendGif{}
-	mi := &file_ipc_proto_msgTypes[44]
+	mi := &file_ipc_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4248,7 +4419,7 @@ func (x *SendGif) String() string {
 func (*SendGif) ProtoMessage() {}
 
 func (x *SendGif) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[44]
+	mi := &file_ipc_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4261,7 +4432,7 @@ func (x *SendGif) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendGif.ProtoReflect.Descriptor instead.
 func (*SendGif) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{44}
+	return file_ipc_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SendGif) GetAccountId() string {
@@ -4306,7 +4477,7 @@ type SetFavoriteSticker struct {
 
 func (x *SetFavoriteSticker) Reset() {
 	*x = SetFavoriteSticker{}
-	mi := &file_ipc_proto_msgTypes[45]
+	mi := &file_ipc_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4318,7 +4489,7 @@ func (x *SetFavoriteSticker) String() string {
 func (*SetFavoriteSticker) ProtoMessage() {}
 
 func (x *SetFavoriteSticker) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[45]
+	mi := &file_ipc_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4331,7 +4502,7 @@ func (x *SetFavoriteSticker) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFavoriteSticker.ProtoReflect.Descriptor instead.
 func (*SetFavoriteSticker) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{45}
+	return file_ipc_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SetFavoriteSticker) GetAccountId() string {
@@ -4374,7 +4545,7 @@ type ListParticipants struct {
 
 func (x *ListParticipants) Reset() {
 	*x = ListParticipants{}
-	mi := &file_ipc_proto_msgTypes[46]
+	mi := &file_ipc_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4386,7 +4557,7 @@ func (x *ListParticipants) String() string {
 func (*ListParticipants) ProtoMessage() {}
 
 func (x *ListParticipants) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[46]
+	mi := &file_ipc_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4399,7 +4570,7 @@ func (x *ListParticipants) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListParticipants.ProtoReflect.Descriptor instead.
 func (*ListParticipants) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{46}
+	return file_ipc_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ListParticipants) GetAccountId() string {
@@ -4426,7 +4597,7 @@ type ParticipantList struct {
 
 func (x *ParticipantList) Reset() {
 	*x = ParticipantList{}
-	mi := &file_ipc_proto_msgTypes[47]
+	mi := &file_ipc_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4438,7 +4609,7 @@ func (x *ParticipantList) String() string {
 func (*ParticipantList) ProtoMessage() {}
 
 func (x *ParticipantList) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[47]
+	mi := &file_ipc_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4451,7 +4622,7 @@ func (x *ParticipantList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParticipantList.ProtoReflect.Descriptor instead.
 func (*ParticipantList) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{47}
+	return file_ipc_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ParticipantList) GetChatJid() string {
@@ -4479,7 +4650,7 @@ type ListContacts struct {
 
 func (x *ListContacts) Reset() {
 	*x = ListContacts{}
-	mi := &file_ipc_proto_msgTypes[48]
+	mi := &file_ipc_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4491,7 +4662,7 @@ func (x *ListContacts) String() string {
 func (*ListContacts) ProtoMessage() {}
 
 func (x *ListContacts) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[48]
+	mi := &file_ipc_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4504,7 +4675,7 @@ func (x *ListContacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContacts.ProtoReflect.Descriptor instead.
 func (*ListContacts) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{48}
+	return file_ipc_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListContacts) GetAccountId() string {
@@ -4524,7 +4695,7 @@ type ContactList struct {
 
 func (x *ContactList) Reset() {
 	*x = ContactList{}
-	mi := &file_ipc_proto_msgTypes[49]
+	mi := &file_ipc_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4536,7 +4707,7 @@ func (x *ContactList) String() string {
 func (*ContactList) ProtoMessage() {}
 
 func (x *ContactList) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[49]
+	mi := &file_ipc_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4549,7 +4720,7 @@ func (x *ContactList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactList.ProtoReflect.Descriptor instead.
 func (*ContactList) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{49}
+	return file_ipc_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ContactList) GetContacts() []*Participant {
@@ -4572,7 +4743,7 @@ type SendContacts struct {
 
 func (x *SendContacts) Reset() {
 	*x = SendContacts{}
-	mi := &file_ipc_proto_msgTypes[50]
+	mi := &file_ipc_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4584,7 +4755,7 @@ func (x *SendContacts) String() string {
 func (*SendContacts) ProtoMessage() {}
 
 func (x *SendContacts) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[50]
+	mi := &file_ipc_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4597,7 +4768,7 @@ func (x *SendContacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendContacts.ProtoReflect.Descriptor instead.
 func (*SendContacts) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{50}
+	return file_ipc_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SendContacts) GetAccountId() string {
@@ -4637,7 +4808,7 @@ type SendLocation struct {
 
 func (x *SendLocation) Reset() {
 	*x = SendLocation{}
-	mi := &file_ipc_proto_msgTypes[51]
+	mi := &file_ipc_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4649,7 +4820,7 @@ func (x *SendLocation) String() string {
 func (*SendLocation) ProtoMessage() {}
 
 func (x *SendLocation) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[51]
+	mi := &file_ipc_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4662,7 +4833,7 @@ func (x *SendLocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendLocation.ProtoReflect.Descriptor instead.
 func (*SendLocation) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{51}
+	return file_ipc_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *SendLocation) GetAccountId() string {
@@ -4713,7 +4884,7 @@ type Participant struct {
 
 func (x *Participant) Reset() {
 	*x = Participant{}
-	mi := &file_ipc_proto_msgTypes[52]
+	mi := &file_ipc_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4725,7 +4896,7 @@ func (x *Participant) String() string {
 func (*Participant) ProtoMessage() {}
 
 func (x *Participant) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[52]
+	mi := &file_ipc_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4738,7 +4909,7 @@ func (x *Participant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Participant.ProtoReflect.Descriptor instead.
 func (*Participant) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{52}
+	return file_ipc_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *Participant) GetJid() string {
@@ -4775,7 +4946,7 @@ type UnlockChats struct {
 
 func (x *UnlockChats) Reset() {
 	*x = UnlockChats{}
-	mi := &file_ipc_proto_msgTypes[53]
+	mi := &file_ipc_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4787,7 +4958,7 @@ func (x *UnlockChats) String() string {
 func (*UnlockChats) ProtoMessage() {}
 
 func (x *UnlockChats) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[53]
+	mi := &file_ipc_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4800,7 +4971,7 @@ func (x *UnlockChats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlockChats.ProtoReflect.Descriptor instead.
 func (*UnlockChats) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{53}
+	return file_ipc_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *UnlockChats) GetAccountId() string {
@@ -4827,7 +4998,7 @@ type Quit struct {
 
 func (x *Quit) Reset() {
 	*x = Quit{}
-	mi := &file_ipc_proto_msgTypes[54]
+	mi := &file_ipc_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4839,7 +5010,7 @@ func (x *Quit) String() string {
 func (*Quit) ProtoMessage() {}
 
 func (x *Quit) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[54]
+	mi := &file_ipc_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4852,7 +5023,7 @@ func (x *Quit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Quit.ProtoReflect.Descriptor instead.
 func (*Quit) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{54}
+	return file_ipc_proto_rawDescGZIP(), []int{56}
 }
 
 // The user's preferences, stored in config.json. Answered with settings.
@@ -4864,7 +5035,7 @@ type GetSettings struct {
 
 func (x *GetSettings) Reset() {
 	*x = GetSettings{}
-	mi := &file_ipc_proto_msgTypes[55]
+	mi := &file_ipc_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4876,7 +5047,7 @@ func (x *GetSettings) String() string {
 func (*GetSettings) ProtoMessage() {}
 
 func (x *GetSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[55]
+	mi := &file_ipc_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4889,7 +5060,7 @@ func (x *GetSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettings.ProtoReflect.Descriptor instead.
 func (*GetSettings) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{55}
+	return file_ipc_proto_rawDescGZIP(), []int{57}
 }
 
 // Saves and applies preferences. Answered with settings, or error if a
@@ -4903,7 +5074,7 @@ type SetSettings struct {
 
 func (x *SetSettings) Reset() {
 	*x = SetSettings{}
-	mi := &file_ipc_proto_msgTypes[56]
+	mi := &file_ipc_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4915,7 +5086,7 @@ func (x *SetSettings) String() string {
 func (*SetSettings) ProtoMessage() {}
 
 func (x *SetSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[56]
+	mi := &file_ipc_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4928,7 +5099,7 @@ func (x *SetSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSettings.ProtoReflect.Descriptor instead.
 func (*SetSettings) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{56}
+	return file_ipc_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *SetSettings) GetSettings() *Settings {
@@ -4957,14 +5128,16 @@ type Settings struct {
 	// user's own, which the UI keeps in its data directory.
 	ChatBackground string `protobuf:"bytes,7,opt,name=chat_background,json=chatBackground,proto3" json:"chat_background,omitempty"`
 	// Read by the UI: open places in Google Maps instead of OpenStreetMap.
-	GoogleMaps    bool `protobuf:"varint,8,opt,name=google_maps,json=googleMaps,proto3" json:"google_maps,omitempty"`
+	GoogleMaps bool `protobuf:"varint,8,opt,name=google_maps,json=googleMaps,proto3" json:"google_maps,omitempty"`
+	// Show places on a map, fetched from OpenStreetMap.
+	Maps          bool `protobuf:"varint,9,opt,name=maps,proto3" json:"maps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Settings) Reset() {
 	*x = Settings{}
-	mi := &file_ipc_proto_msgTypes[57]
+	mi := &file_ipc_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4976,7 +5149,7 @@ func (x *Settings) String() string {
 func (*Settings) ProtoMessage() {}
 
 func (x *Settings) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[57]
+	mi := &file_ipc_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4989,7 +5162,7 @@ func (x *Settings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Settings.ProtoReflect.Descriptor instead.
 func (*Settings) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{57}
+	return file_ipc_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *Settings) GetHideNotificationContent() bool {
@@ -5048,6 +5221,13 @@ func (x *Settings) GetGoogleMaps() bool {
 	return false
 }
 
+func (x *Settings) GetMaps() bool {
+	if x != nil {
+		return x.Maps
+	}
+	return false
+}
+
 // Fetches a chat's profile or group picture into the cache. Answered with
 // ack; if a picture is found, chat_changed follows with its avatar_path.
 type FetchAvatar struct {
@@ -5060,7 +5240,7 @@ type FetchAvatar struct {
 
 func (x *FetchAvatar) Reset() {
 	*x = FetchAvatar{}
-	mi := &file_ipc_proto_msgTypes[58]
+	mi := &file_ipc_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5072,7 +5252,7 @@ func (x *FetchAvatar) String() string {
 func (*FetchAvatar) ProtoMessage() {}
 
 func (x *FetchAvatar) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[58]
+	mi := &file_ipc_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5085,7 +5265,7 @@ func (x *FetchAvatar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchAvatar.ProtoReflect.Descriptor instead.
 func (*FetchAvatar) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{58}
+	return file_ipc_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *FetchAvatar) GetAccountId() string {
@@ -5114,7 +5294,7 @@ type PersonAvatar struct {
 
 func (x *PersonAvatar) Reset() {
 	*x = PersonAvatar{}
-	mi := &file_ipc_proto_msgTypes[59]
+	mi := &file_ipc_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5126,7 +5306,7 @@ func (x *PersonAvatar) String() string {
 func (*PersonAvatar) ProtoMessage() {}
 
 func (x *PersonAvatar) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[59]
+	mi := &file_ipc_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5139,7 +5319,7 @@ func (x *PersonAvatar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersonAvatar.ProtoReflect.Descriptor instead.
 func (*PersonAvatar) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{59}
+	return file_ipc_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *PersonAvatar) GetAccountId() string {
@@ -5176,7 +5356,7 @@ type DownloadMedia struct {
 
 func (x *DownloadMedia) Reset() {
 	*x = DownloadMedia{}
-	mi := &file_ipc_proto_msgTypes[60]
+	mi := &file_ipc_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5188,7 +5368,7 @@ func (x *DownloadMedia) String() string {
 func (*DownloadMedia) ProtoMessage() {}
 
 func (x *DownloadMedia) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[60]
+	mi := &file_ipc_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5201,7 +5381,7 @@ func (x *DownloadMedia) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadMedia.ProtoReflect.Descriptor instead.
 func (*DownloadMedia) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{60}
+	return file_ipc_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *DownloadMedia) GetAccountId() string {
@@ -5239,7 +5419,7 @@ type MediaReady struct {
 
 func (x *MediaReady) Reset() {
 	*x = MediaReady{}
-	mi := &file_ipc_proto_msgTypes[61]
+	mi := &file_ipc_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5251,7 +5431,7 @@ func (x *MediaReady) String() string {
 func (*MediaReady) ProtoMessage() {}
 
 func (x *MediaReady) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[61]
+	mi := &file_ipc_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5264,7 +5444,7 @@ func (x *MediaReady) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaReady.ProtoReflect.Descriptor instead.
 func (*MediaReady) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{61}
+	return file_ipc_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *MediaReady) GetAccountId() string {
@@ -5315,7 +5495,7 @@ type MessagesExpired struct {
 
 func (x *MessagesExpired) Reset() {
 	*x = MessagesExpired{}
-	mi := &file_ipc_proto_msgTypes[62]
+	mi := &file_ipc_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5327,7 +5507,7 @@ func (x *MessagesExpired) String() string {
 func (*MessagesExpired) ProtoMessage() {}
 
 func (x *MessagesExpired) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[62]
+	mi := &file_ipc_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5340,7 +5520,7 @@ func (x *MessagesExpired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessagesExpired.ProtoReflect.Descriptor instead.
 func (*MessagesExpired) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{62}
+	return file_ipc_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *MessagesExpired) GetAccountId() string {
@@ -5377,7 +5557,7 @@ type MessageStatusChanged struct {
 
 func (x *MessageStatusChanged) Reset() {
 	*x = MessageStatusChanged{}
-	mi := &file_ipc_proto_msgTypes[63]
+	mi := &file_ipc_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5389,7 +5569,7 @@ func (x *MessageStatusChanged) String() string {
 func (*MessageStatusChanged) ProtoMessage() {}
 
 func (x *MessageStatusChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_ipc_proto_msgTypes[63]
+	mi := &file_ipc_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5402,7 +5582,7 @@ func (x *MessageStatusChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageStatusChanged.ProtoReflect.Descriptor instead.
 func (*MessageStatusChanged) Descriptor() ([]byte, []int) {
-	return file_ipc_proto_rawDescGZIP(), []int{63}
+	return file_ipc_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *MessageStatusChanged) GetAccountId() string {
@@ -5437,7 +5617,7 @@ var File_ipc_proto protoreflect.FileDescriptor
 
 const file_ipc_proto_rawDesc = "" +
 	"\n" +
-	"\tipc.proto\x12\rwassup.ipc.v1\"\xbc\x0f\n" +
+	"\tipc.proto\x12\rwassup.ipc.v1\"\xf4\x0f\n" +
 	"\aRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12B\n" +
 	"\rlist_accounts\x18\x02 \x01(\v2\x1b.wassup.ipc.v1.ListAccountsH\x00R\flistAccounts\x129\n" +
@@ -5473,9 +5653,9 @@ const file_ipc_proto_rawDesc = "" +
 	"\rchoose_option\x18\x1c \x01(\v2\x1b.wassup.ipc.v1.ChooseOptionH\x00R\fchooseOption\x12B\n" +
 	"\rlist_contacts\x18\x1d \x01(\v2\x1b.wassup.ipc.v1.ListContactsH\x00R\flistContacts\x12B\n" +
 	"\rsend_contacts\x18\x1e \x01(\v2\x1b.wassup.ipc.v1.SendContactsH\x00R\fsendContacts\x12B\n" +
-	"\rsend_location\x18\x1f \x01(\v2\x1b.wassup.ipc.v1.SendLocationH\x00R\fsendLocationB\x06\n" +
-	"\x04kind\"\xfd\n" +
-	"\n" +
+	"\rsend_location\x18\x1f \x01(\v2\x1b.wassup.ipc.v1.SendLocationH\x00R\fsendLocation\x126\n" +
+	"\tfetch_map\x18  \x01(\v2\x17.wassup.ipc.v1.FetchMapH\x00R\bfetchMapB\x06\n" +
+	"\x04kind\"\xb5\v\n" +
 	"\x05Event\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\x04R\trequestId\x12,\n" +
@@ -5503,7 +5683,8 @@ const file_ipc_proto_rawDesc = "" +
 	"\x0fmessage_changed\x18\x14 \x01(\v2\x16.wassup.ipc.v1.MessageH\x00R\x0emessageChanged\x12,\n" +
 	"\x04gifs\x18\x15 \x01(\v2\x16.wassup.ipc.v1.GifListH\x00R\x04gifs\x128\n" +
 	"\bcontacts\x18\x16 \x01(\v2\x1a.wassup.ipc.v1.ContactListH\x00R\bcontacts\x12B\n" +
-	"\rperson_avatar\x18\x17 \x01(\v2\x1b.wassup.ipc.v1.PersonAvatarH\x00R\fpersonAvatarB\x06\n" +
+	"\rperson_avatar\x18\x17 \x01(\v2\x1b.wassup.ipc.v1.PersonAvatarH\x00R\fpersonAvatar\x126\n" +
+	"\tmap_ready\x18\x18 \x01(\v2\x17.wassup.ipc.v1.MapReadyH\x00R\bmapReadyB\x06\n" +
 	"\x04kind\"\x0e\n" +
 	"\fListAccounts\"*\n" +
 	"\tListChats\x12\x1d\n" +
@@ -5616,7 +5797,7 @@ const file_ipc_proto_rawDesc = "" +
 	"\x05phone\x18\x02 \x01(\tR\x05phone\x12\x19\n" +
 	"\bchat_jid\x18\x03 \x01(\tR\achatJid\x12\x1f\n" +
 	"\vavatar_path\x18\x04 \x01(\tR\n" +
-	"avatarPath\"\xe5\x01\n" +
+	"avatarPath\"\x80\x02\n" +
 	"\x05Place\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x18\n" +
@@ -5624,10 +5805,22 @@ const file_ipc_proto_rawDesc = "" +
 	"\blatitude\x18\x04 \x01(\x01H\x00R\blatitude\x88\x01\x01\x12!\n" +
 	"\tlongitude\x18\x05 \x01(\x01H\x01R\tlongitude\x88\x01\x01\x12!\n" +
 	"\fpicture_path\x18\x06 \x01(\tR\vpicturePath\x12\x12\n" +
-	"\x04live\x18\a \x01(\bR\x04liveB\v\n" +
+	"\x04live\x18\a \x01(\bR\x04live\x12\x19\n" +
+	"\bmap_path\x18\b \x01(\tR\amapPathB\v\n" +
 	"\t_latitudeB\f\n" +
 	"\n" +
-	"_longitude\"\xd4\x01\n" +
+	"_longitude\"c\n" +
+	"\bFetchMap\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1a\n" +
+	"\blatitude\x18\x02 \x01(\x01R\blatitude\x12\x1c\n" +
+	"\tlongitude\x18\x03 \x01(\x01R\tlongitude\"w\n" +
+	"\bMapReady\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1a\n" +
+	"\blatitude\x18\x02 \x01(\x01R\blatitude\x12\x1c\n" +
+	"\tlongitude\x18\x03 \x01(\x01R\tlongitude\x12\x12\n" +
+	"\x04path\x18\x04 \x01(\tR\x04path\"\xd4\x01\n" +
 	"\x06Option\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x10\n" +
@@ -5826,7 +6019,7 @@ const file_ipc_proto_rawDesc = "" +
 	"\x04Quit\"\r\n" +
 	"\vGetSettings\"B\n" +
 	"\vSetSettings\x123\n" +
-	"\bsettings\x18\x01 \x01(\v2\x17.wassup.ipc.v1.SettingsR\bsettings\"\xb9\x02\n" +
+	"\bsettings\x18\x01 \x01(\v2\x17.wassup.ipc.v1.SettingsR\bsettings\"\xcd\x02\n" +
 	"\bSettings\x12:\n" +
 	"\x19hide_notification_content\x18\x01 \x01(\bR\x17hideNotificationContent\x12$\n" +
 	"\x0emedia_cache_mb\x18\x02 \x01(\rR\fmediaCacheMb\x12#\n" +
@@ -5836,7 +6029,8 @@ const file_ipc_proto_rawDesc = "" +
 	"\rlink_previews\x18\x06 \x01(\bR\flinkPreviews\x12'\n" +
 	"\x0fchat_background\x18\a \x01(\tR\x0echatBackground\x12\x1f\n" +
 	"\vgoogle_maps\x18\b \x01(\bR\n" +
-	"googleMaps\"G\n" +
+	"googleMaps\x12\x12\n" +
+	"\x04maps\x18\t \x01(\bR\x04maps\"G\n" +
 	"\vFetchAvatar\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
@@ -5913,7 +6107,7 @@ func file_ipc_proto_rawDescGZIP() []byte {
 }
 
 var file_ipc_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_ipc_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
+var file_ipc_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
 var file_ipc_proto_goTypes = []any{
 	(ConnectionState)(0),         // 0: wassup.ipc.v1.ConnectionState
 	(OptionReply)(0),             // 1: wassup.ipc.v1.OptionReply
@@ -5941,48 +6135,50 @@ var file_ipc_proto_goTypes = []any{
 	(*Message)(nil),              // 23: wassup.ipc.v1.Message
 	(*SharedContact)(nil),        // 24: wassup.ipc.v1.SharedContact
 	(*Place)(nil),                // 25: wassup.ipc.v1.Place
-	(*Option)(nil),               // 26: wassup.ipc.v1.Option
-	(*ChooseOption)(nil),         // 27: wassup.ipc.v1.ChooseOption
-	(*Mention)(nil),              // 28: wassup.ipc.v1.Mention
-	(*Reaction)(nil),             // 29: wassup.ipc.v1.Reaction
-	(*LoadOlder)(nil),            // 30: wassup.ipc.v1.LoadOlder
-	(*HistoryAdded)(nil),         // 31: wassup.ipc.v1.HistoryAdded
-	(*React)(nil),                // 32: wassup.ipc.v1.React
-	(*EditMessage)(nil),          // 33: wassup.ipc.v1.EditMessage
-	(*DeleteMessage)(nil),        // 34: wassup.ipc.v1.DeleteMessage
-	(*ForwardMessage)(nil),       // 35: wassup.ipc.v1.ForwardMessage
-	(*ReactionsChanged)(nil),     // 36: wassup.ipc.v1.ReactionsChanged
-	(*LinkPreview)(nil),          // 37: wassup.ipc.v1.LinkPreview
-	(*Quote)(nil),                // 38: wassup.ipc.v1.Quote
-	(*Media)(nil),                // 39: wassup.ipc.v1.Media
-	(*SendMedia)(nil),            // 40: wassup.ipc.v1.SendMedia
-	(*ListStickers)(nil),         // 41: wassup.ipc.v1.ListStickers
-	(*StickerList)(nil),          // 42: wassup.ipc.v1.StickerList
-	(*Sticker)(nil),              // 43: wassup.ipc.v1.Sticker
-	(*SendSticker)(nil),          // 44: wassup.ipc.v1.SendSticker
-	(*ListGifs)(nil),             // 45: wassup.ipc.v1.ListGifs
-	(*GifList)(nil),              // 46: wassup.ipc.v1.GifList
-	(*Gif)(nil),                  // 47: wassup.ipc.v1.Gif
-	(*SendGif)(nil),              // 48: wassup.ipc.v1.SendGif
-	(*SetFavoriteSticker)(nil),   // 49: wassup.ipc.v1.SetFavoriteSticker
-	(*ListParticipants)(nil),     // 50: wassup.ipc.v1.ListParticipants
-	(*ParticipantList)(nil),      // 51: wassup.ipc.v1.ParticipantList
-	(*ListContacts)(nil),         // 52: wassup.ipc.v1.ListContacts
-	(*ContactList)(nil),          // 53: wassup.ipc.v1.ContactList
-	(*SendContacts)(nil),         // 54: wassup.ipc.v1.SendContacts
-	(*SendLocation)(nil),         // 55: wassup.ipc.v1.SendLocation
-	(*Participant)(nil),          // 56: wassup.ipc.v1.Participant
-	(*UnlockChats)(nil),          // 57: wassup.ipc.v1.UnlockChats
-	(*Quit)(nil),                 // 58: wassup.ipc.v1.Quit
-	(*GetSettings)(nil),          // 59: wassup.ipc.v1.GetSettings
-	(*SetSettings)(nil),          // 60: wassup.ipc.v1.SetSettings
-	(*Settings)(nil),             // 61: wassup.ipc.v1.Settings
-	(*FetchAvatar)(nil),          // 62: wassup.ipc.v1.FetchAvatar
-	(*PersonAvatar)(nil),         // 63: wassup.ipc.v1.PersonAvatar
-	(*DownloadMedia)(nil),        // 64: wassup.ipc.v1.DownloadMedia
-	(*MediaReady)(nil),           // 65: wassup.ipc.v1.MediaReady
-	(*MessagesExpired)(nil),      // 66: wassup.ipc.v1.MessagesExpired
-	(*MessageStatusChanged)(nil), // 67: wassup.ipc.v1.MessageStatusChanged
+	(*FetchMap)(nil),             // 26: wassup.ipc.v1.FetchMap
+	(*MapReady)(nil),             // 27: wassup.ipc.v1.MapReady
+	(*Option)(nil),               // 28: wassup.ipc.v1.Option
+	(*ChooseOption)(nil),         // 29: wassup.ipc.v1.ChooseOption
+	(*Mention)(nil),              // 30: wassup.ipc.v1.Mention
+	(*Reaction)(nil),             // 31: wassup.ipc.v1.Reaction
+	(*LoadOlder)(nil),            // 32: wassup.ipc.v1.LoadOlder
+	(*HistoryAdded)(nil),         // 33: wassup.ipc.v1.HistoryAdded
+	(*React)(nil),                // 34: wassup.ipc.v1.React
+	(*EditMessage)(nil),          // 35: wassup.ipc.v1.EditMessage
+	(*DeleteMessage)(nil),        // 36: wassup.ipc.v1.DeleteMessage
+	(*ForwardMessage)(nil),       // 37: wassup.ipc.v1.ForwardMessage
+	(*ReactionsChanged)(nil),     // 38: wassup.ipc.v1.ReactionsChanged
+	(*LinkPreview)(nil),          // 39: wassup.ipc.v1.LinkPreview
+	(*Quote)(nil),                // 40: wassup.ipc.v1.Quote
+	(*Media)(nil),                // 41: wassup.ipc.v1.Media
+	(*SendMedia)(nil),            // 42: wassup.ipc.v1.SendMedia
+	(*ListStickers)(nil),         // 43: wassup.ipc.v1.ListStickers
+	(*StickerList)(nil),          // 44: wassup.ipc.v1.StickerList
+	(*Sticker)(nil),              // 45: wassup.ipc.v1.Sticker
+	(*SendSticker)(nil),          // 46: wassup.ipc.v1.SendSticker
+	(*ListGifs)(nil),             // 47: wassup.ipc.v1.ListGifs
+	(*GifList)(nil),              // 48: wassup.ipc.v1.GifList
+	(*Gif)(nil),                  // 49: wassup.ipc.v1.Gif
+	(*SendGif)(nil),              // 50: wassup.ipc.v1.SendGif
+	(*SetFavoriteSticker)(nil),   // 51: wassup.ipc.v1.SetFavoriteSticker
+	(*ListParticipants)(nil),     // 52: wassup.ipc.v1.ListParticipants
+	(*ParticipantList)(nil),      // 53: wassup.ipc.v1.ParticipantList
+	(*ListContacts)(nil),         // 54: wassup.ipc.v1.ListContacts
+	(*ContactList)(nil),          // 55: wassup.ipc.v1.ContactList
+	(*SendContacts)(nil),         // 56: wassup.ipc.v1.SendContacts
+	(*SendLocation)(nil),         // 57: wassup.ipc.v1.SendLocation
+	(*Participant)(nil),          // 58: wassup.ipc.v1.Participant
+	(*UnlockChats)(nil),          // 59: wassup.ipc.v1.UnlockChats
+	(*Quit)(nil),                 // 60: wassup.ipc.v1.Quit
+	(*GetSettings)(nil),          // 61: wassup.ipc.v1.GetSettings
+	(*SetSettings)(nil),          // 62: wassup.ipc.v1.SetSettings
+	(*Settings)(nil),             // 63: wassup.ipc.v1.Settings
+	(*FetchAvatar)(nil),          // 64: wassup.ipc.v1.FetchAvatar
+	(*PersonAvatar)(nil),         // 65: wassup.ipc.v1.PersonAvatar
+	(*DownloadMedia)(nil),        // 66: wassup.ipc.v1.DownloadMedia
+	(*MediaReady)(nil),           // 67: wassup.ipc.v1.MediaReady
+	(*MessagesExpired)(nil),      // 68: wassup.ipc.v1.MessagesExpired
+	(*MessageStatusChanged)(nil), // 69: wassup.ipc.v1.MessageStatusChanged
 }
 var file_ipc_proto_depIdxs = []int32{
 	6,  // 0: wassup.ipc.v1.Request.list_accounts:type_name -> wassup.ipc.v1.ListAccounts
@@ -5992,80 +6188,82 @@ var file_ipc_proto_depIdxs = []int32{
 	11, // 4: wassup.ipc.v1.Request.link_account:type_name -> wassup.ipc.v1.LinkAccount
 	14, // 5: wassup.ipc.v1.Request.mark_read:type_name -> wassup.ipc.v1.MarkRead
 	15, // 6: wassup.ipc.v1.Request.set_active_chat:type_name -> wassup.ipc.v1.SetActiveChat
-	64, // 7: wassup.ipc.v1.Request.download_media:type_name -> wassup.ipc.v1.DownloadMedia
-	40, // 8: wassup.ipc.v1.Request.send_media:type_name -> wassup.ipc.v1.SendMedia
-	62, // 9: wassup.ipc.v1.Request.fetch_avatar:type_name -> wassup.ipc.v1.FetchAvatar
-	41, // 10: wassup.ipc.v1.Request.list_stickers:type_name -> wassup.ipc.v1.ListStickers
-	44, // 11: wassup.ipc.v1.Request.send_sticker:type_name -> wassup.ipc.v1.SendSticker
-	57, // 12: wassup.ipc.v1.Request.unlock_chats:type_name -> wassup.ipc.v1.UnlockChats
-	59, // 13: wassup.ipc.v1.Request.get_settings:type_name -> wassup.ipc.v1.GetSettings
-	60, // 14: wassup.ipc.v1.Request.set_settings:type_name -> wassup.ipc.v1.SetSettings
-	58, // 15: wassup.ipc.v1.Request.quit:type_name -> wassup.ipc.v1.Quit
+	66, // 7: wassup.ipc.v1.Request.download_media:type_name -> wassup.ipc.v1.DownloadMedia
+	42, // 8: wassup.ipc.v1.Request.send_media:type_name -> wassup.ipc.v1.SendMedia
+	64, // 9: wassup.ipc.v1.Request.fetch_avatar:type_name -> wassup.ipc.v1.FetchAvatar
+	43, // 10: wassup.ipc.v1.Request.list_stickers:type_name -> wassup.ipc.v1.ListStickers
+	46, // 11: wassup.ipc.v1.Request.send_sticker:type_name -> wassup.ipc.v1.SendSticker
+	59, // 12: wassup.ipc.v1.Request.unlock_chats:type_name -> wassup.ipc.v1.UnlockChats
+	61, // 13: wassup.ipc.v1.Request.get_settings:type_name -> wassup.ipc.v1.GetSettings
+	62, // 14: wassup.ipc.v1.Request.set_settings:type_name -> wassup.ipc.v1.SetSettings
+	60, // 15: wassup.ipc.v1.Request.quit:type_name -> wassup.ipc.v1.Quit
 	9,  // 16: wassup.ipc.v1.Request.search_messages:type_name -> wassup.ipc.v1.SearchMessages
-	32, // 17: wassup.ipc.v1.Request.react:type_name -> wassup.ipc.v1.React
-	30, // 18: wassup.ipc.v1.Request.load_older:type_name -> wassup.ipc.v1.LoadOlder
-	49, // 19: wassup.ipc.v1.Request.set_favorite_sticker:type_name -> wassup.ipc.v1.SetFavoriteSticker
-	50, // 20: wassup.ipc.v1.Request.list_participants:type_name -> wassup.ipc.v1.ListParticipants
-	33, // 21: wassup.ipc.v1.Request.edit_message:type_name -> wassup.ipc.v1.EditMessage
-	34, // 22: wassup.ipc.v1.Request.delete_message:type_name -> wassup.ipc.v1.DeleteMessage
-	35, // 23: wassup.ipc.v1.Request.forward_message:type_name -> wassup.ipc.v1.ForwardMessage
-	45, // 24: wassup.ipc.v1.Request.list_gifs:type_name -> wassup.ipc.v1.ListGifs
-	48, // 25: wassup.ipc.v1.Request.send_gif:type_name -> wassup.ipc.v1.SendGif
-	27, // 26: wassup.ipc.v1.Request.choose_option:type_name -> wassup.ipc.v1.ChooseOption
-	52, // 27: wassup.ipc.v1.Request.list_contacts:type_name -> wassup.ipc.v1.ListContacts
-	54, // 28: wassup.ipc.v1.Request.send_contacts:type_name -> wassup.ipc.v1.SendContacts
-	55, // 29: wassup.ipc.v1.Request.send_location:type_name -> wassup.ipc.v1.SendLocation
-	17, // 30: wassup.ipc.v1.Event.error:type_name -> wassup.ipc.v1.Error
-	18, // 31: wassup.ipc.v1.Event.accounts:type_name -> wassup.ipc.v1.AccountList
-	19, // 32: wassup.ipc.v1.Event.chats:type_name -> wassup.ipc.v1.ChatList
-	20, // 33: wassup.ipc.v1.Event.messages:type_name -> wassup.ipc.v1.MessageList
-	21, // 34: wassup.ipc.v1.Event.account_changed:type_name -> wassup.ipc.v1.Account
-	22, // 35: wassup.ipc.v1.Event.chat_changed:type_name -> wassup.ipc.v1.Chat
-	23, // 36: wassup.ipc.v1.Event.message_received:type_name -> wassup.ipc.v1.Message
-	12, // 37: wassup.ipc.v1.Event.qr_code:type_name -> wassup.ipc.v1.QrCode
-	13, // 38: wassup.ipc.v1.Event.link_failed:type_name -> wassup.ipc.v1.LinkFailed
-	67, // 39: wassup.ipc.v1.Event.message_status_changed:type_name -> wassup.ipc.v1.MessageStatusChanged
-	16, // 40: wassup.ipc.v1.Event.ack:type_name -> wassup.ipc.v1.Ack
-	65, // 41: wassup.ipc.v1.Event.media_ready:type_name -> wassup.ipc.v1.MediaReady
-	42, // 42: wassup.ipc.v1.Event.stickers:type_name -> wassup.ipc.v1.StickerList
-	66, // 43: wassup.ipc.v1.Event.messages_expired:type_name -> wassup.ipc.v1.MessagesExpired
-	61, // 44: wassup.ipc.v1.Event.settings:type_name -> wassup.ipc.v1.Settings
-	36, // 45: wassup.ipc.v1.Event.reactions_changed:type_name -> wassup.ipc.v1.ReactionsChanged
-	31, // 46: wassup.ipc.v1.Event.history_added:type_name -> wassup.ipc.v1.HistoryAdded
-	51, // 47: wassup.ipc.v1.Event.participants:type_name -> wassup.ipc.v1.ParticipantList
-	23, // 48: wassup.ipc.v1.Event.message_changed:type_name -> wassup.ipc.v1.Message
-	46, // 49: wassup.ipc.v1.Event.gifs:type_name -> wassup.ipc.v1.GifList
-	53, // 50: wassup.ipc.v1.Event.contacts:type_name -> wassup.ipc.v1.ContactList
-	63, // 51: wassup.ipc.v1.Event.person_avatar:type_name -> wassup.ipc.v1.PersonAvatar
-	21, // 52: wassup.ipc.v1.AccountList.accounts:type_name -> wassup.ipc.v1.Account
-	22, // 53: wassup.ipc.v1.ChatList.chats:type_name -> wassup.ipc.v1.Chat
-	23, // 54: wassup.ipc.v1.MessageList.messages:type_name -> wassup.ipc.v1.Message
-	0,  // 55: wassup.ipc.v1.Account.state:type_name -> wassup.ipc.v1.ConnectionState
-	3,  // 56: wassup.ipc.v1.Chat.last_status:type_name -> wassup.ipc.v1.MessageStatus
-	3,  // 57: wassup.ipc.v1.Message.status:type_name -> wassup.ipc.v1.MessageStatus
-	39, // 58: wassup.ipc.v1.Message.media:type_name -> wassup.ipc.v1.Media
-	38, // 59: wassup.ipc.v1.Message.quote:type_name -> wassup.ipc.v1.Quote
-	37, // 60: wassup.ipc.v1.Message.link:type_name -> wassup.ipc.v1.LinkPreview
-	29, // 61: wassup.ipc.v1.Message.reactions:type_name -> wassup.ipc.v1.Reaction
-	28, // 62: wassup.ipc.v1.Message.mentions:type_name -> wassup.ipc.v1.Mention
-	26, // 63: wassup.ipc.v1.Message.options:type_name -> wassup.ipc.v1.Option
-	24, // 64: wassup.ipc.v1.Message.contacts:type_name -> wassup.ipc.v1.SharedContact
-	25, // 65: wassup.ipc.v1.Message.place:type_name -> wassup.ipc.v1.Place
-	1,  // 66: wassup.ipc.v1.Option.reply:type_name -> wassup.ipc.v1.OptionReply
-	29, // 67: wassup.ipc.v1.ReactionsChanged.reactions:type_name -> wassup.ipc.v1.Reaction
-	2,  // 68: wassup.ipc.v1.Quote.kind:type_name -> wassup.ipc.v1.MediaKind
-	2,  // 69: wassup.ipc.v1.Media.kind:type_name -> wassup.ipc.v1.MediaKind
-	43, // 70: wassup.ipc.v1.StickerList.stickers:type_name -> wassup.ipc.v1.Sticker
-	47, // 71: wassup.ipc.v1.GifList.gifs:type_name -> wassup.ipc.v1.Gif
-	56, // 72: wassup.ipc.v1.ParticipantList.participants:type_name -> wassup.ipc.v1.Participant
-	56, // 73: wassup.ipc.v1.ContactList.contacts:type_name -> wassup.ipc.v1.Participant
-	61, // 74: wassup.ipc.v1.SetSettings.settings:type_name -> wassup.ipc.v1.Settings
-	3,  // 75: wassup.ipc.v1.MessageStatusChanged.status:type_name -> wassup.ipc.v1.MessageStatus
-	76, // [76:76] is the sub-list for method output_type
-	76, // [76:76] is the sub-list for method input_type
-	76, // [76:76] is the sub-list for extension type_name
-	76, // [76:76] is the sub-list for extension extendee
-	0,  // [0:76] is the sub-list for field type_name
+	34, // 17: wassup.ipc.v1.Request.react:type_name -> wassup.ipc.v1.React
+	32, // 18: wassup.ipc.v1.Request.load_older:type_name -> wassup.ipc.v1.LoadOlder
+	51, // 19: wassup.ipc.v1.Request.set_favorite_sticker:type_name -> wassup.ipc.v1.SetFavoriteSticker
+	52, // 20: wassup.ipc.v1.Request.list_participants:type_name -> wassup.ipc.v1.ListParticipants
+	35, // 21: wassup.ipc.v1.Request.edit_message:type_name -> wassup.ipc.v1.EditMessage
+	36, // 22: wassup.ipc.v1.Request.delete_message:type_name -> wassup.ipc.v1.DeleteMessage
+	37, // 23: wassup.ipc.v1.Request.forward_message:type_name -> wassup.ipc.v1.ForwardMessage
+	47, // 24: wassup.ipc.v1.Request.list_gifs:type_name -> wassup.ipc.v1.ListGifs
+	50, // 25: wassup.ipc.v1.Request.send_gif:type_name -> wassup.ipc.v1.SendGif
+	29, // 26: wassup.ipc.v1.Request.choose_option:type_name -> wassup.ipc.v1.ChooseOption
+	54, // 27: wassup.ipc.v1.Request.list_contacts:type_name -> wassup.ipc.v1.ListContacts
+	56, // 28: wassup.ipc.v1.Request.send_contacts:type_name -> wassup.ipc.v1.SendContacts
+	57, // 29: wassup.ipc.v1.Request.send_location:type_name -> wassup.ipc.v1.SendLocation
+	26, // 30: wassup.ipc.v1.Request.fetch_map:type_name -> wassup.ipc.v1.FetchMap
+	17, // 31: wassup.ipc.v1.Event.error:type_name -> wassup.ipc.v1.Error
+	18, // 32: wassup.ipc.v1.Event.accounts:type_name -> wassup.ipc.v1.AccountList
+	19, // 33: wassup.ipc.v1.Event.chats:type_name -> wassup.ipc.v1.ChatList
+	20, // 34: wassup.ipc.v1.Event.messages:type_name -> wassup.ipc.v1.MessageList
+	21, // 35: wassup.ipc.v1.Event.account_changed:type_name -> wassup.ipc.v1.Account
+	22, // 36: wassup.ipc.v1.Event.chat_changed:type_name -> wassup.ipc.v1.Chat
+	23, // 37: wassup.ipc.v1.Event.message_received:type_name -> wassup.ipc.v1.Message
+	12, // 38: wassup.ipc.v1.Event.qr_code:type_name -> wassup.ipc.v1.QrCode
+	13, // 39: wassup.ipc.v1.Event.link_failed:type_name -> wassup.ipc.v1.LinkFailed
+	69, // 40: wassup.ipc.v1.Event.message_status_changed:type_name -> wassup.ipc.v1.MessageStatusChanged
+	16, // 41: wassup.ipc.v1.Event.ack:type_name -> wassup.ipc.v1.Ack
+	67, // 42: wassup.ipc.v1.Event.media_ready:type_name -> wassup.ipc.v1.MediaReady
+	44, // 43: wassup.ipc.v1.Event.stickers:type_name -> wassup.ipc.v1.StickerList
+	68, // 44: wassup.ipc.v1.Event.messages_expired:type_name -> wassup.ipc.v1.MessagesExpired
+	63, // 45: wassup.ipc.v1.Event.settings:type_name -> wassup.ipc.v1.Settings
+	38, // 46: wassup.ipc.v1.Event.reactions_changed:type_name -> wassup.ipc.v1.ReactionsChanged
+	33, // 47: wassup.ipc.v1.Event.history_added:type_name -> wassup.ipc.v1.HistoryAdded
+	53, // 48: wassup.ipc.v1.Event.participants:type_name -> wassup.ipc.v1.ParticipantList
+	23, // 49: wassup.ipc.v1.Event.message_changed:type_name -> wassup.ipc.v1.Message
+	48, // 50: wassup.ipc.v1.Event.gifs:type_name -> wassup.ipc.v1.GifList
+	55, // 51: wassup.ipc.v1.Event.contacts:type_name -> wassup.ipc.v1.ContactList
+	65, // 52: wassup.ipc.v1.Event.person_avatar:type_name -> wassup.ipc.v1.PersonAvatar
+	27, // 53: wassup.ipc.v1.Event.map_ready:type_name -> wassup.ipc.v1.MapReady
+	21, // 54: wassup.ipc.v1.AccountList.accounts:type_name -> wassup.ipc.v1.Account
+	22, // 55: wassup.ipc.v1.ChatList.chats:type_name -> wassup.ipc.v1.Chat
+	23, // 56: wassup.ipc.v1.MessageList.messages:type_name -> wassup.ipc.v1.Message
+	0,  // 57: wassup.ipc.v1.Account.state:type_name -> wassup.ipc.v1.ConnectionState
+	3,  // 58: wassup.ipc.v1.Chat.last_status:type_name -> wassup.ipc.v1.MessageStatus
+	3,  // 59: wassup.ipc.v1.Message.status:type_name -> wassup.ipc.v1.MessageStatus
+	41, // 60: wassup.ipc.v1.Message.media:type_name -> wassup.ipc.v1.Media
+	40, // 61: wassup.ipc.v1.Message.quote:type_name -> wassup.ipc.v1.Quote
+	39, // 62: wassup.ipc.v1.Message.link:type_name -> wassup.ipc.v1.LinkPreview
+	31, // 63: wassup.ipc.v1.Message.reactions:type_name -> wassup.ipc.v1.Reaction
+	30, // 64: wassup.ipc.v1.Message.mentions:type_name -> wassup.ipc.v1.Mention
+	28, // 65: wassup.ipc.v1.Message.options:type_name -> wassup.ipc.v1.Option
+	24, // 66: wassup.ipc.v1.Message.contacts:type_name -> wassup.ipc.v1.SharedContact
+	25, // 67: wassup.ipc.v1.Message.place:type_name -> wassup.ipc.v1.Place
+	1,  // 68: wassup.ipc.v1.Option.reply:type_name -> wassup.ipc.v1.OptionReply
+	31, // 69: wassup.ipc.v1.ReactionsChanged.reactions:type_name -> wassup.ipc.v1.Reaction
+	2,  // 70: wassup.ipc.v1.Quote.kind:type_name -> wassup.ipc.v1.MediaKind
+	2,  // 71: wassup.ipc.v1.Media.kind:type_name -> wassup.ipc.v1.MediaKind
+	45, // 72: wassup.ipc.v1.StickerList.stickers:type_name -> wassup.ipc.v1.Sticker
+	49, // 73: wassup.ipc.v1.GifList.gifs:type_name -> wassup.ipc.v1.Gif
+	58, // 74: wassup.ipc.v1.ParticipantList.participants:type_name -> wassup.ipc.v1.Participant
+	58, // 75: wassup.ipc.v1.ContactList.contacts:type_name -> wassup.ipc.v1.Participant
+	63, // 76: wassup.ipc.v1.SetSettings.settings:type_name -> wassup.ipc.v1.Settings
+	3,  // 77: wassup.ipc.v1.MessageStatusChanged.status:type_name -> wassup.ipc.v1.MessageStatus
+	78, // [78:78] is the sub-list for method output_type
+	78, // [78:78] is the sub-list for method input_type
+	78, // [78:78] is the sub-list for extension type_name
+	78, // [78:78] is the sub-list for extension extendee
+	0,  // [0:78] is the sub-list for field type_name
 }
 
 func init() { file_ipc_proto_init() }
@@ -6104,6 +6302,7 @@ func file_ipc_proto_init() {
 		(*Request_ListContacts)(nil),
 		(*Request_SendContacts)(nil),
 		(*Request_SendLocation)(nil),
+		(*Request_FetchMap)(nil),
 	}
 	file_ipc_proto_msgTypes[1].OneofWrappers = []any{
 		(*Event_Error)(nil),
@@ -6128,6 +6327,7 @@ func file_ipc_proto_init() {
 		(*Event_Gifs)(nil),
 		(*Event_Contacts)(nil),
 		(*Event_PersonAvatar)(nil),
+		(*Event_MapReady)(nil),
 	}
 	file_ipc_proto_msgTypes[21].OneofWrappers = []any{}
 	type x struct{}
@@ -6136,7 +6336,7 @@ func file_ipc_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ipc_proto_rawDesc), len(file_ipc_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   64,
+			NumMessages:   66,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

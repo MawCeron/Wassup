@@ -185,6 +185,9 @@ func (a *account) cachedFiles(media, link, quote []byte) []string {
 		if path := a.thumbCachePath(m.GetLocationMessage().GetJPEGThumbnail()); path != "" {
 			files = append(files, path)
 		}
+		if l := m.GetLocationMessage(); l != nil {
+			files = append(files, a.mapPath(l.GetDegreesLatitude(), l.GetDegreesLongitude()))
+		}
 		if path := a.mediaPath(&m); path != "" {
 			files = append(files, path, a.thumbPath(&m))
 		}

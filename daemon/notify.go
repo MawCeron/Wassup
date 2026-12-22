@@ -39,6 +39,9 @@ type config struct {
 	// Read by the UI: open places in Google Maps instead of OpenStreetMap.
 	// Left out when off, as older versions reject what they do not know.
 	GoogleMaps bool `json:"google_maps,omitempty"`
+	// Places show a map unless turned off: fetching it tells OpenStreetMap
+	// which area it is. Left out like the one above.
+	NoMaps bool `json:"no_maps,omitempty"`
 }
 
 // languageCode is what a language setting may look like. It becomes part

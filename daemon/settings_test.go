@@ -27,7 +27,7 @@ func TestSettingsSaved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c != (config{HideNotificationContent: true, MediaCacheMB: 200, GPURendering: true, Language: "pt_BR", HideTrayIcon: true, ChatBackground: "plain", GoogleMaps: true}) {
+	if c != (config{HideNotificationContent: true, MediaCacheMB: 200, GPURendering: true, Language: "pt_BR", HideTrayIcon: true, ChatBackground: "plain", GoogleMaps: true, NoMaps: true}) {
 		t.Fatalf("saved %+v", c)
 	}
 }
