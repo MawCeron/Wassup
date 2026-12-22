@@ -89,7 +89,16 @@ const CSS: &str = "
 .bubble-actions { margin: 6px -10px -6px -10px; }
 .bubble-action { border-radius: 0; padding: 8px 12px; border-top: 1px solid alpha(var(--window-fg-color), 0.12); }
 .bubble-actions > box > .bubble-action:not(:first-child) { border-left: 1px solid alpha(var(--window-fg-color), 0.12); }
-.place { padding: 0; font-weight: normal; }
+.place, .place-map { padding: 0; font-weight: normal; }
+/* Up to the edges of the bubble, over its padding. */
+.place-map { margin: 0 -10px; border-radius: 0; }
+.map-first > .place-map { margin-top: -6px; }
+.map-only > .place-map { margin-bottom: -6px; }
+.under-map { padding: 0 10px; }
+.map { background: alpha(currentColor, 0.08); }
+.dark .map { filter: invert(0.88) hue-rotate(180deg); }
+.map-note { background: alpha(var(--card-bg-color), 0.75); color: var(--window-fg-color); border-radius: 6px; padding: 1px 6px; margin: 6px; }
+.dark .map-note { background: alpha(black, 0.55); }
 .link-thumb { border-radius: 6px; }
 .video-badge { border-radius: 999px; padding: 10px; }
 .kind-dot { background: @accent_bg_color; border-radius: 999px; min-width: 9px; min-height: 9px; }
@@ -239,6 +248,10 @@ pub struct Window {
     chat_background: RefCell<String>,
     /// Places open in Google Maps instead of OpenStreetMap.
     google_maps: Cell<bool>,
+    /// Places show a map.
+    maps: Cell<bool>,
+    /// Points whose map was asked for on this connection.
+    maps_requested: RefCell<std::collections::HashSet<String>>,
     background_css: gtk::CssProvider,
     search: MessageSearch,
     reply: ReplyBar,
@@ -899,6 +912,8 @@ impl Window {
             viewer,
             chat_background: RefCell::default(),
             google_maps: Cell::new(false),
+            maps: Cell::new(false),
+            maps_requested: RefCell::default(),
             background_css,
             search,
             reply,
@@ -1421,6 +1436,7 @@ impl Window {
         self.chats_loaded.set(false);
         self.media_requested.borrow_mut().clear();
         self.avatar_requested.borrow_mut().clear();
+        self.maps_requested.borrow_mut().clear();
         // The daemon forgets the active chat of a closed connection.
         self.reported_active.replace("/".to_owned());
         if !self.ever_connected.get() {
@@ -1614,11 +1630,15 @@ impl Window {
             Some(event::Kind::PersonAvatar(person)) if self.is_current(&person.account_id) => {
                 self.show_person_avatar(&person.jid, &person.avatar_path)
             }
+            Some(event::Kind::MapReady(map)) if self.is_current(&map.account_id) => {
+                self.show_map(&map)
+            }
             Some(event::Kind::Participants(list)) => self.participants_arrived(list),
             Some(event::Kind::ReactionsChanged(changed)) => self.reactions_changed(changed),
             Some(event::Kind::HistoryAdded(added)) => self.history_added(added),
             Some(event::Kind::Settings(settings)) => {
                 self.google_maps.set(settings.google_maps);
+                self.set_maps(settings.maps);
                 if *self.chat_background.borrow() != settings.chat_background {
                     self.chat_background
                         .replace(settings.chat_background.clone());
@@ -1824,6 +1844,14 @@ impl Window {
             .title(gettext("Messages"))
             .build();
         messages_group.add(&link_previews);
+        let show_maps = adw::SwitchRow::builder()
+            .title(gettext("Show Maps"))
+            .subtitle(gettext(
+                "Locations show a map. Wassup gets it from OpenStreetMap, which then knows the area.",
+            ))
+            .active(settings.maps)
+            .build();
+        messages_group.add(&show_maps);
         let maps = adw::ComboRow::builder()
             .title(gettext("Open Maps With"))
             .model(&gtk::StringList::new(&["OpenStreetMap", "Google Maps"]))
@@ -1932,6 +1960,8 @@ impl Window {
             background,
             #[weak]
             maps,
+            #[weak]
+            show_maps,
             move || {
                 ui.send(request::Kind::SetSettings(ipc::SetSettings {
                     settings: Some(ipc::Settings {
@@ -1943,11 +1973,12 @@ impl Window {
                         link_previews: link_previews.is_active(),
                         chat_background: BACKGROUNDS[background.selected() as usize].to_owned(),
                         google_maps: maps.selected() == 1,
+                        maps: show_maps.is_active(),
                     }),
                 }));
             }
         ));
-        for row in [&hide_content, &gpu, &tray_icon, &link_previews] {
+        for row in [&hide_content, &gpu, &tray_icon, &link_previews, &show_maps] {
             let save = save.clone();
             row.connect_active_notify(move |_| save());
         }

@@ -696,7 +696,9 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         let status = time.next_sibling().and_downcast::<gtk::Image>().unwrap();
         show_reactions(&reactions, &msg.reactions);
         show_options(&actions, &msg, &owner);
-        show_shared(&shared, &actions, &msg, &owner);
+        let on_map = show_shared(&shared, &actions, &msg, &owner);
+        footer.set_visible(on_map.is_none());
+        let (time, status) = on_map.unwrap_or((time, status));
         // A separator when this message starts a day: the first loaded one,
         // or one on another day than the message before it.
         let previous = owner.get().and_then(std::rc::Weak::upgrade).and_then(|ui| {
@@ -747,6 +749,14 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             }
         }
         forwarded.set_visible(msg.forwarding_score > 0 && !msg.deleted);
+        // A map reaches the top of the bubble when nothing is over it.
+        let first = !sender.is_visible() && !forwarded.is_visible() && !quote.is_visible();
+        shared.set_css_classes(&match (first, shared.has_css_class("map-only")) {
+            (true, true) => vec!["map-first", "map-only"],
+            (true, false) => vec!["map-first"],
+            (false, true) => vec!["map-only"],
+            (false, false) => vec![],
+        });
         forwarded_text.set_label(&if msg.forwarding_score >= MANY_FORWARDS {
             gettext("Forwarded many times")
         } else {

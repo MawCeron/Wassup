@@ -45,7 +45,11 @@ impl Window {
             _ if dark => "chat-bg-dark",
             _ => "chat-bg-light",
         };
-        self.message_scroll.set_css_classes(&["chat-bg", class]);
+        self.message_scroll.set_css_classes(&[
+            "chat-bg",
+            class,
+            if dark { "dark" } else { "light" },
+        ]);
     }
 
     /// Lets the user pick a picture, kept scaled down as a JPEG. `done`

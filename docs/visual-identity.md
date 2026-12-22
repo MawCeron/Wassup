@@ -130,6 +130,7 @@ example with Inkscape's *Path → Stroke to Path*) before installing.
 |---|---|
 | `data/backgrounds/wassup-pattern-dark.svg` | Tile for dark mode: white strokes at 7% opacity |
 | `data/backgrounds/wassup-pattern-light.svg` | Tile for light mode: black strokes at 8% opacity |
+| `data/backgrounds/wassup-map-pin.svg` | Red pin on the map of a location; its tip is on the point |
 
 A 576×576 px seamless tile of original line doodles: the shaka hand, chat
 bubbles, ticks and a beach and surf theme (palm tree, wave, surfboard,
