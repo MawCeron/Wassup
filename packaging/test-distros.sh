@@ -1,11 +1,13 @@
 #!/bin/sh
-# Opens the tarball's UI on each distribution it is for, with the packages its
-# README names and the invented account of demodaemon, and saves a picture of
-# each window to look at. Needs podman, go and python3.
-#   packaging/test-distros.sh TARBALL [OUTDIR]
+# Opens the UI of the tarball and of the .deb on each distribution they are
+# for, with the invented account of demodaemon, and saves a picture of each
+# window to look at. The tarball gets the packages its README names, and apt
+# installs what the .deb asks for. Needs podman, go and python3.
+#   packaging/test-distros.sh TARBALL DEB [OUTDIR]
 set -eu
 tarball=$(realpath "$1")
-out=$(realpath "${2:-.}")
+deb=$(realpath "$2")
+out=$(realpath "${3:-.}")
 here=$(realpath "$(dirname "$0")")
 
 work=$(mktemp -d)
@@ -23,14 +25,14 @@ ubuntu=$(sed -n '/^ *Ubuntu:/,/^ *Arch:/s/^ *sudo apt install //p' "$here/tarbal
 pacman=$(sed -n 's/^ *sudo pacman -S --needed //p' "$here/tarball-README.md")
 
 cat >"$work/run.sh" <<'EOF'
-export XDG_RUNTIME_DIR=/tmp/run DISPLAY=:9 GDK_BACKEND=x11 XDG_DATA_DIRS=/app/usr/share:/usr/share
+export XDG_RUNTIME_DIR=/tmp/run DISPLAY=:9 GDK_BACKEND=x11
 mkdir -m 700 /tmp/run
 mkdir -p ~/.local/state/wassup
 printf '[window]\nwidth=1000\nheight=1500\nmaximized=false\nchat=120363000000000010@g.us\n' >~/.local/state/wassup/ui.ini
 Xvfb :9 -screen 0 1000x1500x24 >/dev/null 2>&1 &
 /demodaemon -media /media -sticker /media/sticker.webp &
 sleep 1
-/app/usr/bin/wassup >/tmp/log 2>&1 &
+XDG_DATA_DIRS=$2/share:/usr/share "$2/bin/wassup" >/tmp/log 2>&1 &
 ui=$!
 sleep 10
 import -window root "/out/$1.png"
@@ -38,11 +40,11 @@ cat /tmp/log
 kill -0 $ui && ! grep -E "couldn't load|symbol lookup error|CRITICAL" /tmp/log >/dev/null
 EOF
 
-try() { # NAME IMAGE INSTALL
+try() { # NAME IMAGE PREFIX INSTALL
 	if podman run --rm --security-opt label=disable --security-opt seccomp=unconfined --security-opt unmask=ALL \
 		-v "$work/app:/app:ro" -v "$work/media:/media:ro" -v "$work/demodaemon:/demodaemon:ro" \
-		-v "$work/run.sh:/run.sh:ro" -v "$out:/out" "$2" \
-		sh -c "{ $3; } >/dev/null 2>&1 || { echo 'the packages did not install'; exit 1; }; sh /run.sh $1" \
+		-v "$deb:/wassup.deb:ro" -v "$work/run.sh:/run.sh:ro" -v "$out:/out" "$2" \
+		sh -c "{ $4; } >/dev/null 2>&1 || { echo 'the packages did not install'; exit 1; }; sh /run.sh $1 $3" \
 		>"$out/$1.log" 2>&1; then
 		echo "$1: ok"
 	else
@@ -51,12 +53,15 @@ try() { # NAME IMAGE INSTALL
 	fi
 }
 apt_get="apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb imagemagick fonts-dejavu-core adwaita-icon-theme"
-try debian docker.io/library/debian:13 "$apt_get $debian" & a=$!
-try ubuntu docker.io/library/ubuntu:26.04 "$apt_get $ubuntu" & b=$!
-try arch docker.io/library/archlinux:latest \
-	"pacman -Syu --noconfirm --needed $pacman xorg-server-xvfb imagemagick ttf-dejavu adwaita-icon-theme" & c=$!
+pids=
+try debian docker.io/library/debian:13 /app/usr "$apt_get $debian" & pids="$pids $!"
+try debian-deb docker.io/library/debian:13 /usr "$apt_get /wassup.deb" & pids="$pids $!"
+try ubuntu docker.io/library/ubuntu:26.04 /app/usr "$apt_get $ubuntu" & pids="$pids $!"
+try ubuntu-deb docker.io/library/ubuntu:26.04 /usr "$apt_get /wassup.deb" & pids="$pids $!"
+try arch docker.io/library/archlinux:latest /app/usr \
+	"pacman -Syu --noconfirm --needed $pacman xorg-server-xvfb imagemagick ttf-dejavu adwaita-icon-theme" & pids="$pids $!"
 status=0
-wait $a || status=1
-wait $b || status=1
-wait $c || status=1
+for pid in $pids; do
+	wait "$pid" || status=1
+done
 exit $status
