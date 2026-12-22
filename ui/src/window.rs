@@ -25,6 +25,7 @@ mod qr;
 mod reply;
 mod rows;
 mod search;
+mod shortcuts;
 mod state;
 mod stickers;
 mod third_party;
@@ -1978,44 +1979,6 @@ impl Window {
                 }
             ),
         );
-        dialog.present(Some(&self.window));
-    }
-
-    fn show_shortcuts(&self) {
-        let section = |title: Option<String>, items: &[(String, &str)]| {
-            let section = adw::ShortcutsSection::new(title.as_deref());
-            for (title, accel) in items {
-                section.add(adw::ShortcutsItem::new(title, accel));
-            }
-            section
-        };
-        let dialog = adw::ShortcutsDialog::new();
-        dialog.add(section(
-            Some(gettext("Chats")),
-            &[
-                (gettext("Search chats"), "<Control>f"),
-                (gettext("Search messages"), "<Control><Shift>f"),
-                (gettext("Open the next or previous chat"), "Up Down"),
-                (gettext("Write in the open chat"), "Return"),
-                (gettext("Back to the chat list"), "Escape"),
-            ],
-        ));
-        dialog.add(section(
-            Some(gettext("Writing")),
-            &[
-                (gettext("Send the message"), "Return"),
-                (gettext("New line"), "<Shift>Return"),
-            ],
-        ));
-        dialog.add(section(
-            Some(gettext("General")),
-            &[
-                (gettext("Preferences"), "<Control>comma"),
-                (gettext("Keyboard shortcuts"), "<Control>question"),
-                (gettext("Close the window"), "<Control>w"),
-                (gettext("Quit and stop notifications"), "<Control>q"),
-            ],
-        ));
         dialog.present(Some(&self.window));
     }
 

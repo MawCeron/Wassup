@@ -23,8 +23,8 @@ ExclusiveArch:  x86_64 aarch64
 BuildRequires:  golang >= 1.26.9
 BuildRequires:  cargo
 BuildRequires:  rust >= 1.92
-BuildRequires:  pkgconfig(gtk4) >= 4.22
-BuildRequires:  pkgconfig(libadwaita-1) >= 1.9
+BuildRequires:  pkgconfig(gtk4) >= 4.18
+BuildRequires:  pkgconfig(libadwaita-1) >= 1.7
 BuildRequires:  pkgconfig(libwebp)
 BuildRequires:  pkgconfig(fontconfig)
 BuildRequires:  glib2-devel
