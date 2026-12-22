@@ -112,6 +112,14 @@ CREATE TABLE wassup_poll_votes (
 	timestamp_ms INTEGER NOT NULL,
 	PRIMARY KEY (chat_jid, message_id, sender_jid)
 );
+`, `
+-- The word that mentions the whole group in a message, without its "@".
+ALTER TABLE wassup_messages ADD COLUMN everyone TEXT NOT NULL DEFAULT '';
+-- Groups whose mentions of everyone are muted on the phone; -1 is forever.
+CREATE TABLE wassup_muted_everyone (
+	jid      TEXT PRIMARY KEY,
+	until_ms INTEGER NOT NULL
+);
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {
@@ -251,7 +259,8 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 	if shared := sharedOf(content); shared != nil {
 		a.showShared(ctx, msg, shared)
 	}
-	msg.Mentions = a.mentionsIn(ctx, text, map[string]string{})
+	everyone := everyoneIn(evt.Message, text)
+	msg.Mentions = withEveryone(a.mentionsIn(ctx, text, map[string]string{}), everyone)
 	if quote != nil {
 		// After the blob is made: the database keeps the image's bytes.
 		a.showQuoteThumbnail(quote)
@@ -308,9 +317,9 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 	}
 
 	res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO wassup_messages
-		(chat_jid, id, sender_jid, from_me, timestamp_ms, text, status, media, quote, expires_at_ms, link, forwarding_score, options)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		msg.ChatJid, msg.Id, msg.SenderJid, msg.FromMe, msg.TimestampMs, text, msg.Status, mediaBlob, quoteBlob, expiresAt, linkBlob, msg.ForwardingScore, optionsBlob)
+		(chat_jid, id, sender_jid, from_me, timestamp_ms, text, status, media, quote, expires_at_ms, link, forwarding_score, options, everyone)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		msg.ChatJid, msg.Id, msg.SenderJid, msg.FromMe, msg.TimestampMs, text, msg.Status, mediaBlob, quoteBlob, expiresAt, linkBlob, msg.ForwardingScore, optionsBlob, everyone)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -517,13 +526,13 @@ func (a *account) listMessages(ctx context.Context, chatJID, beforeID, fromID st
 	limit = min(limit, maxPageSize)
 	if fromID != "" {
 		return a.queryMessages(ctx, chatJID, `
-			SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options FROM wassup_messages
+			SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options, everyone FROM wassup_messages
 			WHERE chat_jid = ?1 AND (timestamp_ms, id) >=
 				(SELECT timestamp_ms, id FROM wassup_messages WHERE chat_jid = ?1 AND id = ?2)
 			ORDER BY timestamp_ms DESC, id DESC LIMIT ?3`, chatJID, fromID, maxFromCount)
 	}
 	return a.queryMessages(ctx, chatJID, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options, everyone FROM wassup_messages
 		WHERE chat_jid = ?1 AND (?2 = '' OR (timestamp_ms, id) <
 			(SELECT timestamp_ms, id FROM wassup_messages WHERE chat_jid = ?1 AND id = ?2))
 		ORDER BY timestamp_ms DESC, id DESC LIMIT ?3`, chatJID, beforeID, limit)
@@ -554,7 +563,7 @@ func (a *account) searchMessages(ctx context.Context, chatJID, query string) ([]
 		return nil, err
 	}
 	return a.queryMessages(ctx, chatJID, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options, everyone FROM wassup_messages
 		WHERE chat_jid = ? AND id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)
 		ORDER BY timestamp_ms DESC, id DESC`, append([]any{chatJID}, ids...)...)
 }
@@ -569,7 +578,7 @@ func searchFold(text string) string {
 }
 
 // queryMessages reads full messages of a chat from a query that selects
-// id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score and options.
+// id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options and everyone.
 func (a *account) queryMessages(ctx context.Context, chatJID, query string, args ...any) ([]*ipc.Message, error) {
 	rows, err := a.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -583,7 +592,8 @@ func (a *account) queryMessages(ctx context.Context, chatJID, query string, args
 		m := &ipc.Message{AccountId: a.id, ChatJid: chatJID}
 		var mediaBlob, quoteBlob []byte
 		var linkBlob, optionsBlob []byte
-		if err := rows.Scan(&m.Id, &m.SenderJid, &m.FromMe, &m.TimestampMs, &m.Text, &m.Status, &mediaBlob, &quoteBlob, &linkBlob, &m.Edited, &m.Deleted, &m.ForwardingScore, &optionsBlob); err != nil {
+		var everyone string
+		if err := rows.Scan(&m.Id, &m.SenderJid, &m.FromMe, &m.TimestampMs, &m.Text, &m.Status, &mediaBlob, &quoteBlob, &linkBlob, &m.Edited, &m.Deleted, &m.ForwardingScore, &optionsBlob, &everyone); err != nil {
 			return nil, err
 		}
 		m.Media = a.ipcMedia(mediaBlob)
@@ -596,7 +606,7 @@ func (a *account) queryMessages(ctx context.Context, chatJID, query string, args
 			}
 		}
 		m.Quote = a.quoteFromBlob(ctx, quoteBlob)
-		m.Mentions = a.mentionsIn(ctx, m.Text, mentionNames)
+		m.Mentions = withEveryone(a.mentionsIn(ctx, m.Text, mentionNames), everyone)
 		if !m.FromMe {
 			name, ok := names[m.SenderJid]
 			if !ok {

@@ -119,6 +119,58 @@ func (a *account) mentionsMe(m *waE2E.Message) bool {
 	return mentionsUser(m, phone, store.LID.User)
 }
 
+// everyoneToken matches the word of a mention of the whole group, which each
+// language writes its own way: "@everyone", "@todos".
+var everyoneToken = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])@(\p{L}+)`)
+
+// mentionsEveryone reports whether WhatsApp marked a message as a mention of
+// its whole group. The word alone, typed by hand, mentions nobody.
+func mentionsEveryone(m *waE2E.Message) bool {
+	for _, c := range contextsOf(m) {
+		if c.GetNonJIDMentions() > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// everyoneIn is the word that mentions the whole group in a message with this
+// text, without its "@", or "" when it does not.
+func everyoneIn(m *waE2E.Message, text string) string {
+	if word := everyoneToken.FindStringSubmatch(text); word != nil && mentionsEveryone(m) {
+		return word[1]
+	}
+	return ""
+}
+
+// withEveryone adds the mention of the whole group, which stays as written.
+func withEveryone(mentions []*ipc.Mention, word string) []*ipc.Mention {
+	if word == "" {
+		return mentions
+	}
+	return append(mentions, &ipc.Mention{Token: word, Name: word})
+}
+
+// setEveryoneMuted records until when the phone muted a group's mentions of
+// everyone, in milliseconds: 0 is not muted and a negative time, forever.
+func (a *account) setEveryoneMuted(ctx context.Context, chat string, until int64) error {
+	_, err := a.db.ExecContext(ctx, `INSERT OR REPLACE INTO wassup_muted_everyone (jid, until_ms) VALUES (?, ?)`, chat, until)
+	return err
+}
+
+// everyoneMuted reports whether the phone muted a group's mentions of everyone.
+func (a *account) everyoneMuted(ctx context.Context, chat string) bool {
+	var until int64
+	a.db.QueryRowContext(ctx, `SELECT until_ms FROM wassup_muted_everyone WHERE jid = ?`, chat).Scan(&until)
+	return until < 0 || until > time.Now().UnixMilli()
+}
+
+// passesMute reports whether a message notifies even in a chat the user muted:
+// one that mentions them, or everyone unless the phone muted that too.
+func (a *account) passesMute(ctx context.Context, chat string, m *waE2E.Message) bool {
+	return a.mentionsMe(m) || (mentionsEveryone(m) && !a.everyoneMuted(ctx, chat))
+}
+
 // mentionedIn keeps the ids from a request that the text really mentions: an
 // id whose user part is not written as "@user" in the text would tag a
 // person the message does not show.

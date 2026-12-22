@@ -13,7 +13,7 @@ import (
 // appStateVersion is bumped whenever a new kind of app state entry is
 // handled, so the next connection replays the whole app state once to
 // learn what the phone already had.
-const appStateVersion = "2" // 1: favorite stickers. 2: chat locks.
+const appStateVersion = "3" // 1: favorite stickers. 2: chat locks. 3: muted mentions of everyone.
 
 // recoveryInterval is how long to wait before asking the phone again for
 // the same collection, as a full sync that fails retries on every

@@ -150,8 +150,8 @@ func (a *account) isFavorite(ctx context.Context, fileHash []byte) bool {
 	return err == nil
 }
 
-// onAppState keeps favorite stickers and chat locks in step with the
-// phone. It returns a chat whose lock changed, for the UIs.
+// onAppState keeps favorite stickers, chat locks and muted mentions of everyone
+// in step with the phone. It returns a chat whose lock changed, for the UIs.
 func (a *account) onAppState(ctx context.Context, index []string, value *waSyncAction.SyncActionValue) *ipc.Chat {
 	if len(index) == 0 {
 		return nil
@@ -167,6 +167,12 @@ func (a *account) onAppState(ctx context.Context, index []string, value *waSyncA
 				a.log.Warn("chat lock", "err", err)
 			}
 			return a.chatInfo(ctx, index[1])
+		}
+	case appstate.IndexMute:
+		if len(index) > 1 {
+			if err := a.setEveryoneMuted(ctx, index[1], value.GetMuteAction().GetMuteEveryoneMentionEndTimestamp()); err != nil {
+				a.log.Warn("mute mentions of everyone", "err", err)
+			}
 		}
 	case appstate.IndexSettingChatLock:
 		if err := a.saveLockSettings(ctx, value.GetChatLockSettings()); err != nil {

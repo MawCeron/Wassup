@@ -4,9 +4,13 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
+	"go.mau.fi/whatsmeow/appstate"
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waSyncAction"
 	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/MawCeron/Wassup/daemon/ipc"
@@ -72,6 +76,61 @@ func TestMentionsUser(t *testing.T) {
 	}
 	if mentionsUser(mentioning("@s.whatsapp.net"), "") {
 		t.Error("an empty user matched")
+	}
+}
+
+func TestMentionsOfEveryone(t *testing.T) {
+	ctx := context.Background()
+	a := testAccount(t)
+	group := types.NewJID("123", types.GroupServer)
+	save := func(id, text string, mark uint32) *waE2E.Message {
+		m := &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{
+			Text: proto.String(text), ContextInfo: &waE2E.ContextInfo{NonJIDMentions: proto.Uint32(mark)}}}
+		_, _, err := a.saveMessage(ctx, &events.Message{Message: m, Info: types.MessageInfo{ID: id, Timestamp: time.Now(),
+			MessageSource: types.MessageSource{Chat: group, Sender: ana, IsGroup: true}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	for id, tc := range map[string]struct {
+		text string
+		mark uint32
+		want string
+	}{
+		"spanish":     {"hola @todos, a@b.com", 1, "todos"},
+		"an address":  {"a@b.com @everyone", 1, "everyone"},
+		"by hand":     {"hola @todos", 0, ""},
+		"no word":     {"hola", 1, ""},
+		"not latin":   {"@все сюда", 1, "все"},
+		"with number": {"@5215551111111 @all", 1, "all"},
+	} {
+		save(id, tc.text, tc.mark)
+		stored, err := a.message(ctx, group.String(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		if len(stored.Mentions) > 0 {
+			got = stored.Mentions[0].Token
+		}
+		if got != tc.want {
+			t.Errorf("%s: mentions %q, want %q", id, got, tc.want)
+		}
+	}
+
+	marked, plain := save("a", "@todos", 1), save("b", "@todos", 0)
+	mute := func(until int64) {
+		a.onAppState(ctx, []string{appstate.IndexMute, group.String()}, &waSyncAction.SyncActionValue{
+			MuteAction: &waSyncAction.MuteAction{Muted: proto.Bool(true), MuteEveryoneMentionEndTimestamp: proto.Int64(until)}})
+	}
+	if !a.passesMute(ctx, group.String(), marked) || a.passesMute(ctx, group.String(), plain) {
+		t.Error("only a marked mention of everyone passes a muted chat")
+	}
+	for until, want := range map[int64]bool{-1: false, time.Now().Add(time.Hour).UnixMilli(): false, time.Now().Add(-time.Hour).UnixMilli(): true, 0: true} {
+		if mute(until); a.passesMute(ctx, group.String(), marked) != want {
+			t.Errorf("muted until %d: passes = %v", until, !want)
+		}
 	}
 }
 
