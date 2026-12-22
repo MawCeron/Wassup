@@ -11,7 +11,7 @@ pub(super) struct Section {
 pub(super) const SECTIONS: &[Section] = &[
     Section {
         title: r####"Apache-2.0"####,
-        packages: r####"github.com/petermattis/goid v0.0.0-20260820044319-269ab09b5261, prost 0.14.4, prost-derive 0.14.4"####,
+        packages: r####"github.com/petermattis/goid v0.0.0-20261216001037-62aa10022a66, prost 0.14.4, prost-derive 0.14.4"####,
         notices: r####""####,
         text: r####"                              Apache License
                         Version 2.0, January 2004
@@ -246,7 +246,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."####,
     },
     Section {
         title: r####"BSD-3-Clause"####,
-        packages: r####"filippo.io/edwards25519 v1.2.0, github.com/google/uuid v1.6.0, github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec, golang.org/x/crypto v0.57.0, golang.org/x/exp v0.0.0-20260908205506-85c1c2202aba, golang.org/x/net v0.59.0, golang.org/x/sync v0.23.0, golang.org/x/sys v0.48.0, golang.org/x/text v0.42.0, google.golang.org/protobuf v1.36.12, modernc.org/libc v1.77.1, modernc.org/mathutil v1.7.1, modernc.org/memory v1.12.1, modernc.org/sqlite v1.60.1"####,
+        packages: r####"filippo.io/edwards25519 v1.2.0, github.com/google/uuid v1.6.0, github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec, golang.org/x/crypto v0.62.0, golang.org/x/exp v0.0.0-20261214193729-c46b427933ef, golang.org/x/net v0.65.0, golang.org/x/sync v0.25.0, golang.org/x/sys v0.51.0, golang.org/x/text v0.45.0, google.golang.org/protobuf v1.36.12, modernc.org/libc v1.77.1, modernc.org/mathutil v1.7.1, modernc.org/memory v1.12.1, modernc.org/sqlite v1.60.1"####,
         notices: r####"Copyright (c) 2009 The Go Authors. All rights reserved.
 Copyright (c) 2009,2014 Google Inc. All rights reserved.
 Copyright (c) 2012 The Go Authors. All rights reserved.
@@ -698,7 +698,7 @@ Creative Commons may be contacted at creativecommons.org."####,
     },
     Section {
         title: r####"GPL-3.0-only"####,
-        packages: r####"go.mau.fi/libsignal v0.2.2"####,
+        packages: r####"go.mau.fi/libsignal v0.2.3"####,
         notices: r####"Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>
 Copyright (C) 2017  RadicalApp LLC"####,
         text: r####"                    GNU GENERAL PUBLIC LICENSE
@@ -1376,7 +1376,7 @@ Public License instead of this License.  But first, please read
     },
     Section {
         title: r####"ISC"####,
-        packages: r####"github.com/coder/websocket v1.8.15"####,
+        packages: r####"github.com/coder/websocket v1.8.16"####,
         notices: r####"Copyright (c) 2025 Coder"####,
         text: r####"Permission to use, copy, modify, and distribute this software for any
 purpose with or without fee is hereby granted, provided that the above
@@ -1461,7 +1461,7 @@ DEALINGS IN THE SOFTWARE."####,
     },
     Section {
         title: r####"MPL-2.0"####,
-        packages: r####"go.mau.fi/util v0.10.1, go.mau.fi/whatsmeow v0.0.0-20261015105041-df33a485cc46, modernc.org/sqlite v1.60.1"####,
+        packages: r####"go.mau.fi/util v0.12.0, go.mau.fi/whatsmeow v0.0.0-20261221172530-a05cc9d48b9a, modernc.org/sqlite v1.60.1"####,
         notices: r####"Copyright (c) 2005-2008  Dustin Sallings <dustin@spy.net>
 Copyright (c) 2009,2014 Google Inc. All rights reserved.
 Copyright (c) 2015 The Go Authors. All rights reserved.
