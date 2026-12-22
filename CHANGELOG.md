@@ -18,6 +18,10 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   their map, fetched from OpenStreetMap unless turned off. Both can be sent
   from the attach menu, a location from a map link or coordinates
   ([#22](https://github.com/MawCeron/Wassup/issues/22)).
+- Polls show their options and votes, which were only a placeholder, and can be
+  voted in. The attach menu creates them, with one or several answers, a closing
+  date, options that anyone can add, or as a quiz
+  ([#21](https://github.com/MawCeron/Wassup/issues/21)).
 
 ### Changed
 
