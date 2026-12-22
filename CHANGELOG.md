@@ -6,6 +6,13 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Messages from businesses that carry a template, buttons or a list, which were
+  dropped before: they show their text, photo and options, and an option
+  answers the business, opens a link, calls or copies a code
+  ([#33](https://github.com/MawCeron/Wassup/issues/33)).
+
 ### Changed
 
 - The interface icons are redrawn with a thinner stroke and the same corners and
