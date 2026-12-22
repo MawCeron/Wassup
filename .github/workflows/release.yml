@@ -1,8 +1,9 @@
 # Publishes a release when a version tag is pushed: the RPM and source RPM
-# for Fedora, the tarball of the compiled program for other distributions,
-# and the source and vendored-dependency tarballs they are built from.
-# Nothing is published unless the tarball opens on every distribution it is
-# for. See docs/packaging.md.
+# for Fedora, the .deb for Debian and Ubuntu, the tarball of the compiled
+# program for other distributions, and the source and vendored-dependency
+# tarballs they are built from.
+# Nothing is published unless the .deb and the tarball open on every
+# distribution they are for. See docs/packaging.md.
 name: Release
 
 on:
@@ -25,7 +26,7 @@ jobs:
           git rpm-build rpmdevtools golang cargo rust gtk4-devel
           libadwaita-devel libwebp-devel fontconfig-devel glib2-devel
           protobuf-compiler gettext desktop-file-utils appstream
-          systemd-rpm-macros cpio
+          systemd-rpm-macros cpio dpkg
       - uses: actions/checkout@v5
 
       - name: Check the tag matches the version
@@ -45,11 +46,12 @@ jobs:
           packaging/tarballs.sh
           rpmbuild -ba packaging/wassup.spec
 
-      - name: Build the tarball
+      - name: Build the .deb and the tarball
         run: |
           mkdir dist
           cp ~/rpmbuild/RPMS/*/wassup-*.rpm ~/rpmbuild/SRPMS/wassup-*.src.rpm \
             ~/rpmbuild/SOURCES/wassup-*.tar.* dist/
+          packaging/deb.sh ~/rpmbuild/RPMS/*/wassup-*.rpm dist
           packaging/tarball.sh ~/rpmbuild/RPMS/*/wassup-*.rpm dist
 
       - uses: actions/upload-artifact@v5
@@ -67,12 +69,12 @@ jobs:
         with:
           name: wassup
           path: dist
-      - name: Open the tarball's window
+      - name: Open the window of each package
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-pil
           mkdir pictures
-          packaging/test-distros.sh dist/wassup-*-linux-x86_64.tar.xz pictures
+          packaging/test-distros.sh dist/wassup-*-linux-x86_64.tar.xz dist/wassup_*.deb pictures
       - uses: actions/upload-artifact@v5
         if: always()
         with:
