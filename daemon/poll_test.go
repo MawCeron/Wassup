@@ -256,3 +256,78 @@ func TestForwardedPollStartsAnew(t *testing.T) {
 		t.Fatalf("%v %v", m, err)
 	}
 }
+
+func TestCreatedPolls(t *testing.T) {
+	a := pollAccount(t)
+	now := time.UnixMilli(1_800_000_000_000)
+	m, err := a.pollContent(&ipc.SendPoll{Question: " Which day? ", Options: []string{"Sat", " Sun "}, EndMs: now.UnixMilli() + 60_000, CanAdd: true}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := m.PollCreationMessage
+	if p.GetName() != "Which day?" || p.Options[1].GetOptionName() != "Sun" || p.GetSelectableOptionsCount() != 1 || !p.GetAllowAddOption() ||
+		pollEnd(p) != now.UnixMilli()+60_000 || isQuiz(p) || len(m.GetMessageContextInfo().GetMessageSecret()) != 32 {
+		t.Fatalf("%v", m)
+	}
+	m, err = a.pollContent(&ipc.SendPoll{Question: "2+2?", Options: []string{"4", "5"}, Multiple: true, CanAdd: true, Correct: proto.Uint32(0)}, now)
+	if err != nil || !isQuiz(m.PollCreationMessage) || m.PollCreationMessage.GetCorrectAnswer().GetOptionName() != "4" ||
+		m.PollCreationMessage.GetSelectableOptionsCount() != 1 || m.PollCreationMessage.GetAllowAddOption() {
+		t.Fatalf("%v %v", m, err)
+	}
+	if m, err = a.pollContent(&ipc.SendPoll{Question: "x", Options: []string{"a", "b"}, Multiple: true}, now); err != nil || selectable(m.PollCreationMessage) != 0 {
+		t.Fatalf("%v %v", m, err)
+	}
+	for name, r := range map[string]*ipc.SendPoll{
+		"no question": {Options: []string{"a", "b"}},
+		"one option":  {Question: "x", Options: []string{"a"}},
+		"repeated":    {Question: "x", Options: []string{"a", "a "}},
+		"empty":       {Question: "x", Options: []string{"a", " "}},
+		"too many":    {Question: "x", Options: strings.Split("abcdefghijklm", "")},
+		"past":        {Question: "x", Options: []string{"a", "b"}, EndMs: 1},
+		"no answer":   {Question: "x", Options: []string{"a", "b"}, Correct: proto.Uint32(2)},
+	} {
+		if m, err := a.pollContent(r, now); err == nil {
+			t.Errorf("%s: %v", name, m)
+		}
+	}
+}
+
+func TestAddedOptions(t *testing.T) {
+	ctx := context.Background()
+	a := pollAccount(t)
+	open := dayPoll("Sat", "Sun")
+	open.AllowAddOption = proto.Bool(true)
+	savePoll(t, a, "open", &waE2E.Message{PollCreationMessage: open})
+	savePoll(t, a, "fixed", &waE2E.Message{PollCreationMessage: dayPoll("Sat", "Sun")})
+	added := func(id, option string) *events.Message {
+		t.Helper()
+		other := testAccount(t)
+		own := luis
+		other.client.Store.ID, other.client.Store.MsgSecrets = &own, a.client.Store.MsgSecrets
+		m, _, err := other.addedOption(ctx, &ipc.Message{Id: id, ChatJid: club.String(), SenderJid: ana.String()}, option)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &events.Message{Message: m, Info: types.MessageInfo{Timestamp: time.Now(), MessageSource: types.MessageSource{Chat: club, Sender: luis, IsGroup: true}}}
+	}
+	// Someone's vote for it can arrive first.
+	a.onPollChange(ctx, voteOf(t, a, luis, "open", "Mon"))
+	for range 2 { // Delivered twice, added once.
+		if changed, ok := a.onPollChange(ctx, added("open", "Mon")); !ok || changed == nil || tally(changed.Poll) != "Sat=0 Sun=0 Mon=1" {
+			t.Fatalf("%v %v", ok, changed)
+		}
+	}
+	for _, e := range []*events.Message{added("fixed", "Mon"), added("open", ""), added("other", "Mon")} {
+		if changed, ok := a.onPollChange(ctx, e); !ok || changed != nil {
+			t.Fatalf("%v %v", ok, changed)
+		}
+	}
+	if m, err := a.message(ctx, club.String(), "fixed"); err != nil || len(m.Poll.Options) != 2 {
+		t.Fatalf("%v %v", m, err)
+	}
+	full := dayPoll(strings.Split("abcdefghijkl", "")...)
+	full.AllowAddOption = proto.Bool(true)
+	if canAddOption(full, "m", time.Now()) == nil {
+		t.Fatal("a poll with 13 options")
+	}
+}

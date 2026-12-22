@@ -44,6 +44,8 @@ message Request {
     FetchMap fetch_map = 32;
     VotePoll vote_poll = 33;
     ListVotes list_votes = 34;
+    SendPoll send_poll = 35;
+    AddPollOption add_poll_option = 36;
   }
 }
 
@@ -290,6 +292,31 @@ message VotePoll {
   string message_id = 3;
   string option = 4;
   bool chosen = 5;
+}
+
+// Creates a poll in a chat. Answered with message_received.
+message SendPoll {
+  string account_id = 1;
+  string chat_jid = 2;
+  string question = 3;
+  repeated string options = 4;
+  // A person can choose more than one option.
+  bool multiple = 5;
+  // When it stops taking votes, in Unix ms; 0 means never.
+  int64 end_ms = 6;
+  // Anyone in the chat can add options.
+  bool can_add = 7;
+  // The position of the correct option, which makes it a quiz.
+  optional uint32 correct = 8;
+}
+
+// Adds an option to a poll that lets anyone do it. Answered with
+// poll_changed.
+message AddPollOption {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  string option = 4;
 }
 
 // Asks who voted for what. Answered with poll_votes.

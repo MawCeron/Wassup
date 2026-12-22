@@ -412,7 +412,7 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 		d.notifyReaction(ctx, a, e, changed)
 		return
 	}
-	if changed, isVote := a.onVote(ctx, e); isVote {
+	if changed, isPoll := a.onPollChange(ctx, e); isPoll {
 		if changed != nil {
 			d.broadcast(&ipc.Event{Kind: &ipc.Event_PollChanged{PollChanged: changed}})
 		}
@@ -843,6 +843,28 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		} else {
 			ev.Kind = &ipc.Event_PollChanged{PollChanged: changed}
 			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+		}
+	case *ipc.Request_AddPollOption:
+		r := k.AddPollOption
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if changed, err := a.sendPollOption(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_PollChanged{PollChanged: changed}
+			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+		}
+	case *ipc.Request_SendPoll:
+		r := k.SendPoll
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if content, err := a.pollContent(r, time.Now()); err != nil {
+			fail(err)
+		} else if msg, chat, err := a.send(context.Background(), r.GetChatJid(), content); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
 		}
 	case *ipc.Request_ListVotes:
 		r := k.ListVotes

@@ -40,8 +40,9 @@ type account struct {
 	// Whether sent links get a preview of the page.
 	linkPreviews atomic.Bool
 	maps         atomic.Bool
-	// One vote at a time, as each one says all the options chosen.
-	voting sync.Mutex
+	// One change to a poll at a time: a vote says all the options chosen, and
+	// a new option rewrites the poll.
+	polls sync.Mutex
 	// Texts to send, one after another, so a slow link preview does not
 	// let a later message overtake it.
 	sends     chan func()

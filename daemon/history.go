@@ -42,7 +42,7 @@ func (a *account) onHistory(ctx context.Context, data *waHistorySync.HistorySync
 				continue
 			}
 			a.historyVotes(ctx, evt.Info, hm.GetMessage().GetPollUpdates())
-			if _, isVote := a.onVote(ctx, evt); isVote {
+			if _, isPoll := a.onPollChange(ctx, evt); isPoll {
 				continue
 			}
 			if msg, _, err := a.storeMessage(ctx, evt, false); err != nil {
