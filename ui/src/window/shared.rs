@@ -329,7 +329,8 @@ impl Window {
         }
     }
 
-    /// Shows a person's picture in the messages on screen that share them.
+    /// Shows a person's picture in the messages on screen that share them or
+    /// have their vote, and in the list of votes.
     pub(super) fn show_person_avatar(&self, jid: &str, path: &str) {
         self.change_messages(|msg| {
             let mut changed = false;
@@ -339,8 +340,20 @@ impl Window {
                     changed = true;
                 }
             }
+            let options = msg.poll.iter_mut().flat_map(|p| &mut p.options);
+            for voter in options.flat_map(|o| &mut o.voters) {
+                if voter.jid == jid && voter.avatar_path != path {
+                    voter.avatar_path = path.to_owned();
+                    changed = true;
+                }
+            }
             changed
         });
+        for (_, face) in self.vote_faces.borrow().iter().filter(|(j, _)| j == jid) {
+            if let Some(face) = face.upgrade() {
+                show_avatar(&face, path, || true);
+            }
+        }
     }
 
     /// Asks the daemon for the map around a point, once per connection.

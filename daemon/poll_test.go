@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -157,6 +158,28 @@ func TestVotesAreCountedOncePerPerson(t *testing.T) {
 	}
 	if left, _ := a.votes(ctx, club.String(), "p"); len(left) != 0 {
 		t.Fatalf("votes left: %v", left)
+	}
+}
+
+// A vote is kept by phone number, but the voter's chat, and so their picture,
+// can be stored by hidden id.
+func TestVotersHaveThePictureOfTheirChat(t *testing.T) {
+	ctx := context.Background()
+	a := pollAccount(t)
+	a.avatarDir = t.TempDir()
+	lid := types.NewJID("999", types.HiddenUserServer)
+	a.client.Store.LIDs = knownLID{lid: lid, pn: luis}
+	if _, err := a.db.ExecContext(ctx, `INSERT INTO wassup_chats (jid, name, is_group) VALUES (?, 'Luis', 0)`, lid.String()); err != nil {
+		t.Fatal(err)
+	}
+	picture := a.avatarPath(lid.String(), "123")
+	if err := os.WriteFile(picture, []byte("jpeg"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	savePoll(t, a, "p", &waE2E.Message{PollCreationMessage: dayPoll("Sat", "Sun")})
+	changed, _ := a.onVote(ctx, voteOf(t, a, luis, "p", "Sat"))
+	if v := changed.Poll.Options[0].Voters[0]; v.AvatarPath != picture || v.Jid != lid.String() || v.Name != "+15550100001" {
+		t.Fatalf("%v", v)
 	}
 }
 

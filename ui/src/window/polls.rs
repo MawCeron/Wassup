@@ -8,6 +8,9 @@ const MIN_OPTIONS: usize = 2;
 const MAX_OPTIONS: usize = 12;
 const MAX_QUESTION: i32 = 255;
 const MAX_OPTION: i32 = 100;
+/// Most pictures asked for to show who voted, so a large group's poll does
+/// not flood the server.
+const MAX_FACES: usize = 50;
 
 fn now_ms() -> i64 {
     glib::real_time() / 1000
@@ -128,6 +131,9 @@ pub(super) fn show_poll(
         card.append(&add);
     }
     shared.append(&card);
+    if let Some(ui) = owner.get().and_then(std::rc::Weak::upgrade) {
+        ui.request_faces(&msg.account_id, poll);
+    }
     if most > 0 && !poll.anonymous {
         let votes = gtk::Button::builder()
             .child(
@@ -209,7 +215,9 @@ fn voter_name(person: &ipc::Participant) -> String {
 }
 
 fn face(person: &ipc::Participant, size: i32) -> adw::Avatar {
-    let avatar = adw::Avatar::new(size, Some(&voter_name(person)), !person.name.is_empty());
+    // A number stands for a name that is not known, and has no initials.
+    let named = !person.name.is_empty() && !person.name.starts_with('+');
+    let avatar = adw::Avatar::new(size, Some(&voter_name(person)), named);
     if !person.avatar_path.is_empty() {
         show_avatar(&avatar, &person.avatar_path, || true);
     }
@@ -613,8 +621,19 @@ impl Window {
         });
     }
 
+    /// Asks for the pictures of the voters that have none here yet.
+    fn request_faces(&self, account_id: &str, poll: &ipc::Poll) {
+        poll.options
+            .iter()
+            .flat_map(|o| &o.voters)
+            .filter(|v| v.avatar_path.is_empty())
+            .take(MAX_FACES)
+            .for_each(|v| self.request_avatar(account_id, &v.jid));
+    }
+
     /// Shows who voted for each option.
     pub(super) fn show_votes(&self, votes: &ipc::PollVotes) {
+        let mut faces = Vec::new();
         let page = adw::PreferencesPage::new();
         for option in votes.poll.iter().flat_map(|p| &p.options) {
             let group = adw::PreferencesGroup::builder()
@@ -626,7 +645,9 @@ impl Window {
                     .title(voter_name(person))
                     .use_markup(false)
                     .build();
-                row.add_prefix(&face(person, 32));
+                let avatar = face(person, 32);
+                faces.push((person.jid.clone(), avatar.downgrade()));
+                row.add_prefix(&avatar);
                 group.add(&row);
             }
             page.add(&group);
@@ -641,6 +662,10 @@ impl Window {
             .child(&view)
             .build()
             .present(Some(&self.window));
+        self.vote_faces.replace(faces);
+        if let (Some(account), Some(poll)) = (self.account.borrow().as_ref(), &votes.poll) {
+            self.request_faces(&account.id, poll);
+        }
     }
 }
 

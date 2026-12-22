@@ -164,13 +164,19 @@ func (a *account) showPoll(ctx context.Context, msg *ipc.Message, p *waE2E.PollC
 	return poll, err
 }
 
-// voter names a person who voted.
+// voter names a person who voted, by the id of their chat, which has the
+// picture. Without a name, their number stands for it.
 func (a *account) voter(ctx context.Context, id string) *ipc.Participant {
 	person := &ipc.Participant{Jid: id}
 	if a.isOwn(id) {
 		person.Name, person.AvatarPath = tr("You"), a.ownAvatarPath(ctx)
 	} else if jid, err := types.ParseJID(id); err == nil {
-		person.Name, person.AvatarPath = a.contactName(ctx, jid), a.personAvatar(id)
+		person.Name = a.contactName(ctx, jid)
+		if jid.Server == types.DefaultUserServer {
+			person.Jid = a.contactChat(ctx, jid.User)
+			person.Name = orLabel(person.Name, "+"+jid.User)
+		}
+		person.AvatarPath = a.personAvatar(person.Jid)
 	}
 	return person
 }

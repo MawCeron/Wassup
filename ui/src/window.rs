@@ -259,6 +259,8 @@ pub struct Window {
     maps: Cell<bool>,
     /// Points whose map was asked for on this connection.
     maps_requested: RefCell<std::collections::HashSet<String>>,
+    /// The pictures in the list of a poll's votes, by person.
+    vote_faces: RefCell<Vec<(String, glib::WeakRef<adw::Avatar>)>>,
     background_css: gtk::CssProvider,
     search: MessageSearch,
     reply: ReplyBar,
@@ -923,6 +925,7 @@ impl Window {
             google_maps: Cell::new(false),
             maps: Cell::new(false),
             maps_requested: RefCell::default(),
+            vote_faces: RefCell::default(),
             background_css,
             search,
             reply,
