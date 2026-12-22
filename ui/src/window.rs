@@ -20,6 +20,7 @@ mod frame;
 mod gif;
 mod gifs;
 mod mention;
+mod options;
 mod preview;
 mod qr;
 mod reply;
@@ -37,6 +38,7 @@ use audio::*;
 use background::*;
 use download::*;
 use mention::*;
+use options::*;
 use qr::*;
 use reply::*;
 use rows::*;
@@ -79,6 +81,7 @@ const CSS: &str = "
 .day-separator { font-size: 0.85em; font-weight: bold; padding: 4px 12px; border-radius: 8px; background: var(--popover-bg-color); box-shadow: 0 1px 2px alpha(black, 0.1); }
 .reaction-mine { background: color-mix(in srgb, var(--accent-bg-color) 30%, transparent); }
 .link-card { padding: 6px; border-radius: 8px; background: alpha(currentColor, 0.06); }
+.option-label { color: var(--accent-color); font-weight: bold; }
 .link-thumb { border-radius: 6px; }
 .video-badge { border-radius: 999px; padding: 10px; }
 .kind-dot { background: @accent_bg_color; border-radius: 999px; min-width: 9px; min-height: 9px; }

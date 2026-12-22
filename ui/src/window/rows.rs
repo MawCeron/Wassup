@@ -503,6 +503,15 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         text_row.append(&blocked);
         text_row.append(&text);
         bubble.append(&text_row);
+        // What a business offers, filled when the row is bound.
+        bubble.append(
+            &gtk::Box::builder()
+                .orientation(gtk::Orientation::Vertical)
+                .spacing(4)
+                .margin_top(4)
+                .visible(false)
+                .build(),
+        );
         bubble.append(&footer);
         // Reactions sit on the bubble's bottom edge, outside it, as in
         // WhatsApp; the spacer under the bubble makes room for them.
@@ -673,10 +682,12 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         let text_row = audio.next_sibling().and_downcast::<gtk::Box>().unwrap();
         let blocked = text_row.first_child().and_downcast::<gtk::Image>().unwrap();
         let text = blocked.next_sibling().and_downcast::<gtk::Label>().unwrap();
-        let footer = text_row.next_sibling().unwrap();
+        let options = text_row.next_sibling().and_downcast::<gtk::Box>().unwrap();
+        let footer = options.next_sibling().unwrap();
         let time = footer.first_child().and_downcast::<gtk::Label>().unwrap();
         let status = time.next_sibling().and_downcast::<gtk::Image>().unwrap();
         show_reactions(&reactions, &msg.reactions);
+        show_options(&options, &msg, &owner);
         // A separator when this message starts a day: the first loaded one,
         // or one on another day than the message before it.
         let previous = owner.get().and_then(std::rc::Weak::upgrade).and_then(|ui| {
