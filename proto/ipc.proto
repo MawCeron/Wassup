@@ -38,6 +38,8 @@ message Request {
     ListGifs list_gifs = 26;
     SendGif send_gif = 27;
     ChooseOption choose_option = 28;
+    ListContacts list_contacts = 29;
+    SendContacts send_contacts = 30;
   }
 }
 
@@ -67,6 +69,7 @@ message Event {
     // A message was edited or deleted; replaces the one with its id.
     Message message_changed = 20;
     GifList gifs = 21;
+    ContactList contacts = 22;
   }
 }
 
@@ -541,6 +544,25 @@ message ListParticipants {
 message ParticipantList {
   string chat_jid = 1;
   repeated Participant participants = 2;
+}
+
+// Lists the people in the address book, by name, to pick who to share.
+// Answered with contacts, or error.
+message ListContacts {
+  string account_id = 1;
+}
+
+message ContactList {
+  // Their ids are phone numbers.
+  repeated Participant contacts = 1;
+}
+
+// Shares people of the address book in a chat, in one message. Answered with
+// message_received, or error.
+message SendContacts {
+  string account_id = 1;
+  string chat_jid = 2;
+  repeated string contact_jids = 3;
 }
 
 message Participant {

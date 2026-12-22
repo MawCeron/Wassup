@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/MawCeron/Wassup/daemon/ipc"
@@ -184,4 +186,61 @@ func (a *account) contactChat(ctx context.Context, phone string) string {
 		}
 	}
 	return pn.String()
+}
+
+// listContacts lists the people in the address book who have a phone number,
+// by name.
+func (a *account) listContacts(ctx context.Context) ([]*ipc.Participant, error) {
+	if a.client.Store.Contacts == nil { // Nil until the device is linked.
+		return nil, errors.New("account is not connected")
+	}
+	all, err := a.client.Store.Contacts.GetAllContacts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var people []*ipc.Participant
+	for jid, c := range all {
+		// People met in groups are kept too, without a name of the address book.
+		if name := orLabel(c.FullName, c.FirstName); name != "" && jid.Server == types.DefaultUserServer {
+			people = append(people, &ipc.Participant{Jid: jid.String(), Name: name, AvatarPath: a.cachedAvatar(ctx, jid)})
+		}
+	}
+	sort.Slice(people, func(i, j int) bool {
+		x, y := strings.ToLower(people[i].Name), strings.ToLower(people[j].Name)
+		return x < y || (x == y && people[i].Jid < people[j].Jid)
+	})
+	return people, nil
+}
+
+// contactsContent builds the message that shares these people.
+func (a *account) contactsContent(ctx context.Context, jids []string) (*waE2E.Message, error) {
+	var contacts []*waE2E.ContactMessage
+	for _, id := range jids {
+		jid, err := types.ParseJID(id)
+		if err != nil || jid.Server != types.DefaultUserServer || jid.User == "" {
+			return nil, errors.New("this contact has no phone number")
+		}
+		number := "+" + jid.User
+		name := strings.Join(strings.Fields(orLabel(a.contactName(ctx, jid), number)), " ")
+		escaped := strings.NewReplacer(`\`, `\\`, ",", `\,`, ";", `\;`).Replace(name)
+		contacts = append(contacts, &waE2E.ContactMessage{DisplayName: proto.String(name), Vcard: proto.String(
+			"BEGIN:VCARD\nVERSION:3.0\nN:;" + escaped + ";;;\nFN:" + escaped +
+				"\nTEL;type=CELL;waid=" + jid.User + ":" + number + "\nEND:VCARD")})
+	}
+	switch len(contacts) {
+	case 0:
+		return nil, errors.New("no contacts to send")
+	case 1:
+		return &waE2E.Message{ContactMessage: contacts[0]}, nil
+	}
+	return &waE2E.Message{ContactsArrayMessage: &waE2E.ContactsArrayMessage{
+		DisplayName: proto.String(fmt.Sprintf(tr("%d contacts"), len(contacts))), Contacts: contacts}}, nil
+}
+
+func (a *account) sendContacts(ctx context.Context, chat string, jids []string) (*ipc.Message, *ipc.Chat, error) {
+	content, err := a.contactsContent(ctx, jids)
+	if err != nil {
+		return nil, nil, err
+	}
+	return a.send(ctx, chat, content)
 }

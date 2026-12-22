@@ -272,6 +272,8 @@ pub struct Window {
     unlock_request: Cell<u64>,
     /// Id of the ForwardMessage request awaiting its reply, or 0.
     forward_request: Cell<u64>,
+    /// The request for the address book, and the chat to share people in.
+    contacts_request: RefCell<Option<(u64, String)>>,
     /// Locked chat to open once the secret code is accepted, as when its
     /// notification is clicked.
     unlock_open: RefCell<Option<String>>,
@@ -549,29 +551,25 @@ impl Window {
             .margin_end(12)
             .build();
         // Attach menu: photos and videos go as such, documents as files.
-        let attach_media = gtk::Button::builder()
-            .child(
-                &adw::ButtonContent::builder()
-                    .icon_name("wassup-media-symbolic")
-                    .label(gettext("Photos & Videos"))
-                    .halign(gtk::Align::Start)
-                    .build(),
-            )
-            .css_classes(["flat"])
-            .build();
-        let attach_document = gtk::Button::builder()
-            .child(
-                &adw::ButtonContent::builder()
-                    .icon_name("wassup-document-symbolic")
-                    .label(gettext("Document"))
-                    .halign(gtk::Align::Start)
-                    .build(),
-            )
-            .css_classes(["flat"])
-            .build();
+        let attach_item = |icon: &str, label: String| {
+            gtk::Button::builder()
+                .child(
+                    &adw::ButtonContent::builder()
+                        .icon_name(icon)
+                        .label(label)
+                        .halign(gtk::Align::Start)
+                        .build(),
+                )
+                .css_classes(["flat"])
+                .build()
+        };
+        let attach_media = attach_item("wassup-media-symbolic", gettext("Photos & Videos"));
+        let attach_document = attach_item("wassup-document-symbolic", gettext("Document"));
+        let attach_contact = attach_item("wassup-contact-symbolic", gettext("Contact"));
         let attach_items = gtk::Box::new(gtk::Orientation::Vertical, 2);
         attach_items.append(&attach_media);
         attach_items.append(&attach_document);
+        attach_items.append(&attach_contact);
         let attach_popover = gtk::Popover::builder().child(&attach_items).build();
         let attach = gtk::MenuButton::builder()
             .icon_name("wassup-attach-symbolic")
@@ -878,6 +876,7 @@ impl Window {
             shown_chats,
             unlock_request: Cell::new(0),
             forward_request: Cell::new(0),
+            contacts_request: RefCell::default(),
             unlock_open: RefCell::new(None),
             settings_request: Cell::new(0),
             chats_loaded: Cell::new(false),
@@ -1240,6 +1239,16 @@ impl Window {
                 }
             ));
         }
+        attach_contact.connect_clicked(glib::clone!(
+            #[weak]
+            ui,
+            #[weak]
+            attach_popover,
+            move |_| {
+                attach_popover.popdown();
+                ui.ask_contacts();
+            }
+        ));
         owner.set(Rc::downgrade(&ui)).ok();
         // Stickers made by a previous run that never reached the daemon.
         if let Ok(entries) = std::fs::read_dir(outgoing_dir()) {
@@ -1576,6 +1585,9 @@ impl Window {
             Some(event::Kind::MessagesExpired(gone)) => self.remove_expired(gone),
             Some(event::Kind::Stickers(list)) => self.show_stickers(list.stickers),
             Some(event::Kind::Gifs(list)) => self.show_gifs(list.gifs),
+            Some(event::Kind::Contacts(list)) => {
+                self.show_contacts(event.request_id, list.contacts)
+            }
             Some(event::Kind::Participants(list)) => self.participants_arrived(list),
             Some(event::Kind::ReactionsChanged(changed)) => self.reactions_changed(changed),
             Some(event::Kind::HistoryAdded(added)) => self.history_added(added),

@@ -124,8 +124,10 @@ func TestForwardShared(t *testing.T) {
 // knownLID gives every phone number the same hidden id.
 type knownLID struct {
 	store.LIDStore
-	lid types.JID
+	lid, pn types.JID
 }
+
+func (k knownLID) GetPNForLID(context.Context, types.JID) (types.JID, error) { return k.pn, nil }
 
 func (k knownLID) GetLIDForPN(context.Context, types.JID) (types.JID, error) { return k.lid, nil }
 
@@ -154,5 +156,71 @@ func TestDeletedSharedMessageKeepsNothing(t *testing.T) {
 	m, err := a.message(context.Background(), m.ChatJid, m.Id)
 	if err != nil || m.Text != "" || len(m.Options) != 0 {
 		t.Fatalf("%v %v", m, err)
+	}
+}
+
+func TestNewChatWithAHiddenIDIsNamedByItsNumber(t *testing.T) {
+	a := testAccount(t)
+	pn, lid := types.NewJID("15550100000", types.DefaultUserServer), types.NewJID("99", types.HiddenUserServer)
+	a.client.Store.LIDs = knownLID{lid: lid, pn: pn}
+	_, chat, err := a.saveMessage(context.Background(), &events.Message{Message: &waE2E.Message{Conversation: proto.String("hi")},
+		Info: types.MessageInfo{ID: "m", Timestamp: time.Now(), MessageSource: types.MessageSource{Chat: lid, Sender: pn, IsFromMe: true}}})
+	if err != nil || chat.Name != "+15550100000" {
+		t.Fatalf("%v %v", chat, err)
+	}
+}
+
+// addressBook is a contact store with only these people.
+type addressBook struct {
+	store.ContactStore
+	people map[types.JID]types.ContactInfo
+}
+
+func (b addressBook) GetAllContacts(context.Context) (map[types.JID]types.ContactInfo, error) {
+	return b.people, nil
+}
+
+func (b addressBook) GetContact(_ context.Context, jid types.JID) (types.ContactInfo, error) {
+	return b.people[jid], nil
+}
+
+func TestSendingContacts(t *testing.T) {
+	a := testAccount(t)
+	ctx := context.Background()
+	ana, luis := types.NewJID("15550100000", types.DefaultUserServer), types.NewJID("15550100001", types.DefaultUserServer)
+	a.client.Store.Contacts = addressBook{people: map[types.JID]types.ContactInfo{
+		luis: {Found: true, FirstName: "luis"},
+		ana:  {Found: true, FullName: "Ana, Ruiz; \\ Co\nTEL:1"},
+		types.NewJID("15550100002", types.DefaultUserServer): {Found: true, PushName: "Met in a group"},
+		types.NewJID("99", types.HiddenUserServer):           {Found: true, FullName: "No number"},
+	}}
+	people, err := a.listContacts(ctx)
+	if err != nil || len(people) != 2 || people[0].Jid != ana.String() || people[1].Name != "luis" {
+		t.Fatalf("%v %v", people, err)
+	}
+
+	one, err := a.contactsContent(ctx, []string{ana.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What is written is read back whole, and a name adds no lines of its own.
+	name, phones := readCard(one.GetContactMessage().GetVcard())
+	if name != `Ana, Ruiz; \ Co TEL:1` || len(phones) != 1 || phones[0] != (cardPhone{"+15550100000", "15550100000"}) {
+		t.Fatalf("%q %v", name, phones)
+	}
+	if card := one.GetContactMessage().GetVcard(); !strings.Contains(card, `FN:Ana\, Ruiz\; \\ Co TEL:1`+"\n") {
+		t.Fatalf("not escaped: %s", card)
+	}
+	two, err := a.contactsContent(ctx, []string{ana.String(), luis.String()})
+	if err != nil || len(two.GetContactsArrayMessage().GetContacts()) != 2 || two.GetContactsArrayMessage().GetDisplayName() != "2 contacts" {
+		t.Fatalf("%v %v", two, err)
+	}
+	if withExpiration(two, 60).GetContactsArrayMessage().GetContextInfo().GetExpiration() != 60 {
+		t.Fatal("it does not follow the chat's timer")
+	}
+	for _, bad := range [][]string{nil, {"99@lid"}, {"1@g.us"}, {"@s.whatsapp.net"}} {
+		if m, err := a.contactsContent(ctx, bad); err == nil {
+			t.Fatalf("%v: %v", bad, m)
+		}
 	}
 }

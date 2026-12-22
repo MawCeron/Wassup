@@ -745,6 +745,24 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
 			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
 		}
+	case *ipc.Request_ListContacts:
+		if a := d.find(k.ListContacts.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if people, err := a.listContacts(context.Background()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_Contacts{Contacts: &ipc.ContactList{Contacts: people}}
+		}
+	case *ipc.Request_SendContacts:
+		r := k.SendContacts
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if msg, chat, err := a.sendContacts(context.Background(), r.GetChatJid(), r.GetContactJids()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+		}
 	case *ipc.Request_SendSticker:
 		r := k.SendSticker
 		if a := d.find(r.GetAccountId()); a == nil {
