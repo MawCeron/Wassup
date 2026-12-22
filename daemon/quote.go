@@ -44,7 +44,7 @@ func quoteOf(m *waE2E.Message) *ipc.Quote {
 	if c == nil {
 		return nil
 	}
-	quoted := c.GetQuotedMessage()
+	quoted, _ := ordinary(c.GetQuotedMessage())
 	kind, voice := quotedKind(quoted)
 	full := quotedText(quoted)
 	if kind != ipc.MediaKind_MEDIA_KIND_UNSPECIFIED && full == mediaLabel(kind, voice) {

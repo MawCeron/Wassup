@@ -53,6 +53,12 @@ func withExpiration(content *waE2E.Message, secs uint32) *waE2E.Message {
 		set(&m.VideoMessage.ContextInfo)
 	case m.StickerMessage != nil:
 		set(&m.StickerMessage.ContextInfo)
+	case m.ButtonsResponseMessage != nil:
+		set(&m.ButtonsResponseMessage.ContextInfo)
+	case m.ListResponseMessage != nil:
+		set(&m.ListResponseMessage.ContextInfo)
+	case m.TemplateButtonReplyMessage != nil:
+		set(&m.TemplateButtonReplyMessage.ContextInfo)
 	}
 	return m
 }

@@ -37,6 +37,7 @@ message Request {
     ForwardMessage forward_message = 25;
     ListGifs list_gifs = 26;
     SendGif send_gif = 27;
+    ChooseOption choose_option = 28;
   }
 }
 
@@ -235,6 +236,45 @@ message Message {
   // for one that was not forwarded. WhatsApp calls 5 or more "forwarded many
   // times".
   uint32 forwarding_score = 17;
+  // What a business offers under its message, such as buttons or a list.
+  repeated Option options = 18;
+}
+
+// Something a business offers under its message. At most one of url, phone
+// and code is set, and the UI opens or copies it; with none, choosing the
+// option answers the business, with ChooseOption.
+message Option {
+  string label = 1;
+  // A second line, in lists.
+  string description = 2;
+  string url = 3;
+  string phone = 4;
+  // Text to copy, such as a verification code.
+  string code = 5;
+  // How the business expects the answer. Only kept in the daemon's
+  // database, never sent to the UI.
+  OptionReply reply = 6;
+  string id = 7;
+  uint32 index = 8;
+}
+
+enum OptionReply {
+  OPTION_REPLY_UNSPECIFIED = 0;
+  OPTION_REPLY_BUTTON = 1;
+  OPTION_REPLY_LIST = 2;
+  OPTION_REPLY_TEMPLATE = 3;
+  // An ordinary message with the option's label, quoting the business's.
+  OPTION_REPLY_TEXT = 4;
+}
+
+// Answers a business with one of the options of its message. Answered with
+// message_received, or error.
+message ChooseOption {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  // Its position in the message's options, from 0.
+  uint32 option = 4;
 }
 
 // A mention in a message's text: WhatsApp writes it as "@" and the number of

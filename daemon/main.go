@@ -262,6 +262,12 @@ func newDaemon(accounts []*account, notify *notifier) *daemon {
 				}
 			case *events.Message:
 				d.onMessage(a, e)
+			case *events.FBMessage:
+				if m := fromNewerTransport(e); m != nil {
+					d.onMessage(a, m)
+				} else {
+					a.log.Warn("message not shown", "id", e.Info.ID, "transport", "newer")
+				}
 			case *events.DeleteForMe:
 				d.onDeleteForMe(a, e)
 			case *events.UndecryptableMessage:
@@ -719,6 +725,16 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		if a := d.find(r.GetAccountId()); a == nil {
 			fail(errors.New("unknown account"))
 		} else if msg, chat, err := a.sendGif(context.Background(), r.GetChatJid(), r.GetSourceChatJid(), r.GetSourceMessageId()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+		}
+	case *ipc.Request_ChooseOption:
+		r := k.ChooseOption
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if msg, chat, err := a.chooseOption(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption()); err != nil {
 			fail(err)
 		} else {
 			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}

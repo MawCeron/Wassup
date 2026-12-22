@@ -98,6 +98,9 @@ ALTER TABLE wassup_messages ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
 `, `
 -- How many times a message was forwarded, as its sender's phone counts.
 ALTER TABLE wassup_messages ADD COLUMN forwarding_score INTEGER NOT NULL DEFAULT 0;
+`, `
+-- What a business offers under its message, as a serialized ipc.Message with only them.
+ALTER TABLE wassup_messages ADD COLUMN options BLOB;
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {
@@ -186,11 +189,29 @@ func (a *account) saveMessage(ctx context.Context, evt *events.Message) (*ipc.Me
 // the user's own, which means the chat was read; one from the history
 // leaves the unread count alone.
 func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bool) (*ipc.Message, *ipc.Chat, error) {
-	text := messageText(evt)
-	media := mediaOf(evt.Message)
 	info := evt.Info
-	if evt.IsEdit || (text == "" && media == nil) || info.Chat == types.StatusBroadcastJID {
+	if evt.IsEdit || info.Chat == types.StatusBroadcastJID {
 		return nil, nil, nil
+	}
+	original := evt.Message
+	content, options := ordinary(original)
+	if content != original {
+		evt = &events.Message{Info: info, Message: content}
+	}
+	text := messageText(evt)
+	media := mediaOf(content)
+	if text == "" && media == nil {
+		if kinds := unknownKinds(original); live && len(kinds) > 0 {
+			a.log.Warn("message not shown", "id", info.ID, "kinds", kinds)
+		}
+		return nil, nil, nil
+	}
+	var optionsBlob []byte
+	if len(options) > 0 {
+		var err error
+		if optionsBlob, err = proto.Marshal(&ipc.Message{Options: options}); err != nil {
+			return nil, nil, err
+		}
 	}
 	quote := quoteOf(evt.Message)
 	var quoteBlob []byte
@@ -226,6 +247,7 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 		Media:       a.ipcMedia(mediaBlob),
 		Quote:       quote,
 		Link:        a.ipcLink(linkBlob),
+		Options:     shownOptions(optionsBlob),
 
 		ForwardingScore: forwardingScoreOf(evt.Message),
 	}
@@ -239,7 +261,7 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 	} else {
 		msg.SenderName = a.contactName(ctx, info.Sender.ToNonAD())
 		if msg.SenderName == "" {
-			msg.SenderName = info.PushName
+			msg.SenderName = ownName(info)
 		}
 	}
 
@@ -286,9 +308,9 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 	}
 
 	res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO wassup_messages
-		(chat_jid, id, sender_jid, from_me, timestamp_ms, text, status, media, quote, expires_at_ms, link, forwarding_score)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		msg.ChatJid, msg.Id, msg.SenderJid, msg.FromMe, msg.TimestampMs, msg.Text, msg.Status, mediaBlob, quoteBlob, expiresAt, linkBlob, msg.ForwardingScore)
+		(chat_jid, id, sender_jid, from_me, timestamp_ms, text, status, media, quote, expires_at_ms, link, forwarding_score, options)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		msg.ChatJid, msg.Id, msg.SenderJid, msg.FromMe, msg.TimestampMs, msg.Text, msg.Status, mediaBlob, quoteBlob, expiresAt, linkBlob, msg.ForwardingScore, optionsBlob)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -354,7 +376,7 @@ func (a *account) chatName(ctx context.Context, evt *events.Message) (string, ui
 		return name, 0
 	}
 	if !evt.Info.IsFromMe {
-		return evt.Info.PushName, 0
+		return ownName(evt.Info), 0
 	}
 	return "", 0
 }
@@ -489,13 +511,13 @@ func (a *account) listMessages(ctx context.Context, chatJID, beforeID, fromID st
 	limit = min(limit, maxPageSize)
 	if fromID != "" {
 		return a.queryMessages(ctx, chatJID, `
-			SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score FROM wassup_messages
+			SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options FROM wassup_messages
 			WHERE chat_jid = ?1 AND (timestamp_ms, id) >=
 				(SELECT timestamp_ms, id FROM wassup_messages WHERE chat_jid = ?1 AND id = ?2)
 			ORDER BY timestamp_ms DESC, id DESC LIMIT ?3`, chatJID, fromID, maxFromCount)
 	}
 	return a.queryMessages(ctx, chatJID, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options FROM wassup_messages
 		WHERE chat_jid = ?1 AND (?2 = '' OR (timestamp_ms, id) <
 			(SELECT timestamp_ms, id FROM wassup_messages WHERE chat_jid = ?1 AND id = ?2))
 		ORDER BY timestamp_ms DESC, id DESC LIMIT ?3`, chatJID, beforeID, limit)
@@ -526,7 +548,7 @@ func (a *account) searchMessages(ctx context.Context, chatJID, query string) ([]
 		return nil, err
 	}
 	return a.queryMessages(ctx, chatJID, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options FROM wassup_messages
 		WHERE chat_jid = ? AND id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)
 		ORDER BY timestamp_ms DESC, id DESC`, append([]any{chatJID}, ids...)...)
 }
@@ -541,7 +563,7 @@ func searchFold(text string) string {
 }
 
 // queryMessages reads full messages of a chat from a query that selects
-// id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted and forwarding_score.
+// id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score and options.
 func (a *account) queryMessages(ctx context.Context, chatJID, query string, args ...any) ([]*ipc.Message, error) {
 	rows, err := a.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -554,12 +576,13 @@ func (a *account) queryMessages(ctx context.Context, chatJID, query string, args
 	for rows.Next() {
 		m := &ipc.Message{AccountId: a.id, ChatJid: chatJID}
 		var mediaBlob, quoteBlob []byte
-		var linkBlob []byte
-		if err := rows.Scan(&m.Id, &m.SenderJid, &m.FromMe, &m.TimestampMs, &m.Text, &m.Status, &mediaBlob, &quoteBlob, &linkBlob, &m.Edited, &m.Deleted, &m.ForwardingScore); err != nil {
+		var linkBlob, optionsBlob []byte
+		if err := rows.Scan(&m.Id, &m.SenderJid, &m.FromMe, &m.TimestampMs, &m.Text, &m.Status, &mediaBlob, &quoteBlob, &linkBlob, &m.Edited, &m.Deleted, &m.ForwardingScore, &optionsBlob); err != nil {
 			return nil, err
 		}
 		m.Media = a.ipcMedia(mediaBlob)
 		m.Link = a.ipcLink(linkBlob)
+		m.Options = shownOptions(optionsBlob)
 		m.Quote = a.quoteFromBlob(ctx, quoteBlob)
 		m.Mentions = a.mentionsIn(ctx, m.Text, mentionNames)
 		if !m.FromMe {
