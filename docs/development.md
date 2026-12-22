@@ -101,6 +101,8 @@ optional; a missing option is off, except `media_cache_mb`, which is 500, and
   "gpu_rendering": false,
   "hide_tray_icon": false,
   "no_link_previews": false,
+  "no_maps": false,
+  "google_maps": false,
   "chat_background": "",
   "language": "es"
 }
@@ -113,6 +115,8 @@ optional; a missing option is off, except `media_cache_mb`, which is 500, and
 | `gpu_rendering` | The UI draws with the GPU instead of in software. Off by default; see below. |
 | `hide_tray_icon` | Turns off the status icon with the unread count. |
 | `no_link_previews` | Sends links without a preview, so the daemon never visits them. |
+| `no_maps` | Shows locations without a map, so the daemon never asks OpenStreetMap for it. |
+| `google_maps` | Opens locations in Google Maps instead of OpenStreetMap. |
 | `chat_background` | `""` for the doodles, `"plain"`, or `"picture"` for the user's own, kept scaled to at most 1920 px in `$XDG_DATA_HOME/wassup/background/`. |
 | `language` | Language code such as `es` or `pt_BR`; empty or missing follows the system. The daemon switches at once, the UI at its next start. |
 
