@@ -28,10 +28,11 @@ const (
 	hikers  = "120363000000000010@g.us"
 )
 
-var media string
+var media, sticker string
 
 func main() {
 	flag.StringVar(&media, "media", ".", "directory with the pictures")
+	flag.StringVar(&sticker, "sticker", "", "a WebP sticker to show as the group's newest message")
 	flag.Parse()
 	path := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "wassup.sock")
 	os.Remove(path)
@@ -71,6 +72,9 @@ func serve(conn net.Conn) {
 			var list []*ipc.Message
 			if req.GetListMessages().GetChatJid() == hikers && req.GetListMessages().GetBeforeId() == "" {
 				list = hikerMessages()
+				if sticker != "" {
+					list = append([]*ipc.Message{stickerMessage()}, list...)
+				}
 			}
 			ev.Kind = &ipc.Event_Messages{Messages: &ipc.MessageList{Messages: list}}
 		case *ipc.Request_ListStickers:
@@ -178,6 +182,12 @@ func hikerMessages() []*ipc.Message {
 		m("m2", marta, "09:14", "Great news. Who's driving on Saturday?"),
 		m("m1", luis, "09:12", "The trail is dry after yesterday's rain, and the creek crossing is easy again."),
 	}
+}
+
+// stickerMessage is only for testing packages: the screenshots do without it.
+func stickerMessage() *ipc.Message {
+	return &ipc.Message{AccountId: account, ChatJid: hikers, Id: "m13", SenderJid: luis, SenderName: "Luis Ortega",
+		TimestampMs: at("10:21"), Media: &ipc.Media{Kind: ipc.MediaKind_MEDIA_KIND_STICKER, Path: sticker, Width: 512, Height: 512}}
 }
 
 // waveform is a voice note's loudness along its length, 64 values from 0 to 100:

@@ -26,7 +26,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False
           git golang cargo rust rustfmt clippy gtk4-devel libadwaita-devel
           libwebp-devel fontconfig-devel glib2-devel protobuf-compiler gettext
-          desktop-file-utils appstream
+          desktop-file-utils appstream ShellCheck
       - uses: actions/checkout@v5
 
       - name: Daemon
@@ -42,6 +42,11 @@ jobs:
           cargo fmt --check
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
+
+      - name: Packaging scripts
+        run: |
+          shellcheck packaging/*.sh
+          packaging/test-install.sh
 
       - name: Translations and desktop metadata
         run: |
