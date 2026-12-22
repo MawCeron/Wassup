@@ -1512,6 +1512,11 @@ impl Window {
                 buffer.set_text(&text);
             }
         }
+        if let Some(event::Kind::MessageReceived(msg)) = &event.kind
+            && event.request_id != 0
+        {
+            self.follow_new_chat(msg);
+        }
         match event.kind {
             Some(event::Kind::Error(e)) => self.toast(&e.message),
             Some(event::Kind::Accounts(list)) => {
