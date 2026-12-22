@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/MawCeron/Wassup/daemon/ipc"
@@ -56,6 +57,11 @@ func (d *daemon) fetchAvatar(a *account, chatJID string) {
 			return
 		}
 		chat, err := a.scanChat(ctx, a.db.QueryRowContext(ctx, chatQuery+` WHERE jid = ?`, chatJID))
+		if errors.Is(err, sql.ErrNoRows) {
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_PersonAvatar{PersonAvatar: &ipc.PersonAvatar{
+				AccountId: a.id, Jid: chatJID, AvatarPath: a.personAvatar(chatJID)}}})
+			return
+		}
 		if err != nil {
 			a.log.Warn("fetch avatar", "chat", chatJID, "err", err)
 			return
@@ -75,7 +81,7 @@ func (a *account) refreshAvatar(ctx context.Context, chatJID string) (bool, erro
 	err := a.db.QueryRowContext(ctx, `SELECT avatar_id, avatar_checked_ms FROM wassup_chats WHERE jid = ?`,
 		chatJID).Scan(&known, &checked)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil // A contact without a chat here.
+		return a.refreshPersonAvatar(ctx, chatJID)
 	} else if err != nil {
 		return false, err
 	}
@@ -111,6 +117,48 @@ func (a *account) refreshAvatar(ctx context.Context, chatJID string) (bool, erro
 	_, err = a.db.ExecContext(ctx, `UPDATE wassup_chats SET avatar_id = ?, avatar_checked_ms = ? WHERE jid = ?`,
 		id, time.Now().UnixMilli(), chatJID)
 	return id != known, err
+}
+
+// personAvatar is the cached picture of anyone, found by its name, as people
+// without a chat here have no record of it. It is empty when there is none.
+func (a *account) personAvatar(jid string) string {
+	// The picture's id is hexadecimal, so a pattern has only this wildcard.
+	pattern := strings.TrimSuffix(a.avatarPath(jid, "x"), "78.jpg")
+	if pattern == "" {
+		return ""
+	}
+	found, _ := filepath.Glob(pattern + "*.jpg")
+	if len(found) == 0 {
+		return ""
+	}
+	return found[0]
+}
+
+// refreshPersonAvatar is refreshAvatar for a person without a chat here. The
+// picture's file tells when it was checked.
+func (a *account) refreshPersonAvatar(ctx context.Context, person string) (bool, error) {
+	jid, err := types.ParseJID(person)
+	if err != nil {
+		return false, err
+	}
+	cached := a.personAvatar(person)
+	if info, err := os.Stat(cached); err == nil && time.Since(info.ModTime()) < avatarRecheck {
+		return false, nil
+	}
+	info, err := a.client.GetProfilePictureInfo(ctx, jid, &whatsmeow.GetProfilePictureParams{Preview: true})
+	if errors.Is(err, whatsmeow.ErrProfilePictureNotSet) || errors.Is(err, whatsmeow.ErrProfilePictureUnauthorized) {
+		return cached != "", os.RemoveAll(cached)
+	} else if err != nil || info == nil {
+		return false, err
+	}
+	path := a.avatarPath(person, info.ID)
+	if err := a.saveAvatar(info.URL, path); err != nil {
+		return false, err
+	}
+	if cached != "" && cached != path {
+		os.Remove(cached)
+	}
+	return cached != path, nil
 }
 
 // forgetAvatar makes the next request ask the server again; called when a

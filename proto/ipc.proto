@@ -71,6 +71,7 @@ message Event {
     Message message_changed = 20;
     GifList gifs = 21;
     ContactList contacts = 22;
+    PersonAvatar person_avatar = 23;
   }
 }
 
@@ -240,14 +241,43 @@ message Message {
   // for one that was not forwarded. WhatsApp calls 5 or more "forwarded many
   // times".
   uint32 forwarding_score = 17;
-  // What a business offers under its message, such as buttons or a list, or
-  // what can be done with a shared contact or location.
+  // What a business offers under its message, such as buttons or a list.
   repeated Option options = 18;
+  // The people shared in the message, once for each of their numbers. The
+  // text then has their names.
+  repeated SharedContact contacts = 19;
+  // The place shared in the message. The text then has its name and address.
+  Place place = 20;
 }
 
-// Something to choose under a message. At most one of url, phone, code and
-// chat_jid is set, and the UI opens or copies it; with none, choosing the
-// option answers the business that sent the message, with ChooseOption.
+message SharedContact {
+  string name = 1;
+  // As the sender wrote it; empty when there is none.
+  string phone = 2;
+  // The chat with the person, which may have no messages yet; empty when the
+  // number is not known to have WhatsApp.
+  string chat_jid = 3;
+  // Cached picture; empty when there is none or it has not been fetched yet.
+  string avatar_path = 4;
+}
+
+message Place {
+  string name = 1;
+  string address = 2;
+  // What the sender wrote with it.
+  string comment = 3;
+  // Both or none are set; none when the message has no point on Earth.
+  optional double latitude = 4;
+  optional double longitude = 5;
+  // The piece of a map the sender attached, in the cache; can be empty.
+  string picture_path = 6;
+  // It moves, but only the phone gets where to.
+  bool live = 7;
+}
+
+// Something a business offers under its message. At most one of url, phone
+// and code is set, and the UI opens or copies it; with none, choosing the
+// option answers the business, with ChooseOption.
 message Option {
   string label = 1;
   // A second line, in lists.
@@ -261,10 +291,6 @@ message Option {
   OptionReply reply = 6;
   string id = 7;
   uint32 index = 8;
-  // The chat with a person, which may have no messages yet.
-  string chat_jid = 9;
-  // A picture to show above the label, such as a piece of a map.
-  string picture_path = 10;
 }
 
 enum OptionReply {
@@ -623,6 +649,8 @@ message Settings {
   // Read by the UI: "" for the doodles, "plain", or "picture" for the
   // user's own, which the UI keeps in its data directory.
   string chat_background = 7;
+  // Read by the UI: open places in Google Maps instead of OpenStreetMap.
+  bool google_maps = 8;
 }
 
 // Fetches a chat's profile or group picture into the cache. Answered with
@@ -630,6 +658,13 @@ message Settings {
 message FetchAvatar {
   string account_id = 1;
   string chat_jid = 2;
+}
+
+// The picture of a person without a chat here arrived, after FetchAvatar.
+message PersonAvatar {
+  string account_id = 1;
+  string jid = 2;
+  string avatar_path = 3;
 }
 
 // Fetches a message's media into the cache. Answered with ack at once;

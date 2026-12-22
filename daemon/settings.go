@@ -24,6 +24,7 @@ func (d *daemon) settings() *ipc.Settings {
 		TrayIcon:                !d.config.HideTrayIcon,
 		LinkPreviews:            !d.config.NoLinkPreviews,
 		ChatBackground:          d.config.ChatBackground,
+		GoogleMaps:              d.config.GoogleMaps,
 	}
 }
 
@@ -59,6 +60,7 @@ func (d *daemon) setSettings(s *ipc.Settings) (*ipc.Settings, error) {
 		HideTrayIcon:            !s.GetTrayIcon(),
 		NoLinkPreviews:          !s.GetLinkPreviews(),
 		ChatBackground:          s.GetChatBackground(),
+		GoogleMaps:              s.GetGoogleMaps(),
 	}
 	if err := c.validate(); err != nil {
 		return nil, err

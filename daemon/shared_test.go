@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"math"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -35,7 +36,7 @@ func saveShared(t *testing.T, a *account, id string, content *waE2E.Message) *ip
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !proto.Equal(&ipc.Message{Text: saved.Text, Options: saved.Options}, &ipc.Message{Text: read.Text, Options: read.Options}) || saved.Media != nil || read.Media != nil {
+	if !proto.Equal(&ipc.Message{Text: saved.Text, Contacts: saved.Contacts, Place: saved.Place}, &ipc.Message{Text: read.Text, Contacts: read.Contacts, Place: read.Place}) || saved.Media != nil || read.Media != nil {
 		t.Fatalf("%s: received %v, read %v", id, saved, read)
 	}
 	return read
@@ -44,51 +45,63 @@ func saveShared(t *testing.T, a *account, id string, content *waE2E.Message) *ip
 func TestReceivedContacts(t *testing.T) {
 	a := testAccount(t)
 	m := saveShared(t, a, "one", &waE2E.Message{ContactMessage: contact("Ana Ruiz", anaCard)})
-	if m.Text != "Ana Ruiz" || len(m.Options) != 3 {
-		t.Fatalf("%q %v", m.Text, m.Options)
-	}
-	if o := m.Options[0]; o.ChatJid != "15550100000@s.whatsapp.net" || o.Description != "+1 555-010-0000" {
-		t.Fatalf("message: %v", o)
-	}
-	// Only the first number has WhatsApp; the other can still be copied.
-	if m.Options[1].Code != "+1 555-010-0000" || m.Options[2].Code != "+1 555 010 0001" || m.Options[2].ChatJid != "" {
-		t.Fatalf("numbers: %v", m.Options)
+	want := []*ipc.SharedContact{{Name: "Ana Ruiz", Phone: "+1 555-010-0000", ChatJid: "15550100000@s.whatsapp.net"},
+		// Not known to have WhatsApp: the number can still be copied.
+		{Name: "Ana Ruiz", Phone: "+1 555 010 0001"}}
+	if !proto.Equal(&ipc.Message{Text: m.Text, Contacts: m.Contacts}, &ipc.Message{Text: "Ana Ruiz", Contacts: want}) {
+		t.Fatalf("%v", m)
 	}
 
 	m = saveShared(t, a, "many", &waE2E.Message{ContactsArrayMessage: &waE2E.ContactsArrayMessage{Contacts: []*waE2E.ContactMessage{
 		contact("", anaCard), contact("No card", "")}}})
-	if m.Text != "Ana Ruiz\nNo card" || !strings.HasPrefix(m.Options[0].Description, "Ana Ruiz") {
-		t.Fatalf("several: %q %v", m.Text, m.Options)
+	if m.Text != "Ana Ruiz\nNo card" || len(m.Contacts) != 3 || !proto.Equal(m.Contacts[2], &ipc.SharedContact{Name: "No card"}) {
+		t.Fatalf("several: %v", m)
 	}
-	if m = saveShared(t, a, "bare", &waE2E.Message{ContactMessage: contact("", "")}); m.Text != "Contact" || len(m.Options) != 0 {
-		t.Fatalf("nameless: %q %v", m.Text, m.Options)
+	if m = saveShared(t, a, "bare", &waE2E.Message{ContactMessage: contact("", "")}); m.Text != "Contact" || len(m.Contacts) != 1 {
+		t.Fatalf("nameless: %v", m)
 	}
 }
 
 func TestReceivedLocations(t *testing.T) {
 	a := testAccount(t)
 	a.mediaDir = t.TempDir()
-	place := &waE2E.Message{LocationMessage: &waE2E.LocationMessage{
+	m := saveShared(t, a, "place", &waE2E.Message{LocationMessage: &waE2E.LocationMessage{
 		DegreesLatitude: proto.Float64(19.4326), DegreesLongitude: proto.Float64(-99.1332), URL: proto.String("file:///etc/passwd"),
-		Name: proto.String("Central Café"), Address: proto.String("Main Street 1"), JPEGThumbnail: []byte("jpeg")}}
-	m := saveShared(t, a, "place", place)
-	if m.Text != "Central Café\nMain Street 1" || len(m.Options) != 1 || m.Options[0].PicturePath == "" ||
-		m.Options[0].Url != "https://www.openstreetmap.org/?mlat=19.432600&mlon=-99.133200#map=17/19.432600/-99.133200" {
-		t.Fatalf("%q %v", m.Text, m.Options)
+		Name: proto.String("Central Café"), Address: proto.String("Main Street 1"), JPEGThumbnail: []byte("jpeg")}})
+	if m.Text != "Central Café\nMain Street 1" || m.Place.GetPicturePath() == "" || m.Place.GetName() != "Central Café" ||
+		m.Place.GetAddress() != "Main Street 1" || m.Place.GetLatitude() != 19.4326 || m.Place.GetLongitude() != -99.1332 || m.Place.GetLive() {
+		t.Fatalf("%v", m)
 	}
-	if m = saveShared(t, a, "bare", &waE2E.Message{LocationMessage: &waE2E.LocationMessage{
-		DegreesLatitude: proto.Float64(1), DegreesLongitude: proto.Float64(2)}}); m.Text != "Location" {
-		t.Fatalf("nameless: %q", m.Text)
-	}
-	if m = saveShared(t, a, "live", &waE2E.Message{LiveLocationMessage: &waE2E.LiveLocationMessage{
-		DegreesLatitude: proto.Float64(1), DegreesLongitude: proto.Float64(2), Caption: proto.String("On my way")}}); !strings.HasPrefix(m.Text, "On my way\n") || !strings.Contains(m.Text, "phone") || len(m.Options) != 1 {
-		t.Fatalf("live: %q %v", m.Text, m.Options)
+	m = saveShared(t, a, "live", &waE2E.Message{LiveLocationMessage: &waE2E.LiveLocationMessage{
+		DegreesLatitude: proto.Float64(1), DegreesLongitude: proto.Float64(2), Caption: proto.String("On my way")}})
+	if m.Text != "On my way" || m.Place.GetComment() != "On my way" || !m.Place.GetLive() || m.Place.GetLongitude() != 2 {
+		t.Fatalf("live: %v", m)
 	}
 	// No coordinates, or impossible ones: nothing to open.
 	for id, l := range map[string]*waE2E.LocationMessage{"none": {}, "far": {DegreesLatitude: proto.Float64(91), DegreesLongitude: proto.Float64(0)}} {
-		if m = saveShared(t, a, id, &waE2E.Message{LocationMessage: l}); m.Text != "Location" || len(m.Options) != 0 {
-			t.Fatalf("%s: %q %v", id, m.Text, m.Options)
+		if m = saveShared(t, a, id, &waE2E.Message{LocationMessage: l}); m.Text != "Location" || m.Place == nil || m.Place.Latitude != nil || m.Place.Longitude != nil {
+			t.Fatalf("%s: %v", id, m)
 		}
+	}
+}
+
+func TestPersonAvatarIsFoundWithoutAChat(t *testing.T) {
+	a := testAccount(t)
+	ana, luis := "15550100000@s.whatsapp.net", "15550100001@s.whatsapp.net"
+	if got := a.personAvatar(ana); got != "" {
+		t.Fatalf("no cache: %q", got)
+	}
+	a.avatarDir = t.TempDir()
+	path := a.avatarPath(ana, "123")
+	if err := os.WriteFile(path, []byte("jpeg"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if a.personAvatar(ana) != path || a.personAvatar(luis) != "" {
+		t.Fatalf("%q %q", a.personAvatar(ana), a.personAvatar(luis))
+	}
+	m := saveShared(t, a, "one", &waE2E.Message{ContactMessage: contact("Ana Ruiz", anaCard)})
+	if m.Contacts[0].AvatarPath != path || m.Contacts[1].AvatarPath != "" {
+		t.Fatalf("%v", m.Contacts)
 	}
 }
 
@@ -155,7 +168,7 @@ func TestDeletedSharedMessageKeepsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, err := a.message(context.Background(), m.ChatJid, m.Id)
-	if err != nil || m.Text != "" || len(m.Options) != 0 {
+	if err != nil || m.Text != "" || len(m.Contacts) != 0 {
 		t.Fatalf("%v %v", m, err)
 	}
 }

@@ -36,6 +36,9 @@ type config struct {
 	NoLinkPreviews bool `json:"no_link_previews"`
 	// Read by the UI: "" for the doodles, "plain", or "picture".
 	ChatBackground string `json:"chat_background"`
+	// Read by the UI: open places in Google Maps instead of OpenStreetMap.
+	// Left out when off, as older versions reject what they do not know.
+	GoogleMaps bool `json:"google_maps,omitempty"`
 }
 
 // languageCode is what a language setting may look like. It becomes part

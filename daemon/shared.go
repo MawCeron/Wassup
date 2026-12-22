@@ -77,38 +77,31 @@ func sharedSummary(m *waE2E.Message) string {
 	return strings.TrimSpace(label + " " + strings.ReplaceAll(sharedText(m), "\n", ", "))
 }
 
-// showShared fills in what the UI shows of a shared message: a text when it
-// has none, and what can be done with it.
+// showShared fills in what the UI shows of a shared message: its people or its
+// place, and a text when it has none.
 func (a *account) showShared(ctx context.Context, msg *ipc.Message, m *waE2E.Message) {
 	if l := m.GetLocationMessage(); l != nil {
-		if msg.Text == "" {
-			msg.Text = tr("Location")
-		}
-		if l.GetIsLive() {
-			msg.Text += "\n" + tr("Live location: follow it on your phone")
-		}
+		msg.Text = orLabel(msg.Text, tr("Location"))
+		msg.Place = &ipc.Place{Name: strings.TrimSpace(l.GetName()), Address: strings.TrimSpace(l.GetAddress()),
+			Comment: strings.TrimSpace(l.GetComment()), Live: l.GetIsLive(), PicturePath: a.cacheThumbnail(l.GetJPEGThumbnail())}
 		if l.DegreesLatitude != nil && l.DegreesLongitude != nil && validPoint(l.GetDegreesLatitude(), l.GetDegreesLongitude()) {
-			// Made from the point: the address in the message can be any.
-			msg.Options = []*ipc.Option{{Label: tr("Open map"), PicturePath: a.cacheThumbnail(l.GetJPEGThumbnail()),
-				Url: fmt.Sprintf("https://www.openstreetmap.org/?mlat=%[1]f&mlon=%[2]f#map=17/%[1]f/%[2]f", l.GetDegreesLatitude(), l.GetDegreesLongitude())}}
+			msg.Place.Latitude, msg.Place.Longitude = l.DegreesLatitude, l.DegreesLongitude
 		}
 		return
 	}
-	contacts := contactsIn(m)
-	if msg.Text == "" {
-		msg.Text = tr("Contact")
-	}
-	for _, c := range contacts {
+	msg.Text = orLabel(msg.Text, tr("Contact"))
+	for _, c := range contactsIn(m) {
 		_, phones := readCard(c.GetVcard())
+		if len(phones) == 0 {
+			phones = []cardPhone{{}}
+		}
 		for _, p := range phones {
-			whose := p.number
-			if name := cardName(c); len(contacts) > 1 && name != "" {
-				whose = name + " · " + p.number
-			}
+			shown := &ipc.SharedContact{Name: cardName(c), Phone: p.number}
 			if p.whatsapp != "" {
-				msg.Options = append(msg.Options, &ipc.Option{Label: tr("Send message"), Description: whose, ChatJid: a.contactChat(ctx, p.whatsapp)})
+				shown.ChatJid = a.contactChat(ctx, p.whatsapp)
+				shown.AvatarPath = a.personAvatar(shown.ChatJid)
 			}
-			msg.Options = append(msg.Options, &ipc.Option{Label: tr("Copy number"), Code: p.number})
+			msg.Contacts = append(msg.Contacts, shown)
 		}
 	}
 }
