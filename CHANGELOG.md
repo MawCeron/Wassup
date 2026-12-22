@@ -14,7 +14,8 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   ([#33](https://github.com/MawCeron/Wassup/issues/33)).
 - Shared contacts and locations show their details, which were only a
   placeholder: write to a contact or copy their number, and open a location on
-  OpenStreetMap or Google Maps, as chosen in the preferences. Both can be sent from the attach menu, a location from a map
+  OpenStreetMap or Google Maps, as chosen in the preferences.
+  Locations show their map, fetched from OpenStreetMap unless turned off. Both can be sent from the attach menu, a location from a map
   link or coordinates ([#22](https://github.com/MawCeron/Wassup/issues/22)).
 
 ### Changed
