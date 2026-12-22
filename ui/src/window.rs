@@ -27,6 +27,7 @@ mod qr;
 mod reply;
 mod rows;
 mod search;
+mod shared;
 mod shortcuts;
 mod state;
 mod stickers;
@@ -44,6 +45,7 @@ use qr::*;
 use reply::*;
 use rows::*;
 use search::*;
+use shared::*;
 use state::*;
 use stickers::*;
 use viewer::*;
@@ -83,6 +85,11 @@ const CSS: &str = "
 .reaction-mine { background: color-mix(in srgb, var(--accent-bg-color) 30%, transparent); }
 .link-card { padding: 6px; border-radius: 8px; background: alpha(currentColor, 0.06); }
 .option-label { color: var(--accent-color); font-weight: bold; }
+/* Up to the edges of the bubble, over its padding. */
+.bubble-actions { margin: 6px -10px -6px -10px; }
+.bubble-action { border-radius: 0; padding: 8px 12px; border-top: 1px solid alpha(var(--window-fg-color), 0.12); }
+.bubble-actions > box > .bubble-action:not(:first-child) { border-left: 1px solid alpha(var(--window-fg-color), 0.12); }
+.place { padding: 0; font-weight: normal; }
 .link-thumb { border-radius: 6px; }
 .video-badge { border-radius: 999px; padding: 10px; }
 .kind-dot { background: @accent_bg_color; border-radius: 999px; min-width: 9px; min-height: 9px; }
@@ -230,6 +237,8 @@ pub struct Window {
     viewer: Rc<Viewer>,
     /// The chat background chosen in Preferences; see BACKGROUNDS.
     chat_background: RefCell<String>,
+    /// Places open in Google Maps instead of OpenStreetMap.
+    google_maps: Cell<bool>,
     background_css: gtk::CssProvider,
     search: MessageSearch,
     reply: ReplyBar,
@@ -889,6 +898,7 @@ impl Window {
             page,
             viewer,
             chat_background: RefCell::default(),
+            google_maps: Cell::new(false),
             background_css,
             search,
             reply,
@@ -1601,10 +1611,14 @@ impl Window {
             Some(event::Kind::Contacts(list)) => {
                 self.show_contacts(event.request_id, list.contacts)
             }
+            Some(event::Kind::PersonAvatar(person)) if self.is_current(&person.account_id) => {
+                self.show_person_avatar(&person.jid, &person.avatar_path)
+            }
             Some(event::Kind::Participants(list)) => self.participants_arrived(list),
             Some(event::Kind::ReactionsChanged(changed)) => self.reactions_changed(changed),
             Some(event::Kind::HistoryAdded(added)) => self.history_added(added),
             Some(event::Kind::Settings(settings)) => {
+                self.google_maps.set(settings.google_maps);
                 if *self.chat_background.borrow() != settings.chat_background {
                     self.chat_background
                         .replace(settings.chat_background.clone());
@@ -1810,6 +1824,12 @@ impl Window {
             .title(gettext("Messages"))
             .build();
         messages_group.add(&link_previews);
+        let maps = adw::ComboRow::builder()
+            .title(gettext("Open Maps With"))
+            .model(&gtk::StringList::new(&["OpenStreetMap", "Google Maps"]))
+            .selected(settings.google_maps.into())
+            .build();
+        messages_group.add(&maps);
         let cache = adw::SpinRow::builder()
             .title(gettext("Media Cache Size"))
             .subtitle(gettext("Downloaded photos, stickers, documents and audio, in MB. The oldest are deleted first."))
@@ -1910,6 +1930,8 @@ impl Window {
             link_previews,
             #[weak]
             background,
+            #[weak]
+            maps,
             move || {
                 ui.send(request::Kind::SetSettings(ipc::SetSettings {
                     settings: Some(ipc::Settings {
@@ -1920,6 +1942,7 @@ impl Window {
                         tray_icon: tray_icon.is_active(),
                         link_previews: link_previews.is_active(),
                         chat_background: BACKGROUNDS[background.selected() as usize].to_owned(),
+                        google_maps: maps.selected() == 1,
                     }),
                 }));
             }
@@ -1932,10 +1955,10 @@ impl Window {
             let save = save.clone();
             move |_| save()
         });
-        language.connect_selected_notify({
+        for row in [&language, &maps] {
             let save = save.clone();
-            move |_| save()
-        });
+            row.connect_selected_notify(move |_| save());
+        }
         // A picture is saved once chosen; cancelling goes back to the choice
         // before. Going back saves nothing new, as it is already saved.
         let saved_background = Rc::new(Cell::new(background.selected()));
@@ -2189,19 +2212,22 @@ impl Window {
         }
     }
 
-    /// Asks the daemon for a chat's picture, once per connection.
-    fn request_avatar(&self, chat: &ipc::Chat) {
-        if !self.avatar_requested.borrow_mut().insert(chat.jid.clone()) {
+    /// Asks the daemon for the picture of a chat or a person, once per connection.
+    fn request_avatar(&self, account_id: &str, jid: &str) {
+        if !self.avatar_requested.borrow_mut().insert(jid.to_owned()) {
             return;
         }
         self.send(request::Kind::FetchAvatar(ipc::FetchAvatar {
-            account_id: chat.account_id.clone(),
-            chat_jid: chat.jid.clone(),
+            account_id: account_id.to_owned(),
+            chat_jid: jid.to_owned(),
         }));
     }
 
     /// Moves or inserts a chat, keeping the list newest first.
     fn upsert_chat(&self, chat: ipc::Chat) {
+        if !chat.avatar_path.is_empty() {
+            self.show_person_avatar(&chat.jid, &chat.avatar_path);
+        }
         let is_open = self.current_chat.borrow().as_deref() == Some(chat.jid.as_str());
         if is_open && chat.locked && !self.restricted.get() {
             self.close_chat(); // Locked on the phone while on screen.

@@ -73,7 +73,7 @@ pub(super) fn chat_row_factory(owner: Owner) -> gtk::SignalListItemFactory {
         avatar_placeholder(&avatar, &chat);
         if chat.avatar_path.is_empty() {
             if let Some(ui) = owner.get().and_then(std::rc::Weak::upgrade) {
-                ui.request_avatar(&chat);
+                ui.request_avatar(&chat.account_id, &chat.jid);
             }
         } else {
             let (list_item, jid) = (item.downgrade(), chat.jid.clone());
@@ -262,6 +262,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         footer.append(&time);
         footer.append(&status);
         let bubble = gtk::Box::builder()
+            .overflow(gtk::Overflow::Hidden)
             .orientation(gtk::Orientation::Vertical)
             .spacing(2)
             .css_classes(["bubble"])
@@ -503,16 +504,22 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         text_row.append(&blocked);
         text_row.append(&text);
         bubble.append(&text_row);
-        // What a business offers, filled when the row is bound.
+        // Filled when the row is bound: the people or place it shares, and
+        // after the time, what can be done with it, up to the bubble's edges.
         bubble.append(
             &gtk::Box::builder()
                 .orientation(gtk::Orientation::Vertical)
-                .spacing(4)
-                .margin_top(4)
                 .visible(false)
                 .build(),
         );
         bubble.append(&footer);
+        bubble.append(
+            &gtk::Box::builder()
+                .orientation(gtk::Orientation::Vertical)
+                .css_classes(["bubble-actions"])
+                .visible(false)
+                .build(),
+        );
         // Reactions sit on the bubble's bottom edge, outside it, as in
         // WhatsApp; the spacer under the bubble makes room for them.
         let reactions = gtk::Label::builder()
@@ -682,12 +689,14 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         let text_row = audio.next_sibling().and_downcast::<gtk::Box>().unwrap();
         let blocked = text_row.first_child().and_downcast::<gtk::Image>().unwrap();
         let text = blocked.next_sibling().and_downcast::<gtk::Label>().unwrap();
-        let options = text_row.next_sibling().and_downcast::<gtk::Box>().unwrap();
-        let footer = options.next_sibling().unwrap();
+        let shared = text_row.next_sibling().and_downcast::<gtk::Box>().unwrap();
+        let footer = shared.next_sibling().unwrap();
+        let actions = footer.next_sibling().and_downcast::<gtk::Box>().unwrap();
         let time = footer.first_child().and_downcast::<gtk::Label>().unwrap();
         let status = time.next_sibling().and_downcast::<gtk::Image>().unwrap();
         show_reactions(&reactions, &msg.reactions);
-        show_options(&options, &msg, &owner);
+        show_options(&actions, &msg, &owner);
+        show_shared(&shared, &actions, &msg, &owner);
         // A separator when this message starts a day: the first loaded one,
         // or one on another day than the message before it.
         let previous = owner.get().and_then(std::rc::Weak::upgrade).and_then(|ui| {
@@ -791,14 +800,16 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
                 &msg.mentions,
                 &accent_text_color(),
             ));
-            text.set_visible(!msg.text.is_empty());
-            text_row.set_visible(!msg.text.is_empty());
+            let written = !msg.text.is_empty() && !is_shared(&msg);
+            text.set_visible(written);
+            text_row.set_visible(written);
             blocked.set_visible(false);
         }
         // One emoji alone is shown large, without a bubble, as a sticker is.
         let big_emoji = msg.media.is_none()
             && msg.quote.is_none()
             && msg.link.is_none()
+            && !is_shared(&msg)
             && is_single_emoji(&msg.text);
         if big_emoji {
             text.add_css_class("big-emoji");

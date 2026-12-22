@@ -482,7 +482,7 @@ fn can_edit(msg: &ipc::Message) -> bool {
     msg.from_me
         && !msg.deleted
         && msg.media.is_none()
-        && msg.options.is_empty() // A shared contact or location.
+        && !is_shared(msg)
         && msg.mentions.is_empty()
         && !msg.text.is_empty()
         && age_ms <= EDIT_WINDOW_MS

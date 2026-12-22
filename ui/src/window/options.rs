@@ -1,10 +1,9 @@
-//! What can be done with a message: the answers, links and codes a business
-//! offers, and the people and places someone shares.
+//! What a business offers under its message: answers, links and codes.
 
 use super::*;
 use gettextrs::gettext;
 
-/// Fills the box under a message's text with a button for each option.
+/// Fills the box at the end of a bubble with a button for each option.
 pub(super) fn show_options(options: &gtk::Box, msg: &ipc::Message, owner: &Owner) {
     while let Some(old) = options.first_child() {
         options.remove(&old);
@@ -26,29 +25,6 @@ pub(super) fn show_options(options: &gtk::Box, msg: &ipc::Message, owner: &Owner
             .orientation(gtk::Orientation::Vertical)
             .valign(gtk::Align::Center)
             .build();
-        if !option.picture_path.is_empty() {
-            let picture = gtk::Picture::builder()
-                .content_fit(gtk::ContentFit::Cover)
-                .width_request(MAP_WIDTH)
-                .height_request(MAP_HEIGHT)
-                .overflow(gtk::Overflow::Hidden)
-                .margin_bottom(4)
-                .css_classes(["link-thumb"])
-                .build();
-            let weak = picture.downgrade();
-            load_texture(
-                &option.picture_path,
-                MAP_WIDTH,
-                MAP_HEIGHT,
-                picture.scale_factor().max(1),
-                move |t| {
-                    if let Some(picture) = weak.upgrade() {
-                        picture.set_paintable(Some(&t));
-                    }
-                },
-            );
-            content.append(&picture);
-        }
         content.append(&label(&option.label, "option-label"));
         let detail = detail(option);
         if !detail.is_empty() {
@@ -58,7 +34,7 @@ pub(super) fn show_options(options: &gtk::Box, msg: &ipc::Message, owner: &Owner
         }
         let button = gtk::Button::builder()
             .child(&content)
-            .css_classes(["flat", "link-card"])
+            .css_classes(["flat", "bubble-action"])
             .build();
         button.connect_clicked({
             let (owner, msg, option) = (owner.clone(), msg.clone(), option.clone());
@@ -73,14 +49,10 @@ pub(super) fn show_options(options: &gtk::Box, msg: &ipc::Message, owner: &Owner
     options.set_visible(options.first_child().is_some());
 }
 
-/// Size of the piece of a map a location comes with.
-const MAP_WIDTH: i32 = 240;
-const MAP_HEIGHT: i32 = 120;
-
 /// Whether an option is shown. Nobody answers a message of their own, such as
-/// one sent from a business's phone, but its links and contacts still work.
+/// one sent from a business's phone, but its links still work.
 fn offered(msg: &ipc::Message, option: &ipc::Option) -> bool {
-    let answers = [&option.url, &option.phone, &option.code, &option.chat_jid]
+    let answers = [&option.url, &option.phone, &option.code]
         .iter()
         .all(|s| s.is_empty());
     !msg.deleted && !(msg.from_me && answers)
@@ -101,7 +73,7 @@ fn detail(option: &ipc::Option) -> String {
 }
 
 impl Window {
-    fn choose_option(self: &Rc<Self>, msg: &ipc::Message, position: u32, option: &ipc::Option) {
+    fn choose_option(&self, msg: &ipc::Message, position: u32, option: &ipc::Option) {
         if !option.url.is_empty() {
             self.open_link(&option.url);
         } else if !option.phone.is_empty() {
@@ -109,8 +81,6 @@ impl Window {
         } else if !option.code.is_empty() {
             self.window.clipboard().set_text(&option.code);
             self.toast(&gettext("Copied"));
-        } else if !option.chat_jid.is_empty() {
-            self.open_person(&option.chat_jid, &msg.text);
         } else {
             self.send(request::Kind::ChooseOption(ipc::ChooseOption {
                 account_id: msg.account_id.clone(),
@@ -118,45 +88,6 @@ impl Window {
                 message_id: msg.id.clone(),
                 option: position,
             }));
-        }
-    }
-
-    /// Opens the chat with a person, which may not exist yet: it then joins
-    /// the list with its first message. `shared` is the text of the message
-    /// they were shared in, their name when it was only them.
-    fn open_person(self: &Rc<Self>, jid: &str, shared: &str) {
-        let Some(account_id) = self.account.borrow().as_ref().map(|a| a.id.clone()) else {
-            return;
-        };
-        if self.position_of(jid).is_some() {
-            return self.show_chat(&account_id, jid);
-        }
-        self.chat_selection.set_selected(gtk::INVALID_LIST_POSITION);
-        self.open_chat(&ipc::Chat {
-            account_id,
-            jid: jid.to_owned(),
-            name: if shared.contains('\n') {
-                String::new() // Several people: the number says which one.
-            } else {
-                shared.to_owned()
-            },
-            ..Default::default()
-        });
-    }
-
-    /// Follows the first message of a new chat to where it was stored: the
-    /// server may know the person by another id than their number.
-    pub(super) fn follow_new_chat(&self, msg: &ipc::Message) {
-        let Some(open) = self.current_chat.borrow().clone() else {
-            return;
-        };
-        if msg.from_me && open != msg.chat_jid && self.position_of(&open).is_none() {
-            self.open_chat(&ipc::Chat {
-                account_id: msg.account_id.clone(),
-                jid: msg.chat_jid.clone(),
-                name: self.header_title.label().into(),
-                ..Default::default()
-            });
         }
     }
 }
@@ -168,16 +99,16 @@ mod tests {
     #[test]
     fn own_messages_offer_no_answers() {
         let answer = ipc::Option::default();
-        let person = ipc::Option {
-            chat_jid: "15550100000@s.whatsapp.net".into(),
+        let link = ipc::Option {
+            url: "https://example.org".into(),
             ..Default::default()
         };
         let mut msg = ipc::Message::default();
-        assert!(offered(&msg, &answer) && offered(&msg, &person));
+        assert!(offered(&msg, &answer) && offered(&msg, &link));
         msg.from_me = true;
-        assert!(!offered(&msg, &answer) && offered(&msg, &person));
+        assert!(!offered(&msg, &answer) && offered(&msg, &link));
         msg.deleted = true;
-        assert!(!offered(&msg, &person));
+        assert!(!offered(&msg, &link));
     }
 
     #[test]
