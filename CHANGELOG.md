@@ -6,6 +6,12 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Unread messages that expire or are deleted for you leave the unread count,
+  which the chat list and the tray icon show
+  ([#53](https://github.com/MawCeron/Wassup/issues/53)).
+
 ## [0.3.0] - 2026-12-23
 
 More kinds of message, on more distributions.
