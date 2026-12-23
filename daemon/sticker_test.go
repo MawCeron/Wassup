@@ -74,7 +74,7 @@ func TestStickersWithSound(t *testing.T) {
 			FileSHA256: hash(2), DirectPath: proto.String("/a"), MediaKey: hash(3), Mimetype: proto.String("audio/ogg; codecs=opus")}}}
 	received := (&events.Message{RawMessage: &waE2E.Message{AudioStickerMessage: &waE2E.FutureProofMessage{
 		Message: &waE2E.Message{StickerMessage: sticker}}}}).UnwrapRaw()
-	received.Info = types.MessageInfo{ID: "s", Timestamp: time.Now(), MessageSource: types.MessageSource{Chat: ana, Sender: ana}}
+	received.Info = types.MessageInfo{ID: "s", Timestamp: time.Now(), MessageSource: types.MessageSource{Chat: ana, Sender: me, IsFromMe: true}}
 	msg, _, err := a.saveMessage(ctx, received)
 	if err != nil {
 		t.Fatal(err)
@@ -99,6 +99,13 @@ func TestStickersWithSound(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.onAppState(ctx, []string{appstate.IndexFavoriteSticker, id}, &waSyncAction.SyncActionValue{StickerAction: action})
+	listed := func(favorite string) {
+		t.Helper()
+		if got, err := a.listStickers(ctx); err != nil || len(got) != 1 || !got[0].Sound || got[0].FavoriteId != favorite {
+			t.Errorf("picker %v, %v; want one with sound, favorite %q", got, err, favorite)
+		}
+	}
+	listed(id) // Hides the same recent sticker.
 	favorite, err := a.favoriteSticker(ctx, id)
 	if err != nil {
 		t.Fatal(err)
@@ -109,6 +116,9 @@ func TestStickersWithSound(t *testing.T) {
 			t.Errorf("%s: sound %v", name, got)
 		}
 	}
+	action.IsFavorite = proto.Bool(false)
+	a.onAppState(ctx, []string{appstate.IndexFavoriteSticker, id}, &waSyncAction.SyncActionValue{StickerAction: action})
+	listed("") // The recent one.
 	silent := &waE2E.Message{StickerMessage: &waE2E.StickerMessage{FileSHA256: hash(1)}}
 	if onWire(silent) != silent {
 		t.Error("a silent sticker was wrapped")

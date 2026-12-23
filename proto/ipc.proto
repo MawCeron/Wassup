@@ -619,6 +619,8 @@ message Sticker {
   // Set for favorites, which come from the phone rather than a message;
   // chat_jid and message_id are then empty.
   string favorite_id = 4;
+  // Whether it has sound.
+  bool sound = 5;
 }
 
 // Sends a known sticker again, reusing the uploaded file. Answered with

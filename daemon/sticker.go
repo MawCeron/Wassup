@@ -57,7 +57,7 @@ func (a *account) listStickers(ctx context.Context) ([]*ipc.Sticker, error) {
 		}
 		seen[key] = true
 		media := a.ipcMedia(blob)
-		stickers = append(stickers, &ipc.Sticker{ChatJid: chat, MessageId: id, Path: media.GetPath()})
+		stickers = append(stickers, &ipc.Sticker{ChatJid: chat, MessageId: id, Path: media.GetPath(), Sound: media.GetSoundPath() != ""})
 	}
 	return stickers, rows.Err()
 }
@@ -286,7 +286,9 @@ func (a *account) listFavorites(ctx context.Context, seen map[string]bool) ([]*i
 		if err := rows.Scan(&id, &blob, &hash, &gone); err != nil {
 			return nil, err
 		}
-		s := &ipc.Sticker{FavoriteId: id}
+		var action waSyncAction.StickerAction
+		known := proto.Unmarshal(blob, &action) == nil
+		s := &ipc.Sticker{FavoriteId: id, Sound: action.GetAudio() != nil}
 		hash, _ = favoriteHash(id) // Rows saved before the hash was stored lack it.
 		if hash != nil {
 			seen[hex.EncodeToString(hash)] = true
@@ -302,8 +304,7 @@ func (a *account) listFavorites(ctx context.Context, seen map[string]bool) ([]*i
 		if s.Path == "" {
 			// Not downloaded yet, or the download failed: try again now
 			// that the user wants it.
-			var action waSyncAction.StickerAction
-			if proto.Unmarshal(blob, &action) == nil {
+			if known {
 				a.fetchFavorite(id, &action)
 			}
 		}

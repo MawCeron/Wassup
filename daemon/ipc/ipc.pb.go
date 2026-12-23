@@ -4807,7 +4807,9 @@ type Sticker struct {
 	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
 	// Set for favorites, which come from the phone rather than a message;
 	// chat_jid and message_id are then empty.
-	FavoriteId    string `protobuf:"bytes,4,opt,name=favorite_id,json=favoriteId,proto3" json:"favorite_id,omitempty"`
+	FavoriteId string `protobuf:"bytes,4,opt,name=favorite_id,json=favoriteId,proto3" json:"favorite_id,omitempty"`
+	// Whether it has sound.
+	Sound         bool `protobuf:"varint,5,opt,name=sound,proto3" json:"sound,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4868,6 +4870,13 @@ func (x *Sticker) GetFavoriteId() string {
 		return x.FavoriteId
 	}
 	return ""
+}
+
+func (x *Sticker) GetSound() bool {
+	if x != nil {
+		return x.Sound
+	}
+	return false
 }
 
 // Sends a known sticker again, reusing the uploaded file. Answered with
@@ -6731,14 +6740,15 @@ const file_ipc_proto_rawDesc = "" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\"A\n" +
 	"\vStickerList\x122\n" +
-	"\bstickers\x18\x01 \x03(\v2\x16.wassup.ipc.v1.StickerR\bstickers\"x\n" +
+	"\bstickers\x18\x01 \x03(\v2\x16.wassup.ipc.v1.StickerR\bstickers\"\x8e\x01\n" +
 	"\aSticker\x12\x19\n" +
 	"\bchat_jid\x18\x01 \x01(\tR\achatJid\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12\x1f\n" +
 	"\vfavorite_id\x18\x04 \x01(\tR\n" +
-	"favoriteId\"\xbc\x01\n" +
+	"favoriteId\x12\x14\n" +
+	"\x05sound\x18\x05 \x01(\bR\x05sound\"\xbc\x01\n" +
 	"\vSendSticker\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
