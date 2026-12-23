@@ -48,14 +48,16 @@ It supports one account.
   your recent history; older messages load as you scroll up
 - Sends and receives text, photos, videos, documents, stickers, GIFs and voice
   notes, with replies, reactions, link previews and mentions
+- Creates polls and votes in them, sends contacts and locations with their map,
+  and shows and answers the messages of businesses
 - Shows edited and deleted messages, and edits, deletes, copies and forwards
   messages from their menu
 - Crops, draws on and writes on a photo before sending it, or before making a
   sticker from it; pasted files and images are attached
 - Typing `@` in a group lists its members; a mention of you notifies even in a
   muted chat
-- Plays animated stickers and GIFs, and keeps your favorite stickers in sync
-  with the phone
+- Plays animated stickers, stickers with sound and GIFs, makes stickers from an
+  image or a video, and keeps your favorite stickers in sync with the phone
 - Shows delivery and read marks, unread counts, and profile and group pictures
 - Keeps disappearing messages and locked chats as the phone does
 - Searches chats, and messages inside a chat
@@ -70,27 +72,38 @@ It supports one account.
 ## Installation
 
 > [!NOTE]
-> Early development: the first releases are an RPM for Fedora. Other
-> distributions build it from source.
->
-> Wassup has only been tested on Fedora 44 and 45.
+> Early development. Wassup is used daily on Fedora 45. On Debian 13, Ubuntu
+> 26.04 and Arch only its window has been tested, in containers: notifications
+> and starting at login have not.
 
-### Download the RPM
+Every package is on the [latest release](https://github.com/MawCeron/Wassup/releases/latest),
+for x86_64 computers with systemd.
 
-The RPM is on the [latest release](https://github.com/MawCeron/Wassup/releases/latest).
-Its name has no Fedora release in it: one file installs on every release
-whose libraries it needs.
-
-Fedora:
+### Fedora 44 and 45
 
 ```bash
 sudo dnf install ./wassup-*.x86_64.rpm
 ```
 
+### Debian 13 and Ubuntu 26.04, or later
+
+```bash
+sudo apt install ./wassup_*_amd64.deb
+```
+
+### Arch, or without root
+
+Unpack `wassup-*-linux-x86_64.tar.xz` and follow its `README.md`: install what
+Wassup needs, then run `./install.sh`, which installs it in your home. The same
+script from a newer tarball updates it, and `./install.sh --uninstall` removes it
+and keeps your data.
+
+### After installing
+
 Open Wassup from the application launcher and scan the QR code with your
 phone, as when linking any other device.
 
-Updating with `dnf` restarts the daemon. If GNOME Software installs the
+Updating with `dnf` or `apt` restarts the daemon. If GNOME Software installs the
 update, log out and back in to start the new one.
 
 ### From source
@@ -176,7 +189,7 @@ Wassup/
 ├── daemon/            The Go daemon: protocol, storage, notifications
 ├── data/              Icons, brand, screenshots, licenses and AppStream metadata
 ├── docs/              Development, packaging, IPC, performance and roadmap
-├── packaging/         The RPM spec, systemd units and source tarball script
+├── packaging/         The RPM spec, the .deb, the tarball and the systemd units
 ├── po/                Translations
 ├── proto/             ipc.proto, the schema between the daemon and the UI
 ├── ui/                The Rust GTK 4 interface
@@ -191,7 +204,6 @@ Wassup/
 
 | Release | Focus |
 |---------|-------|
-| 0.3.0 | More kinds of message: polls, contacts and locations, and messages from businesses |
 | 0.4.0 | Managing chats: muted marks, archiving, muting, pinning and deleting |
 | 0.5.0 | Accounts and access: several accounts, linking by phone number, an application lock |
 
@@ -208,7 +220,7 @@ release holds, or the
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 | [docs/roadmap.md](docs/roadmap.md) | What is done and what comes next |
 | [docs/development.md](docs/development.md) | Setup, configuration and how media works |
-| [docs/packaging.md](docs/packaging.md) | Building the RPM and publishing a release |
+| [docs/packaging.md](docs/packaging.md) | Building the packages and publishing a release |
 | [docs/translating.md](docs/translating.md) | Adding or updating a translation |
 | [docs/ipc.md](docs/ipc.md) | The protocol between the daemon and the UI |
 | [docs/performance.md](docs/performance.md) | Memory measurements |

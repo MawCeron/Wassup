@@ -6,6 +6,10 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+More kinds of message, on more distributions.
+
 ### Added
 
 - Messages from businesses that carry a template, buttons or a list, which were
@@ -34,6 +38,9 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   an animated sticker with the video's sound, another one or none. The square of
   the video to show can be moved and resized
   ([#41](https://github.com/MawCeron/Wassup/issues/41)).
+
+- Packages for more distributions: a `.deb` for Debian 13 and Ubuntu 26.04, and
+  a tarball of the compiled program that installs in the home, also for Arch.
 
 ### Changed
 
@@ -160,6 +167,8 @@ First release.
   Wassup bundles.
 - An RPM for Fedora, built offline from vendored dependencies.
 
-[Unreleased]: https://github.com/MawCeron/Wassup/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/MawCeron/Wassup/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/MawCeron/Wassup/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/MawCeron/Wassup/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/MawCeron/Wassup/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/MawCeron/Wassup/releases/tag/v0.1.0
