@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -60,6 +61,60 @@ func TestReactions(t *testing.T) {
 	}
 	if a.onReaction(ctx, &events.Message{Message: &waE2E.Message{Conversation: proto.String("x")}}) != nil {
 		t.Fatal("a plain message was taken for a reaction")
+	}
+}
+
+func TestReactionsOneReactionPerPersonAcrossLID(t *testing.T) {
+	ctx := context.Background()
+	accounts, err := openAccounts(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeAccounts(accounts)
+	a := accounts[0]
+	a.client.Store.ID = &types.JID{User: "5215511111111", Device: 3, Server: types.DefaultUserServer}
+	chat := types.NewJID("120363000000000001", types.GroupServer)
+	ana := types.NewJID("5215522222222", types.DefaultUserServer)
+	anaLID := types.NewJID("999", types.HiddenUserServer)
+	at := time.Unix(1_700_000_000, 0)
+	if _, _, err := a.saveMessage(ctx, &events.Message{
+		Info:    types.MessageInfo{MessageSource: types.MessageSource{Chat: chat, Sender: ana, IsGroup: true}, ID: "M", Timestamp: at},
+		Message: &waE2E.Message{Conversation: proto.String("hola")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	react := func(from types.JID, emoji string) {
+		t.Helper()
+		if changed := a.onReaction(ctx, &events.Message{
+			Info: types.MessageInfo{MessageSource: types.MessageSource{Chat: chat, Sender: from, IsGroup: true}, ID: "R" + from.User + emoji, Timestamp: at},
+			Message: &waE2E.Message{ReactionMessage: &waE2E.ReactionMessage{
+				Key: &waCommon.MessageKey{ID: proto.String("M")}, Text: proto.String(emoji),
+			}},
+		}); changed == nil {
+			t.Fatalf("reaction from %v was not taken", from)
+		}
+	}
+	count := func() string {
+		t.Helper()
+		r := a.reactionsChanged(ctx, chat.String(), "M").Reactions
+		s := ""
+		for _, x := range r {
+			s += fmt.Sprintf("%s=%d ", x.Emoji, x.Count)
+		}
+		return s
+	}
+
+	react(ana, "❤️")
+	// Ana changes it on the phone, where her hidden id is known.
+	a.client.Store.LIDs = knownLID{lid: anaLID, pn: ana}
+	react(anaLID, "👍")
+	if got := count(); got != "👍=1 " {
+		t.Fatalf("after changing by hidden id: %q; want one 👍", got)
+	}
+	// And takes it back by hidden id.
+	react(anaLID, "")
+	if got := count(); got != "" {
+		t.Fatalf("after taking it back by hidden id: %q; want none", got)
 	}
 }
 
