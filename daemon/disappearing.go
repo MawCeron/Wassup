@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/MawCeron/Wassup/daemon/ipc"
@@ -86,25 +85,29 @@ func (a *account) setDisappearing(ctx context.Context, chatJID string, secs uint
 }
 
 // expire deletes messages whose time ran out, with their cached media, and
-// returns their ids by chat. Stickers stay cached: they are shared with
-// other chats and favorites and say nothing about the conversation.
+// returns their ids by chat. A file that another message still uses stays
+// cached, as when a message is deleted. Stickers stay cached: they are shared
+// with other chats and favorites and say nothing about the conversation.
 func (a *account) expire(ctx context.Context, now time.Time) (map[string][]string, error) {
 	rows, err := a.db.QueryContext(ctx, `SELECT chat_jid, id, media, link, quote FROM wassup_messages
 		WHERE expires_at_ms > 0 AND expires_at_ms <= ?`, now.UnixMilli())
 	if err != nil {
 		return nil, err
 	}
+	type row struct {
+		chat, id           string
+		media, link, quote []byte
+	}
 	expired := map[string][]string{}
-	var files []string
+	var gone []row
 	for rows.Next() {
-		var chat, id string
-		var blob, link, quoteBlob []byte
-		if err := rows.Scan(&chat, &id, &blob, &link, &quoteBlob); err != nil {
+		var r row
+		if err := rows.Scan(&r.chat, &r.id, &r.media, &r.link, &r.quote); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		expired[chat] = append(expired[chat], id)
-		files = append(files, a.cachedFiles(blob, link, quoteBlob)...)
+		expired[r.chat] = append(expired[r.chat], r.id)
+		gone = append(gone, r)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -125,10 +128,10 @@ func (a *account) expire(ctx context.Context, now time.Time) (map[string][]strin
 			return nil, err
 		}
 	}
-	for _, f := range files {
-		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
-			a.log.Warn("delete expired media", "err", err)
-		}
+	// The files are looked up only once the rows are deleted, so that a
+	// message expiring in this same sweep does not keep a file alive.
+	for _, r := range gone {
+		a.removeFiles(a.unsharedFiles(ctx, r.chat, r.id, r.media, r.link, r.quote))
 	}
 	return expired, nil
 }

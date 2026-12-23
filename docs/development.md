@@ -460,9 +460,10 @@ protect them from someone with access to your user account.
 
 Chats with disappearing messages are respected. Each message keeps the
 timer it was sent with, and once that time has passed since it was sent,
-the daemon deletes it and its cached photo, document or audio; it checks
-at startup and then every minute, and open UIs drop the messages too.
-Stickers stay cached, since other chats and favorites share them. Own
+the daemon deletes it and its cached photo, document or audio, unless
+another message still uses the same file; it checks at startup and then
+every minute, and open UIs drop the messages too. Stickers stay cached,
+since other chats and favorites share them. Own
 messages are sent with the chat's timer. Messages stored before Wassup
 learned about timers kept none and do not expire.
 

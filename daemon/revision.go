@@ -157,6 +157,13 @@ func (a *account) filesOnlyOf(ctx context.Context, chat, id string) []string {
 	if err != nil {
 		return nil
 	}
+	return a.unsharedFiles(ctx, chat, id, media, link, quote)
+}
+
+// unsharedFiles lists the cached files of the message chat and id, with the
+// given blobs, that no other stored message uses. Media is kept while another
+// message has the same file, and the message itself does not count.
+func (a *account) unsharedFiles(ctx context.Context, chat, id string, media, link, quote []byte) []string {
 	var m waE2E.Message
 	if media != nil && proto.Unmarshal(media, &m) == nil {
 		file, _ := downloadable(&m)
