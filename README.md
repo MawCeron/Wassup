@@ -3,7 +3,7 @@
 <img src="data/brand/wassup-lockup.svg" alt="Wassup" height="96">
 
 An unofficial, native WhatsApp client for GNOME. No web view, so it stays
-light on memory: about 100 MB for the daemon and the UI together.
+light on memory: about 150 MB in everyday use, daemon and UI together.
 
 [![Release](https://img.shields.io/github/v/release/MawCeron/Wassup?style=for-the-badge)](https://github.com/MawCeron/Wassup/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/Wassup/ci.yml?style=for-the-badge)](https://github.com/MawCeron/Wassup/actions)
@@ -26,8 +26,8 @@ light on memory: about 100 MB for the daemon and the UI together.
 ## About
 
 Wassup speaks the WhatsApp protocol natively instead of wrapping WhatsApp Web,
-so it uses about 100 MB where the clients built on a web view use over
-1 GB. It links to your phone as another device, shows your chats in
+so it uses about 150 MB in everyday use, where the clients built on a web view
+use over 1 GB. It links to your phone as another device, shows your chats in
 a GTK 4 and libadwaita window, and keeps receiving messages and notifying you
 after you close that window.
 
@@ -166,9 +166,9 @@ screen. Both can be turned off in the preferences.
 
 ## Memory
 
-With a real account of 44 chats and about 10,700 messages, and a chat with few
-stickers open, the daemon and the UI together use about 100 MB (PSS). In a chat
-full of animated stickers with sound it was about 190 MB. Whats4Linux took
+With a real account of 44 chats and about 10,700 messages, the daemon and the UI
+together use about 150 MB (PSS) in everyday use: about 100 MB just opened, and
+about 190 MB in a chat full of animated stickers with sound. Whats4Linux took
 384 MB and Karere 1.3 GB when they were measured. The accounts differ in history, so read
 it as an order of magnitude. Emoji are drawn with a bitmap font that the package
 carries, because the default emoji font makes the UI grow by hundreds of
