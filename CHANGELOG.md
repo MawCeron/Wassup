@@ -6,6 +6,14 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A slow answer from the server, for a reaction, edit, deletion, sticker, GIF,
+  contact, location, poll or vote, no longer holds up the other requests of the
+  window, such as opening another chat. These messages also go out in the order
+  they were sent, after the texts and forwards ahead of them
+  ([#49](https://github.com/MawCeron/Wassup/issues/49)).
+
 ## [0.3.0] - 2026-12-23
 
 More kinds of message, on more distributions.

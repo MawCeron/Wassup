@@ -664,51 +664,68 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		}
 	case *ipc.Request_React:
 		r := k.React
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if changed, err := a.react(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetEmoji()); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_ReactionsChanged{ReactionsChanged: changed}
-			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			if changed, err := a.react(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetEmoji()); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_ReactionsChanged{ReactionsChanged: changed}
+				d.broadcastExcept(conn, &ipc.Event{Kind: done.Kind})
+			}
+		})
+		return nil
 	case *ipc.Request_EditMessage:
 		r := k.EditMessage
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if changed, err := a.editMessage(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetText(), r.GetMentionedJids()); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_MessageChanged{MessageChanged: changed}
-			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
-			d.broadcastChat(context.Background(), a, changed.ChatJid)
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			ctx := context.Background()
+			if changed, err := a.editMessage(ctx, r.GetChatJid(), r.GetMessageId(), r.GetText(), r.GetMentionedJids()); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_MessageChanged{MessageChanged: changed}
+				d.broadcastExcept(conn, &ipc.Event{Kind: done.Kind})
+				d.broadcastChat(ctx, a, changed.ChatJid)
+			}
+		})
+		return nil
 	case *ipc.Request_DeleteMessage:
 		r := k.DeleteMessage
 		a := d.find(r.GetAccountId())
-		ctx := context.Background()
-		switch {
-		case a == nil:
+		if a == nil {
 			fail(errors.New("unknown account"))
-		case r.GetForEveryone():
-			if changed, err := a.deleteForEveryone(ctx, r.GetChatJid(), r.GetMessageId()); err != nil {
-				fail(err)
-			} else {
-				ev.Kind = &ipc.Event_MessageChanged{MessageChanged: changed}
-				d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
-				d.broadcastChat(ctx, a, changed.ChatJid)
+			break
+		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			ctx := context.Background()
+			if r.GetForEveryone() {
+				if changed, err := a.deleteForEveryone(ctx, r.GetChatJid(), r.GetMessageId()); err != nil {
+					done.Kind = failure(err)
+				} else {
+					done.Kind = &ipc.Event_MessageChanged{MessageChanged: changed}
+					d.broadcastExcept(conn, &ipc.Event{Kind: done.Kind})
+					d.broadcastChat(ctx, a, changed.ChatJid)
+				}
+				return
 			}
-		default:
 			if err := a.deleteForMe(ctx, r.GetChatJid(), r.GetMessageId()); err != nil {
-				fail(err)
+				done.Kind = failure(err)
 			} else {
-				ev.Kind = &ipc.Event_MessagesExpired{MessagesExpired: &ipc.MessagesExpired{
+				done.Kind = &ipc.Event_MessagesExpired{MessagesExpired: &ipc.MessagesExpired{
 					AccountId: a.id, ChatJid: r.GetChatJid(), MessageIds: []string{r.GetMessageId()},
 				}}
-				d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+				d.broadcastExcept(conn, &ipc.Event{Kind: done.Kind})
 				d.broadcastChat(ctx, a, r.GetChatJid())
 			}
-		}
+		})
+		return nil
 	case *ipc.Request_Quit:
 		ev.Kind = &ipc.Event_Ack{Ack: &ipc.Ack{}}
 	case *ipc.Request_GetSettings:
@@ -737,24 +754,36 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		}
 	case *ipc.Request_SendGif:
 		r := k.SendGif
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if msg, chat, err := a.sendGif(context.Background(), r.GetChatJid(), r.GetSourceChatJid(), r.GetSourceMessageId()); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
-			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			if msg, chat, err := a.sendGif(context.Background(), r.GetChatJid(), r.GetSourceChatJid(), r.GetSourceMessageId()); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+				d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			}
+		})
+		return nil
 	case *ipc.Request_ChooseOption:
 		r := k.ChooseOption
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if msg, chat, err := a.chooseOption(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption()); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
-			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			if msg, chat, err := a.chooseOption(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption()); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+				d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			}
+		})
+		return nil
 	case *ipc.Request_ListContacts:
 		if a := d.find(k.ListContacts.GetAccountId()); a == nil {
 			fail(errors.New("unknown account"))
@@ -765,36 +794,57 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		}
 	case *ipc.Request_SendContacts:
 		r := k.SendContacts
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if msg, chat, err := a.sendContacts(context.Background(), r.GetChatJid(), r.GetContactJids()); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
-			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			if msg, chat, err := a.sendContacts(context.Background(), r.GetChatJid(), r.GetContactJids()); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+				d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			}
+		})
+		return nil
 	case *ipc.Request_SendLocation:
 		r := k.SendLocation
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if content, err := locationContent(r.GetLatitude(), r.GetLongitude(), r.GetName()); err != nil {
-			fail(err)
-		} else if msg, chat, err := a.send(context.Background(), r.GetChatJid(), content); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
-			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			content, err := locationContent(r.GetLatitude(), r.GetLongitude(), r.GetName())
+			if err != nil {
+				done.Kind = failure(err)
+				return
+			}
+			if msg, chat, err := a.send(context.Background(), r.GetChatJid(), content); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+				d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			}
+		})
+		return nil
 	case *ipc.Request_SendSticker:
 		r := k.SendSticker
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if msg, chat, err := a.sendSticker(context.Background(), r.GetChatJid(), r.GetSourceChatJid(), r.GetSourceMessageId(), r.GetFavoriteId()); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
-			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			if msg, chat, err := a.sendSticker(context.Background(), r.GetChatJid(), r.GetSourceChatJid(), r.GetSourceMessageId(), r.GetFavoriteId()); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+				d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			}
+		})
+		return nil
 	case *ipc.Request_ListParticipants:
 		r := k.ListParticipants
 		if a := d.find(r.GetAccountId()); a == nil {
@@ -839,36 +889,57 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		}
 	case *ipc.Request_VotePoll:
 		r := k.VotePoll
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if changed, err := a.vote(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption(), r.GetChosen()); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_PollChanged{PollChanged: changed}
-			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			if changed, err := a.vote(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption(), r.GetChosen()); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_PollChanged{PollChanged: changed}
+				d.broadcastExcept(conn, &ipc.Event{Kind: done.Kind})
+			}
+		})
+		return nil
 	case *ipc.Request_AddPollOption:
 		r := k.AddPollOption
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if changed, err := a.sendPollOption(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption()); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_PollChanged{PollChanged: changed}
-			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			if changed, err := a.sendPollOption(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption()); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_PollChanged{PollChanged: changed}
+				d.broadcastExcept(conn, &ipc.Event{Kind: done.Kind})
+			}
+		})
+		return nil
 	case *ipc.Request_SendPoll:
 		r := k.SendPoll
-		if a := d.find(r.GetAccountId()); a == nil {
+		a := d.find(r.GetAccountId())
+		if a == nil {
 			fail(errors.New("unknown account"))
-		} else if content, err := a.pollContent(r, time.Now()); err != nil {
-			fail(err)
-		} else if msg, chat, err := a.send(context.Background(), r.GetChatJid(), content); err != nil {
-			fail(err)
-		} else {
-			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
-			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			break
 		}
+		d.queue(a, conn, req.GetId(), func(done *ipc.Event) {
+			content, err := a.pollContent(r, time.Now())
+			if err != nil {
+				done.Kind = failure(err)
+				return
+			}
+			if msg, chat, err := a.send(context.Background(), r.GetChatJid(), content); err != nil {
+				done.Kind = failure(err)
+			} else {
+				done.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+				d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+			}
+		})
+		return nil
 	case *ipc.Request_ListVotes:
 		r := k.ListVotes
 		if a := d.find(r.GetAccountId()); a == nil {
@@ -906,6 +977,27 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 		fail(errors.New("not implemented"))
 	}
 	return ev
+}
+
+// queue runs work on the account's sends queue, after the sends ahead of it,
+// and answers the request when it is done. A request that waits for the server
+// thus does not hold up the connection's other requests, and messages go out
+// in the order they were sent. work sets the reply's kind.
+func (d *daemon) queue(a *account, conn net.Conn, id uint64, work func(done *ipc.Event)) {
+	a.sends <- func() {
+		done := &ipc.Event{RequestId: id}
+		work(done)
+		d.mu.Lock()
+		if err := write(conn, done); err != nil {
+			slog.Warn("write event", "err", err)
+		}
+		d.mu.Unlock()
+	}
+}
+
+// failure is the reply to a request that failed.
+func failure(err error) *ipc.Event_Error {
+	return &ipc.Event_Error{Error: &ipc.Error{Message: err.Error()}}
 }
 
 func (d *daemon) find(id string) *account {
