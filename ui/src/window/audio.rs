@@ -79,9 +79,21 @@ impl Window {
                 }
             }
         };
+        // A sticker starts over with its sound each time, to go along with it.
+        let together = Rc::new(Cell::new(plays == 1));
         media.connect_timestamp_notify({
-            let refresh = refresh.clone();
-            move |_| refresh()
+            let (refresh, together) = (refresh.clone(), together.clone());
+            let (ui, id) = (ui.clone(), msg_id.to_owned());
+            move |stream| {
+                refresh();
+                if !together.get()
+                    && (1..500_000).contains(&stream.timestamp())
+                    && let Some(ui) = ui.upgrade()
+                {
+                    together.set(true);
+                    ui.restart_sticker(&id);
+                }
+            }
         });
         media.connect_playing_notify(move |_| refresh());
         let left = Cell::new(plays);
@@ -91,6 +103,7 @@ impl Window {
             };
             left.set(left.get().saturating_sub(1));
             if left.get() > 0 {
+                together.set(false);
                 stream.seek(0);
                 stream.play();
             } else {
@@ -113,6 +126,25 @@ impl Window {
             media,
         }));
         self.show_audio_state();
+    }
+
+    /// Plays the animation of a sticker from its start, if it is on screen.
+    fn restart_sticker(&self, msg_id: &str) {
+        let picture = self
+            .rows
+            .borrow()
+            .get(msg_id)
+            .and_then(|r| r.picture.upgrade());
+        let path = (0..self.messages.n_items())
+            .filter_map(|i| self.messages.item(i).and_downcast::<glib::BoxedAnyObject>())
+            .find_map(|item| {
+                let m = item.borrow::<ipc::Message>();
+                (m.id == msg_id).then(|| m.media.as_ref().map(|a| a.path.clone()))
+            })
+            .flatten();
+        if let (Some(picture), Some(path)) = (picture, path) {
+            animation::play(&picture, &path, still_shows(&self.rows, msg_id));
+        }
     }
 
     /// Frees the player; its row goes back to the start.
