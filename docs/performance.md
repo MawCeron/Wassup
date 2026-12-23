@@ -40,8 +40,8 @@ and glibc kept most of that memory once it was freed. Now a sticker is decoded
 only while it is on screen, and the UI calls `malloc_trim` after a chat, the
 video editor or an animation closes.
 
-The same account in ordinary use on 2026-12-23, with the release RPM and that
-change, in one run of the UI:
+The same account on 2026-12-23, with the release RPM and that change, in one run
+of the UI in which the sticker editor was opened too:
 
 | State | UI | Daemon | Together |
 |---|---|---|---|
@@ -50,8 +50,9 @@ change, in one run of the UI:
 | Back in the first chat, 5 min up | 115 MB | 39 MB | 154 MB |
 
 The first two were read sooner than the five minutes of the method. The 428 MB
-came after a longer use that included the sticker editor, so the two do not
-compare exactly. Of the 54 MB that stayed, about 28 MB are mapped files, such as
+came after a longer use, also with the editor, so the two do not compare exactly.
+For a run without the editor see
+[the comparison with Karere](#wassup-030-and-karere-471-in-the-same-chats). Of the 54 MB that stayed, about 28 MB are mapped files, such as
 the libraries that play sound and video, which remain loaded.
 
 ## Where the UI's memory goes
@@ -285,9 +286,8 @@ included:
 
 Wassup ran as two processes and Karere, from Flathub, as 17. One more process of
 Karere's sandbox could not be read, so its figures are a little low. How far each
-chat was scrolled and how many sounds were played was not counted; an earlier
-session with Wassup, under [Animated stickers](#animated-stickers), reached
-189 MB. Karere had been open for longer (11 to 30 minutes, against 5 to 14) and
+chat was scrolled and how many sounds were played was not counted, and both make
+the figures vary. Karere had been open for longer (11 to 30 minutes, against 5 to 14) and
 stayed in the background while Wassup was measured. Wassup held 55 chats and
 about 11,000 messages.
 
