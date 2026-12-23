@@ -34,26 +34,25 @@ messages again.
 ### Animated stickers
 
 Before its release, the UI of 0.3.0 was seen at 428 MB after use, with a chat
-full of stickers with sound open. An invented account showed two causes of such
-growth: the list keeps many
-more rows than fit on screen, each with a sticker's decoder and its 512 × 512
-frames (about 3.5 MB), and glibc kept most of that memory once it was freed. Now
-a sticker is decoded only while it is on screen, and the UI calls `malloc_trim`
-after a chat, the video editor or an animation closes. PSS of the UI, on a
-virtual X11 screen, one reading each:
+full of stickers with sound open. The list keeps many more rows than fit on
+screen, each with a sticker's decoder and its 512 × 512 frames (about 3.5 MB),
+and glibc kept most of that memory once it was freed. Now a sticker is decoded
+only while it is on screen, and the UI calls `malloc_trim` after a chat, the
+video editor or an animation closes.
 
-| State | Before | After |
-|---|---|---|
-| A chat without animated stickers | 33 MB | 29 MB |
-| 30 animated stickers | 68 MB | 57 MB |
-| 30, after scrolling | 109 MB | 57 MB |
-| 100 animated stickers | 382 MB | 79 MB |
-| 100, after changing to another chat | 280 MB | 31 MB |
-| After closing the video editor, first time | 179 MB | 133 MB |
-| After closing the video editor, third time | 206 MB | 151 MB |
+The same account in ordinary use on 2026-12-23, with the release RPM and that
+change, in one run of the UI:
 
-What stays after the video editor was not broken down. GStreamer and its decoders
-remain loaded, which is probably part of it.
+| State | UI | Daemon | Together |
+|---|---|---|---|
+| Just opened, a chat with few stickers or GIFs, 1 to 2 min up | 61 MB | 38 MB | 99 MB |
+| A chat full of stickers with sound, scrolled and played, 4 min up | 151 MB | 38 MB | 189 MB |
+| Back in the first chat, 5 min up | 115 MB | 39 MB | 154 MB |
+
+The first two were read sooner than the five minutes of the method. The 428 MB
+came after a longer use that included the sticker editor, so the two do not
+compare exactly. Of the 54 MB that stayed, about 28 MB are mapped files, such as
+the libraries that play sound and video, which remain loaded.
 
 ## Where the UI's memory goes
 

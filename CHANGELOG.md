@@ -51,9 +51,9 @@ More kinds of message, on more distributions.
 
 ### Fixed
 
-- A chat with many animated stickers no longer takes hundreds of megabytes:
-  only the ones on screen are animated, and the memory of a chat or a video goes
-  back to the system when it is closed.
+- A chat with many animated stickers takes much less memory: only the ones on
+  screen are animated, and part of the memory of a chat or a video goes back to
+  the system when it is closed.
 - GIFs sent from a video file go without its sound, as GIFs have none.
 - Long messages and quotes use the whole width of their bubble instead of
   breaking their lines early.
