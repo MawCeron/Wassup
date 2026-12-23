@@ -3,7 +3,7 @@
 <img src="data/brand/wassup-lockup.svg" alt="Wassup" height="96">
 
 An unofficial, native WhatsApp client for GNOME. No web view, so it stays
-light on memory: about 73 MB for the daemon and the UI together.
+light on memory: about 85 MB for the daemon and the UI together.
 
 [![Release](https://img.shields.io/github/v/release/MawCeron/Wassup?style=for-the-badge)](https://github.com/MawCeron/Wassup/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/Wassup/ci.yml?style=for-the-badge)](https://github.com/MawCeron/Wassup/actions)
@@ -26,7 +26,7 @@ light on memory: about 73 MB for the daemon and the UI together.
 ## About
 
 Wassup speaks the WhatsApp protocol natively instead of wrapping WhatsApp Web,
-so it uses about 73 MB where the clients built on a web view use over
+so it uses about 85 MB where the clients built on a web view use over
 1 GB. It links to your phone as another device, shows your chats in
 a GTK 4 and libadwaita window, and keeps receiving messages and notifying you
 after you close that window.
@@ -166,13 +166,19 @@ screen. Both can be turned off in the preferences.
 
 ## Memory
 
-With a real account of 38 chats and about 7,200 messages and no chat open, the
-daemon and the UI together use about 73 MB (PSS), against 384 MB for
-Whats4Linux and 1.3 GB for Karere on the same account. The accounts differ in
-history, so read it as an order of magnitude. Emoji are drawn with a bitmap
-font that the package carries, because the default emoji font makes the UI grow
-by hundreds of megabytes once emoji are shown. Method, caveats and every figure
-are in [`docs/performance.md`](docs/performance.md).
+With a real account of 44 chats and about 10,700 messages and no chat open, the
+daemon and the UI together use about 85 MB (PSS). Whats4Linux took 384 MB and
+Karere 1.3 GB when they were measured. The accounts differ in history, so read
+it as an order of magnitude. Emoji are drawn with a bitmap font that the package
+carries, because the default emoji font makes the UI grow by hundreds of
+megabytes once emoji are shown. Method, caveats and every figure are in [`docs/performance.md`](docs/performance.md).
+
+Beyond that, memory depends mostly on the media in your chats, not on Wassup
+itself. A photo, a video or an animated sticker has to be decoded to be shown,
+in this or any other client, and takes far more memory then than its file does
+on disk. A chat with many of them open will use more than one with only text.
+Wassup keeps that to a minimum: only the stickers on screen are animated, and
+the memory goes back to the system when you change chats.
 
 ---
 

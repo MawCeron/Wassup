@@ -22,11 +22,38 @@ at least five minutes after the account connected, while idle.
 | 2026-12-01 | 0.2.0 | daemon | 1 | 34.1 MB | 36.1 MB | Release build, 5 min up, same account, now with 38 chats and 7229 messages |
 | 2026-12-01 | 0.2.0 | UI | 1 | 38.7 MB | 77.1 MB | Release build, software rendering, Twemoji, no chat open, 5 min up |
 | 2026-12-01 | 0.2.0 | UI | 1 | 56.0 MB | 95.0 MB | The same with a group chat full of photos, stickers, GIFs and voice notes open; the daemon stayed at 34.3 MB |
+| 2026-12-23 | 0.3.0 | daemon | 1 | 45.4 MB | 48.0 MB | Release RPM, same account, now with 44 chats and 10,661 messages |
+| 2026-12-23 | 0.3.0 | UI | 1 | 39.9 MB | 70.4 MB | Release RPM, software rendering, Twemoji, no chat open, 5 min up, on a virtual X11 screen; built just before the change to animated stickers below |
 
 The 0.2.0 rows come from the same account a month after the 0.1.0 rows, with
 twice the messages (3485 then, 7229 now) and 38 chats instead of 29, so they do
 not compare like for like: part of the 9 MB they add comes from the larger
-store, not from the code.
+store, not from the code. The same goes for the 0.3.0 rows, with half as many
+messages again.
+
+### Animated stickers
+
+Before its release, the UI of 0.3.0 was seen at 428 MB after use, with a chat
+full of stickers with sound open. An invented account showed two causes of such
+growth: the list keeps many
+more rows than fit on screen, each with a sticker's decoder and its 512 × 512
+frames (about 3.5 MB), and glibc kept most of that memory once it was freed. Now
+a sticker is decoded only while it is on screen, and the UI calls `malloc_trim`
+after a chat, the video editor or an animation closes. PSS of the UI, on a
+virtual X11 screen, one reading each:
+
+| State | Before | After |
+|---|---|---|
+| A chat without animated stickers | 33 MB | 29 MB |
+| 30 animated stickers | 68 MB | 57 MB |
+| 30, after scrolling | 109 MB | 57 MB |
+| 100 animated stickers | 382 MB | 79 MB |
+| 100, after changing to another chat | 280 MB | 31 MB |
+| After closing the video editor, first time | 179 MB | 133 MB |
+| After closing the video editor, third time | 206 MB | 151 MB |
+
+What stays after the video editor was not broken down. GStreamer and its decoders
+remain loaded, which is probably part of it.
 
 ## Where the UI's memory goes
 
@@ -220,6 +247,7 @@ whole process tree.
 | Wassup 0.1.0-1, same account as Karere below | a4d2cd5 | Go daemon + GTK4, software rendering, release RPM, Noto Color Emoji | 2 | 334 MB | 388 MB | 324 MB |
 | Wassup, same account as Karere below | 6d55533 | The same with Twemoji, no chat open | 2 | 64 MB | | |
 | Wassup 0.2.0, same account, measured on 2026-12-01 | d42d321 | The same, no chat open; the account has grown to 38 chats and 7229 messages | 2 | 73 MB | 113 MB | |
+| Wassup 0.3.0, same account, measured on 2026-12-23 | 0.3.0 | The same, no chat open; the account has grown to 44 chats and 10,661 messages | 2 | 85 MB | 118 MB | |
 | Karere 4.3.4, same account as Wassup above | Flatpak | Chromium, WhatsApp Web | 9 | 1327 MB | 1990 MB | 1129 MB |
 
 The first two Wassup rows differ in build, rendering and history, so
@@ -235,10 +263,10 @@ neither is the figure to quote alone.
   possibly because of the history WhatsApp sends on linking, which Wassup
   processes but does not store; this was not checked.
 
-The last three rows, from 2026-10-27, are the release build with software
+The a4d2cd5, 6d55533 and last Karere rows, from 2026-10-27, are the release build with software
 rendering on an account that holds 29 chats and 3485 messages, with Karere
 open on the same account. The Wassup figures are taken at the same time
-for the daemon and the UI; the UI of the last Wassup row was started with
+for the daemon and the UI; the UI of the 6d55533 row was started with
 no chat open. The second of those rows is the sum of 29.8 MB for the
 daemon and 34.1 MB for the UI, five minutes after the UI started.
 
