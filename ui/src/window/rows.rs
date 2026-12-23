@@ -245,7 +245,10 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .cursor(&gdk::Cursor::from_name("pointer", None).unwrap())
             .build();
         document.connect_clicked(move |button| on_click(button.upcast_ref()));
+        // It takes the row's whole width: a horizontal box would give it the
+        // narrowest one with as many lines, and break them early.
         let text = gtk::Label::builder()
+            .hexpand(true)
             .xalign(0.0)
             .wrap(true)
             .wrap_mode(gtk::pango::WrapMode::WordChar)
@@ -286,6 +289,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .css_classes(["caption-heading", "accent"])
             .build();
         let quote_text = gtk::Label::builder()
+            .hexpand(true)
             .xalign(0.0)
             .wrap(true)
             .wrap_mode(gtk::pango::WrapMode::WordChar)
@@ -555,7 +559,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         bubble_column.append(&bubble);
         bubble_column.append(
             &gtk::Box::builder()
-                .height_request(12)
+                .css_classes(["reactions-room"])
                 .visible(false)
                 .build(),
         );

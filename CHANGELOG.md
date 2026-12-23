@@ -51,6 +51,10 @@ More kinds of message, on more distributions.
 ### Fixed
 
 - GIFs sent from a video file go without its sound, as GIFs have none.
+- Long messages and quotes use the whole width of their bubble instead of
+  breaking their lines early.
+- Reactions no longer cover the time of a message, nor the corner of a sticker's
+  invisible bubble the name above it.
 
 ## [0.2.0] - 2026-12-01
 

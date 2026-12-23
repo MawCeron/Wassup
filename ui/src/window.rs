@@ -89,6 +89,9 @@ const CSS: &str = "
 .unread-pill { font-size: 0.8em; font-weight: bold; min-width: 12px; padding: 1px 6px; border-radius: 999px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
 /* Opaque, with a ring of the backdrop, as they overlap the bubble's edge. */
 .reactions { font-size: 0.9em; padding: 2px 8px; border-radius: 999px; background: var(--popover-bg-color); box-shadow: 0 0 0 2px var(--view-bg-color); }
+/* They overlap the bubble's padding, not its time. Stickers have no padding. */
+.reactions-room { min-height: 19px; }
+.bubble.sticker + .reactions-room { min-height: 25px; }
 .reactions.mine { background: color-mix(in srgb, var(--accent-bg-color) 25%, var(--popover-bg-color)); }
 .day-separator { font-size: 0.85em; font-weight: bold; padding: 4px 12px; border-radius: 8px; background: var(--popover-bg-color); box-shadow: 0 1px 2px alpha(black, 0.1); }
 .reaction-mine { background: color-mix(in srgb, var(--accent-bg-color) 30%, transparent); }
@@ -129,7 +132,7 @@ const CSS: &str = "
 .link-step { font-size: 1.15em; }
 .bubble.mine { background: color-mix(in srgb, var(--accent-bg-color) 35%, var(--card-bg-color)); }
 /* After .mine, which has the same weight: own stickers have no bubble either. */
-.bubble.sticker { background: none; padding: 0; }
+.bubble.sticker { background: none; padding: 0; border-radius: 0; }
 /* A message of one emoji, shown large like a sticker. */
 .big-emoji { font-size: 48px; }
 .composer { padding: 8px 10px; border-radius: 10px; background: var(--card-bg-color); outline: 0 solid transparent; outline-offset: -2px; }
