@@ -26,6 +26,9 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   unless the phone muted them too. They can be sent from the list that "@"
   opens, only by the admins in groups of more than 32 members
   ([#42](https://github.com/MawCeron/Wassup/issues/42)).
+- Stickers with sound are shown, which were dropped before. A button over them
+  plays the sound, and they keep it when forwarded, sent again or added to the
+  favorites ([#41](https://github.com/MawCeron/Wassup/issues/41)).
 
 ### Changed
 
