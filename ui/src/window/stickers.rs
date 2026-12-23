@@ -154,28 +154,32 @@ impl Window {
         );
     }
 
-    /// Makes a sticker from an image and sends it to the open chat.
-    pub(super) async fn send_new_sticker(&self, image: &std::path::Path) {
-        let webp = match crate::sticker::from_file(image).await {
-            Ok(webp) => webp,
-            // TRANSLATORS: {} is the reason.
-            Err(e) => return self.toast(&gettext("Couldn't make a sticker: {}").replace("{}", &e)),
-        };
+    pub(super) fn sticker_failed(&self, reason: &str) {
+        // TRANSLATORS: {} is the reason.
+        self.toast(&gettext("Couldn't make a sticker: {}").replace("{}", reason));
+    }
+
+    /// Sends a sticker just made to the open chat, with its sound, if any, and
+    /// the sound's waveform.
+    pub(super) fn send_new_sticker(
+        &self,
+        webp: &[u8],
+        sound: Option<(std::path::PathBuf, Vec<u8>)>,
+    ) {
         let Some((account_id, chat_jid)) = self.open_ids() else {
             return;
         };
         // The daemon reads the file from disk; media never goes over the socket.
-        let dir = outgoing_dir();
-        let file = dir.join(format!("sticker-{}.webp", glib::monotonic_time()));
-        let written = std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&dir)
-            .and_then(|_| std::fs::write(&file, webp));
-        if let Err(e) = written {
-            return self
-                .toast(&gettext("Couldn't make a sticker: {}").replace("{}", &e.to_string()));
-        }
+        let written = new_file("webp").and_then(|f| {
+            std::fs::write(&f, webp)
+                .map(|_| f)
+                .map_err(|e| e.to_string())
+        });
+        let file = match written {
+            Ok(file) => file,
+            Err(e) => return self.sticker_failed(&e),
+        };
+        let (sound, waveform) = sound.unzip();
         let request = request::Kind::SendMedia(ipc::SendMedia {
             account_id,
             chat_jid,
@@ -186,8 +190,13 @@ impl Window {
             voice_note: false,
             as_gif: false,
             thumbnail_path: String::new(),
-            waveform: Vec::new(),
+            waveform: waveform.unwrap_or_default(),
+            sound_path: sound
+                .as_ref()
+                .map(|f| f.to_string_lossy().into_owned())
+                .unwrap_or_default(),
         });
+        let files: Vec<_> = std::iter::once(file).chain(sound).collect();
         match self.send(request) {
             Some(id) => {
                 let toast = adw::Toast::builder()
@@ -196,10 +205,12 @@ impl Window {
                     .build();
                 self.toasts.add_toast(toast.clone());
                 self.uploads.borrow_mut().insert(id, toast);
-                self.sticker_files.borrow_mut().insert(id, file);
+                self.sticker_files.borrow_mut().insert(id, files);
             }
             None => {
-                std::fs::remove_file(file).ok();
+                for file in files {
+                    std::fs::remove_file(file).ok();
+                }
             }
         }
     }

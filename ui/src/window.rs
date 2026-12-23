@@ -30,9 +30,12 @@ mod rows;
 mod search;
 mod shared;
 mod shortcuts;
+mod sound;
+mod soundbar;
 mod state;
 mod stickers;
 mod third_party;
+mod trim;
 mod viewer;
 mod voice;
 mod waveform;
@@ -48,8 +51,11 @@ use reply::*;
 use rows::*;
 use search::*;
 use shared::*;
+use sound::*;
+use soundbar::*;
 use state::*;
 use stickers::*;
+use trim::*;
 use viewer::*;
 use voice::*;
 use waveform::*;
@@ -225,7 +231,7 @@ pub struct Window {
     failed_stickers: RefCell<std::collections::HashSet<String>>,
     gif_grid: gtk::FlowBox,
     /// Stickers made here, deleted once the daemon has them, by request id.
-    sticker_files: RefCell<std::collections::HashMap<u64, std::path::PathBuf>>,
+    sticker_files: RefCell<std::collections::HashMap<u64, Vec<std::path::PathBuf>>>,
     /// Picker pictures waiting for their sticker's download, by message id.
     sticker_pictures: RefCell<std::collections::HashMap<String, glib::WeakRef<gtk::Picture>>>,
     window: adw::ApplicationWindow,
@@ -1570,7 +1576,8 @@ impl Window {
         if let Some(toast) = self.uploads.borrow_mut().remove(&event.request_id) {
             toast.dismiss();
         }
-        if let Some(file) = self.sticker_files.borrow_mut().remove(&event.request_id) {
+        let made = self.sticker_files.borrow_mut().remove(&event.request_id);
+        for file in made.into_iter().flatten() {
             std::fs::remove_file(file).ok();
         }
         let pending = self.sending.borrow_mut().remove(&event.request_id);
@@ -2410,6 +2417,7 @@ impl Window {
             path: file.path.to_owned(),
             caption: caption.clone(),
             as_sticker: false,
+            sound_path: String::new(),
             as_document: file.as_document,
             voice_note: file.voice_note,
             as_gif: file.as_gif,
