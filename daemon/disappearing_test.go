@@ -80,3 +80,50 @@ func TestDisappearingMessages(t *testing.T) {
 		t.Fatal("a shared sticker file was deleted")
 	}
 }
+
+func TestDisappearingKeepsSharedPhoto(t *testing.T) {
+	ctx := context.Background()
+	accounts, err := openAccounts(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeAccounts(accounts)
+	a := accounts[0]
+	a.mediaDir = t.TempDir()
+	d := newDaemon(accounts, nil)
+	defer d.wait() // Before the accounts close.
+	timed := types.NewJID("5215550000000", types.DefaultUserServer)
+	other := types.NewJID("5215550000001", types.DefaultUserServer)
+	sent := time.Unix(1_700_000_000, 0)
+	save := func(chat types.JID, id string, m *waE2E.Message) {
+		t.Helper()
+		d.onMessage(a, &events.Message{
+			Info:    types.MessageInfo{MessageSource: types.MessageSource{Chat: chat, Sender: chat}, ID: id, Timestamp: sent},
+			Message: m,
+		})
+	}
+	// One photo, cached once, is sent in a chat with a 24 h timer and in
+	// another chat without one.
+	sha := []byte("0123456789abcdef0123456789abcdef")
+	photo := func(info *waE2E.ContextInfo) *waE2E.Message {
+		return &waE2E.Message{ImageMessage: &waE2E.ImageMessage{FileSHA256: sha, Mimetype: proto.String("image/jpeg"), ContextInfo: info}}
+	}
+	save(timed, "setting", &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{
+		Type: waE2E.ProtocolMessage_EPHEMERAL_SETTING.Enum(), EphemeralExpiration: proto.Uint32(86400),
+	}})
+	save(timed, "timed", photo(&waE2E.ContextInfo{Expiration: proto.Uint32(86400)}))
+	save(other, "kept", photo(nil))
+	file := a.mediaPath(mediaOf(photo(nil)))
+	os.WriteFile(file, []byte("x"), 0o600)
+
+	got, err := a.expire(ctx, sent.Add(25*time.Hour))
+	if err != nil || len(got[timed.String()]) != 1 {
+		t.Fatalf("expired %v, %v; want the timed photo", got, err)
+	}
+	if msgs, _ := a.listMessages(ctx, other.String(), "", "", 0); len(msgs) != 1 {
+		t.Fatalf("the other chat lost its photo: %v", msgs)
+	}
+	if _, err := os.Stat(file); err != nil {
+		t.Fatal("a photo that another chat still uses was deleted")
+	}
+}

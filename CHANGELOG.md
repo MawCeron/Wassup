@@ -6,6 +6,12 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A disappearing message no longer deletes a photo, document or audio that
+  another chat still uses, so that chat keeps it
+  ([#51](https://github.com/MawCeron/Wassup/issues/51)).
+
 ## [0.3.0] - 2026-12-23
 
 More kinds of message, on more distributions.
