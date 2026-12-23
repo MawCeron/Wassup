@@ -4,7 +4,7 @@
 %global font_version 17.0.3.1
 
 Name:           wassup
-Version:        0.2.0
+Version:        0.3.0
 # No dist tag: one package for every Fedora release whose libraries it needs.
 Release:        1
 Summary:        Unofficial WhatsApp client for GNOME
@@ -122,6 +122,15 @@ fi
 %{_datadir}/wassup
 
 %changelog
+* Wed Dec 23 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.3.0-1
+- Show the messages of businesses with templates, buttons and lists, and answer them
+- Show and send contacts and locations, with their map
+- Show, vote in and create polls
+- Mention everyone in a group, and highlight and notify those mentions
+- Play stickers with sound, and make them from an image or a video
+- Redraw the interface icons
+- Send GIFs without the sound of their video
+- Require the GStreamer parsers that GIFs and stickers from a video need
 * Tue Dec 01 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.2.0-1
 - Show edited and deleted messages, and edit, delete, copy and forward messages from their menu
 - Notify about reactions, and react with any emoji

@@ -14,6 +14,7 @@
     </p>
     <ul>
       <li>Chats and groups, with photos, videos, documents, stickers, GIFs and voice notes</li>
+      <li>Polls, contacts, locations and messages from businesses</li>
       <li>Replies, reactions, mentions and link previews</li>
       <li>Search across chats and inside a chat</li>
       <li>Disappearing messages and chats locked behind your secret code</li>
@@ -56,6 +57,23 @@
     <display_length compare="ge">360</display_length>
   </requires>
   <releases>
+    <release version="0.3.0" date="2026-12-23">
+      <description>
+        <p>More kinds of message:</p>
+        <ul>
+          <li>Messages from businesses with templates, buttons and lists arrive, and can be answered</li>
+          <li>Contacts and locations show their details and map, and can be sent</li>
+          <li>Polls can be created and voted in</li>
+          <li>Everyone in a group can be mentioned at once, and those mentions are highlighted</li>
+          <li>Stickers with sound play, and can be made from an image or a video</li>
+          <li>The interface icons are redrawn with a thinner stroke</li>
+        </ul>
+        <p>Fixes:</p>
+        <ul>
+          <li>GIFs sent from a video file go without its sound</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-01">
       <description>
         <p>A chat as faithful as the phone's:</p>
