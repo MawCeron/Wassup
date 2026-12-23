@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -199,6 +200,64 @@ func TestViewOnceNoticeBecomesMessage(t *testing.T) {
 	msgs, err := a.listMessages(ctx, chat.String(), "", "", 0)
 	if err != nil || len(msgs) != 1 || msgs[0].Text != viewOncePlaceholder() {
 		t.Fatalf("messages %v, %v", msgs, err)
+	}
+}
+
+func TestServerRequestsDoNotBlockConnection(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	accounts, err := openAccounts(t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeAccounts(accounts)
+	a := accounts[0]
+	d := newDaemon(accounts, nil)
+	defer d.wait() // Before the accounts close.
+	ln, err := listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go d.serve(ln)
+	path, _ := socketPath()
+	conn, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	// A send still waiting for the server holds up the account's sends.
+	gate := make(chan struct{})
+	release := sync.OnceFunc(func() { close(gate) })
+	defer release() // Lets the queue drain if the test fails early.
+	a.sends <- func() { <-gate }
+
+	// A reaction to a server-bound request waits in that queue...
+	react := &ipc.Request{Id: 1, Kind: &ipc.Request_React{React: &ipc.React{
+		AccountId: a.id, ChatJid: "1@s.whatsapp.net", MessageId: "M", Emoji: "👍",
+	}}}
+	if _, err := protodelim.MarshalTo(conn, react); err != nil {
+		t.Fatal(err)
+	}
+	// ...but the connection still answers a request that needs no server.
+	list := &ipc.Request{Id: 2, Kind: &ipc.Request_ListAccounts{ListAccounts: &ipc.ListAccounts{}}}
+	if _, err := protodelim.MarshalTo(conn, list); err != nil {
+		t.Fatal(err)
+	}
+	r := bufio.NewReader(conn)
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var ev ipc.Event
+	if err := protodelim.UnmarshalFrom(r, &ev); err != nil || ev.GetRequestId() != 2 || ev.GetAccounts() == nil {
+		t.Fatalf("first reply %v, %v; want the list, not one held up by the send ahead", &ev, err)
+	}
+
+	// Once the send ahead is done, the reaction is answered.
+	release()
+	ev.Reset()
+	if err := protodelim.UnmarshalFrom(r, &ev); err != nil || ev.GetRequestId() != 1 {
+		t.Fatalf("reaction answered %v, %v", &ev, err)
 	}
 }
 
