@@ -22,6 +22,10 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   voted in. The attach menu creates them, with one or several answers, a closing
   date, options that anyone can add, or as a quiz
   ([#21](https://github.com/MawCeron/Wassup/issues/21)).
+- Mentions of everyone in a group are highlighted, and notify in a muted group
+  unless the phone muted them too. They can be sent from the list that "@"
+  opens, only by the admins in groups of more than 32 members
+  ([#42](https://github.com/MawCeron/Wassup/issues/42)).
 
 ### Changed
 
