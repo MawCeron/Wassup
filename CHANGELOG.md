@@ -54,6 +54,9 @@ More kinds of message, on more distributions.
 - A chat with many animated stickers takes much less memory: only the ones on
   screen are animated, and part of the memory of a chat or a video goes back to
   the system when it is closed.
+- Wassup can be linked again after removing it from the phone's linked devices,
+  which failed with "invalid use of deleted device" until the daemon restarted.
+  The phone also shows its right version, for devices linked from now on.
 - GIFs sent from a video file go without its sound, as GIFs have none.
 - Long messages and quotes use the whole width of their bubble instead of
   breaking their lines early.

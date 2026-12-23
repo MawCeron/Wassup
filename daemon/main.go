@@ -212,6 +212,9 @@ func newDaemon(accounts []*account, notify *notifier) *daemon {
 				} else {
 					a.connectedAt.Store(0)
 				}
+				if _, ok := e.(*events.LoggedOut); ok {
+					a.loggedOut()
+				}
 				d.broadcast(&ipc.Event{Kind: &ipc.Event_AccountChanged{AccountChanged: a.info()}})
 			case *events.HistorySync:
 				if chats := a.onHistory(context.Background(), e.Data); len(chats) > 0 {
