@@ -34,6 +34,8 @@ setup() {
 	EOF
 	# The real gst-inspect writes a cache in the home.
 	printf '#!/bin/sh\n' | tee "$t/fake/busctl" >"$t/fake/gst-inspect-1.0"
+	# CI runs as root, which install.sh refuses.
+	printf '#!/bin/sh\necho 1000\n' >"$t/fake/id"
 	chmod +x "$t"/fake/*
 }
 
