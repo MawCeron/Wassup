@@ -150,7 +150,11 @@ const VIDEO: &str = "video/x-h264;video/x-h265;video/x-av1;video/x-vp9;video/x-v
 pub(super) async fn without_sound(video: &Path, muxer: &[&str]) -> Result<PathBuf, String> {
     let copy = new_file("mp4")?;
     let (from, to) = (location(video), location(&copy));
-    let mut pipeline = vec!["filesrc", &from, "!", "parsebin", "!", VIDEO, "!"];
+    // It stops before decoding. parsebin would rewrite the video for the decoder
+    // installed, and with OpenH264 the copy comes out damaged.
+    let stop = format!("caps={VIDEO}");
+    let mut pipeline = vec!["filesrc", &from, "!", "decodebin", &stop];
+    pipeline.extend(["expose-all-streams=false", "!", VIDEO, "!"]);
     pipeline.extend(muxer);
     pipeline.extend(["!", "filesink", &to]);
     let result = gst(&pipeline).await;

@@ -38,7 +38,7 @@ sleep 10
 import -window root "/out/$1.png"
 cat /tmp/log
 # What sending GIFs and making stickers with sound need from GStreamer.
-for element in parsebin h264parse mp4mux matroskamux decodebin videorate videoflip videocrop \
+for element in h264parse mp4mux matroskamux decodebin videorate videoflip videocrop \
 	videoscale audiomixer rawaudioparse opusenc oggmux autoaudiosrc; do
 	gst-inspect-1.0 --exists $element || { echo "GStreamer has no $element"; exit 1; }
 done
