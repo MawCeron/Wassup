@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Wassup\n"
 "Report-Msgid-Bugs-To: https://github.com/MawCeron/Wassup/issues\n"
-"POT-Creation-Date: 2026-12-23 07:55-0600\n"
+"POT-Creation-Date: 2026-12-23 08:00-0600\n"
 "PO-Revision-Date: 2026-10-26 18:37-0600\n"
 "Last-Translator: Mauricio Cerón Medina\n"
 "Language-Team: Spanish\n"
@@ -258,7 +258,7 @@ msgstr "Ningún chat ni grupo tiene ese nombre"
 msgid "No Chat Selected"
 msgstr "Ningún chat seleccionado"
 
-#: ui/src/window.rs:585 ui/src/window/clip.rs:100 ui/src/window/editor.rs:318
+#: ui/src/window.rs:585 ui/src/window/clip.rs:75 ui/src/window/editor.rs:318
 #: ui/src/window/forward.rs:121 ui/src/window/location.rs:44
 #: ui/src/window/polls.rs:436 ui/src/window/preview.rs:101
 msgid "Send"
@@ -584,24 +584,24 @@ msgid "Unknown contact"
 msgstr "Contacto desconocido"
 
 #. TRANSLATORS: {} is the reason, from GStreamer.
-#: ui/src/window/audio.rs:105
+#: ui/src/window/audio.rs:118
 #, rust-format
 msgid "Couldn't play the audio: {}"
 msgstr "No se pudo reproducir el audio: {}"
 
-#: ui/src/window/audio.rs:197 ui/src/window/soundbar.rs:81
+#: ui/src/window/audio.rs:229 ui/src/window/soundbar.rs:81
 msgid "Stop"
 msgstr "Parar"
 
-#: ui/src/window/audio.rs:199
+#: ui/src/window/audio.rs:231
 msgid "Play Sound"
 msgstr "Reproducir sonido"
 
-#: ui/src/window/audio.rs:229
+#: ui/src/window/audio.rs:261
 msgid "Pause"
 msgstr "Pausar"
 
-#: ui/src/window/audio.rs:231 ui/src/window/rows.rs:435
+#: ui/src/window/audio.rs:263 ui/src/window/rows.rs:435
 msgid "Play"
 msgstr "Reproducir"
 
@@ -619,16 +619,16 @@ msgstr "Elige un fondo"
 msgid "Couldn't use that picture: {}"
 msgstr "No se pudo usar esa imagen: {}"
 
-#: ui/src/window/clip.rs:71
+#: ui/src/window/clip.rs:36 ui/src/window/clip.rs:46
 msgid "Couldn't open the video"
 msgstr "No se pudo abrir el vídeo"
 
-#: ui/src/window/clip.rs:115 ui/src/window/editor.rs:333
+#: ui/src/window/clip.rs:90 ui/src/window/editor.rs:333
 #: ui/src/window/stickers.rs:142
 msgid "Create a Sticker"
 msgstr "Crear un sticker"
 
-#: ui/src/window/clip.rs:298 ui/src/window/sound.rs:150
+#: ui/src/window/clip.rs:344 ui/src/window/sound.rs:153
 msgid "The file can't be read"
 msgstr "No se puede leer el archivo"
 
@@ -1069,7 +1069,7 @@ msgstr "Salir y dejar de recibir notificaciones"
 msgid "Keyboard Shortcuts"
 msgstr "Atajos del teclado"
 
-#: ui/src/window/sound.rs:74
+#: ui/src/window/sound.rs:77
 msgid "It has no sound"
 msgstr "No tiene sonido"
 

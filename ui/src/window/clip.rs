@@ -16,6 +16,8 @@ use gettextrs::gettext;
 const LONGEST: f64 = 5.0;
 /// Frames of the sticker each second.
 const FPS: u32 = 15;
+/// The kinds of video that are copied without their sound to look at them.
+const VIDEO: &str = "video/x-h264;video/x-h265;video/x-av1;video/x-vp9;video/x-vp8;video/mpeg";
 /// How long a video may take to open.
 const OPEN_WAIT: Duration = Duration::from_secs(10);
 /// How often the preview checks whether the part is over.
@@ -25,46 +27,19 @@ impl Window {
     /// Opens a video to make a sticker from: the part is chosen, with its sound
     /// or another, and Send makes the sticker and sends it.
     pub(super) fn sticker_from_video(self: &Rc<Self>, path: PathBuf) {
-        let media = gtk::MediaFile::for_filename(&path);
-        media.set_muted(true); // Its sound is heard from the sound bar.
-        let opened = Rc::new(Cell::new(false));
-        media.connect_prepared_notify(glib::clone!(
-            #[weak(rename_to = ui)]
-            self,
-            #[strong]
-            opened,
-            move |media| {
-                if media.is_prepared() && !opened.replace(true) {
-                    if media.has_video() && media.duration() > 0 {
-                        ui.choose_clip(&path, media);
-                    } else {
-                        ui.toast(&gettext("Couldn't open the video"));
-                    }
-                }
+        let ui = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let preview = preview_of(&path).await;
+            let Some(ui) = ui.upgrade() else { return };
+            match preview {
+                Some(preview) => ui.choose_clip(&path, preview),
+                None => ui.toast(&gettext("Couldn't open the video")),
             }
-        ));
-        let failed = glib::clone!(
-            #[weak(rename_to = ui)]
-            self,
-            move || {
-                if !opened.replace(true) {
-                    ui.toast(&gettext("Couldn't open the video"));
-                }
-            }
-        );
-        media.connect_error_notify(glib::clone!(
-            #[strong]
-            failed,
-            move |_| failed()
-        ));
-        // Holds the media until it is ready, which is when the dialog takes it.
-        glib::timeout_add_local_once(OPEN_WAIT, move || {
-            failed();
-            drop(media);
         });
     }
 
-    fn choose_clip(self: &Rc<Self>, path: &Path, media: &gtk::MediaFile) {
+    fn choose_clip(self: &Rc<Self>, path: &Path, preview: Preview) {
+        let media = preview.media.clone();
         let total = media.duration() as f64 / 1e6;
         let size = (media.intrinsic_width(), media.intrinsic_height());
         if size.0 < 1 || size.1 < 1 {
@@ -145,13 +120,10 @@ impl Window {
                 #[strong]
                 trim,
                 #[strong]
-                media,
-                #[strong]
                 closed,
                 move || {
+                    let media = &preview.media;
                     if closed.load(Ordering::Relaxed) {
-                        media.pause();
-                        media.clear();
                         return glib::ControlFlow::Break;
                     }
                     let (from, to) = trim.part();
@@ -251,6 +223,80 @@ impl Window {
         ));
         dialog.present(Some(&self.window));
     }
+}
+
+/// A video to look at while its part is chosen, which goes away with it.
+struct Preview {
+    media: gtk::MediaFile,
+    /// The copy without sound it plays, if the video has sound.
+    copy: Option<PathBuf>,
+}
+
+impl Drop for Preview {
+    fn drop(&mut self) {
+        self.media.pause();
+        self.media.clear();
+        if let Some(copy) = &self.copy {
+            std::fs::remove_file(copy).ok();
+        }
+    }
+}
+
+/// Opens a video to look at. Muting it is not an option: the sound server
+/// remembers that for the whole application, which would stay silent. So one
+/// with sound is copied without it, as it is, which takes a moment.
+async fn preview_of(path: &Path) -> Option<Preview> {
+    let media = opened(path).await?;
+    if !media.has_audio() {
+        return Some(Preview { media, copy: None });
+    }
+    media.clear();
+    for muxer in ["mp4mux", "matroskamux"] {
+        let copy = new_file("video").ok()?;
+        let copied = gst(&[
+            "filesrc",
+            &location(path),
+            "!",
+            "parsebin",
+            "!",
+            VIDEO,
+            "!",
+            muxer,
+            "!",
+            "filesink",
+            &location(&copy),
+        ])
+        .await;
+        if copied.is_ok()
+            && let Some(media) = opened(&copy).await
+        {
+            let copy = Some(copy);
+            return Some(Preview { media, copy });
+        }
+        std::fs::remove_file(copy).ok();
+    }
+    None
+}
+
+/// A video once it is ready to play; none if GTK can't play it.
+async fn opened(path: &Path) -> Option<gtk::MediaFile> {
+    let media = gtk::MediaFile::for_filename(path);
+    let (ready, wait) = async_channel::bounded::<()>(1);
+    media.connect_error_notify({
+        let ready = ready.clone();
+        move |_| {
+            ready.try_send(()).ok();
+        }
+    });
+    media.connect_prepared_notify(move |_| {
+        ready.try_send(()).ok();
+    });
+    glib::future_with_timeout(OPEN_WAIT, wait.recv())
+        .await
+        .ok()?
+        .ok()?;
+    let plays = media.is_prepared() && media.has_video() && media.duration() > 0;
+    plays.then_some(media)
 }
 
 /// A square of a video, in pixels.

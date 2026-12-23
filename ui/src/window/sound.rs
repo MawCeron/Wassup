@@ -48,6 +48,9 @@ impl Sound {
             "!",
             "audioresample",
             "!",
+            // Fills with silence what the sound of a video starts late.
+            "audiomixer",
+            "!",
             RAW,
             "!",
             "filesink",
