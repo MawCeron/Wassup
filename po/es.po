@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Wassup\n"
 "Report-Msgid-Bugs-To: https://github.com/MawCeron/Wassup/issues\n"
-"POT-Creation-Date: 2026-12-23 08:00-0600\n"
+"POT-Creation-Date: 2026-12-23 08:11-0600\n"
 "PO-Revision-Date: 2026-10-26 18:37-0600\n"
 "Last-Translator: Mauricio Cerón Medina\n"
 "Language-Team: Spanish\n"
@@ -221,7 +221,7 @@ msgid "QR code to link this device"
 msgstr "Código QR para vincular este dispositivo"
 
 #: ui/src/window.rs:460 ui/src/window.rs:807 ui/src/window.rs:1734
-#: ui/src/window.rs:2229 ui/src/window.rs:2992 ui/src/window/shortcuts.rs:36
+#: ui/src/window.rs:2229 ui/src/window.rs:2994 ui/src/window/shortcuts.rs:36
 msgid "Chats"
 msgstr "Chats"
 
@@ -258,7 +258,7 @@ msgstr "Ningún chat ni grupo tiene ese nombre"
 msgid "No Chat Selected"
 msgstr "Ningún chat seleccionado"
 
-#: ui/src/window.rs:585 ui/src/window/clip.rs:75 ui/src/window/editor.rs:318
+#: ui/src/window.rs:585 ui/src/window/clip.rs:73 ui/src/window/editor.rs:318
 #: ui/src/window/forward.rs:121 ui/src/window/location.rs:44
 #: ui/src/window/polls.rs:436 ui/src/window/preview.rs:101
 msgid "Send"
@@ -550,36 +550,40 @@ msgid "Sending voice message…"
 msgstr "Enviando mensaje de voz…"
 
 #: ui/src/window.rs:2441
+msgid "Sending GIF…"
+msgstr "Enviando GIF…"
+
+#: ui/src/window.rs:2443
 #, rust-format
 msgid "Sending {}…"
 msgstr "Enviando {}…"
 
-#: ui/src/window.rs:2704 ui/src/window/audio.rs:58 ui/src/window/viewer.rs:309
+#: ui/src/window.rs:2706 ui/src/window/audio.rs:58 ui/src/window/viewer.rs:309
 msgid "Couldn't download the file"
 msgstr "No se pudo descargar el archivo"
 
-#: ui/src/window.rs:2876
+#: ui/src/window.rs:2878
 msgid "Preparing a code…"
 msgstr "Preparando un código…"
 
-#: ui/src/window.rs:2899
+#: ui/src/window.rs:2901
 #, rust-format
 msgid "Used by: {}"
 msgstr "Usado por: {}"
 
-#: ui/src/window.rs:2993
+#: ui/src/window.rs:2995
 msgid "Groups"
 msgstr "Grupos"
 
-#: ui/src/window.rs:2994
+#: ui/src/window.rs:2996
 msgid "Channels"
 msgstr "Canales"
 
-#: ui/src/window.rs:3013
+#: ui/src/window.rs:3015
 msgid "Unread messages"
 msgstr "Mensajes sin leer"
 
-#: ui/src/window.rs:3041
+#: ui/src/window.rs:3043
 msgid "Unknown contact"
 msgstr "Contacto desconocido"
 
@@ -619,16 +623,16 @@ msgstr "Elige un fondo"
 msgid "Couldn't use that picture: {}"
 msgstr "No se pudo usar esa imagen: {}"
 
-#: ui/src/window/clip.rs:36 ui/src/window/clip.rs:46
+#: ui/src/window/clip.rs:34 ui/src/window/clip.rs:44
 msgid "Couldn't open the video"
 msgstr "No se pudo abrir el vídeo"
 
-#: ui/src/window/clip.rs:90 ui/src/window/editor.rs:333
+#: ui/src/window/clip.rs:88 ui/src/window/editor.rs:333
 #: ui/src/window/stickers.rs:142
 msgid "Create a Sticker"
 msgstr "Crear un sticker"
 
-#: ui/src/window/clip.rs:344 ui/src/window/sound.rs:153
+#: ui/src/window/clip.rs:327 ui/src/window/sound.rs:171
 msgid "The file can't be read"
 msgstr "No se puede leer el archivo"
 
@@ -716,19 +720,19 @@ msgstr "Enviar contactos"
 msgid "Search contacts"
 msgstr "Buscar contactos"
 
-#: ui/src/window/gifs.rs:25
+#: ui/src/window/gifs.rs:28
 msgid "Send GIF"
 msgstr "Enviar GIF"
 
-#: ui/src/window/gifs.rs:73
+#: ui/src/window/gifs.rs:76
 msgid "Send a GIF from a File…"
 msgstr "Enviar un GIF desde un archivo…"
 
-#: ui/src/window/gifs.rs:98
+#: ui/src/window/gifs.rs:101
 msgid "MP4 videos"
 msgstr "Vídeos MP4"
 
-#: ui/src/window/gifs.rs:103
+#: ui/src/window/gifs.rs:106
 msgid "Send a GIF"
 msgstr "Enviar un GIF"
 

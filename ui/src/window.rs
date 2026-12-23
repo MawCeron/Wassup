@@ -2437,6 +2437,8 @@ impl Window {
             // TRANSLATORS: {} is a file name.
             .title(if file.voice_note {
                 gettext("Sending voice message…")
+            } else if file.as_gif {
+                gettext("Sending GIF…")
             } else {
                 gettext("Sending {}…").replace("{}", &name)
             })

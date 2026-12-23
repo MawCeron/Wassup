@@ -16,8 +16,6 @@ use gettextrs::gettext;
 const LONGEST: f64 = 5.0;
 /// Frames of the sticker each second.
 const FPS: u32 = 15;
-/// The kinds of video that are copied without their sound to look at them.
-const VIDEO: &str = "video/x-h264;video/x-h265;video/x-av1;video/x-vp9;video/x-vp8;video/mpeg";
 /// How long a video may take to open.
 const OPEN_WAIT: Duration = Duration::from_secs(10);
 /// How often the preview checks whether the part is over.
@@ -252,28 +250,13 @@ async fn preview_of(path: &Path) -> Option<Preview> {
     }
     media.clear();
     for muxer in ["mp4mux", "matroskamux"] {
-        let copy = new_file("video").ok()?;
-        let copied = gst(&[
-            "filesrc",
-            &location(path),
-            "!",
-            "parsebin",
-            "!",
-            VIDEO,
-            "!",
-            muxer,
-            "!",
-            "filesink",
-            &location(&copy),
-        ])
-        .await;
-        if copied.is_ok()
-            && let Some(media) = opened(&copy).await
-        {
-            let copy = Some(copy);
-            return Some(Preview { media, copy });
+        if let Ok(copy) = without_sound(path, &[muxer]).await {
+            if let Some(media) = opened(&copy).await {
+                let copy = Some(copy);
+                return Some(Preview { media, copy });
+            }
+            std::fs::remove_file(copy).ok();
         }
-        std::fs::remove_file(copy).ok();
     }
     None
 }

@@ -142,6 +142,24 @@ pub(super) fn record() -> Result<(gio::Subprocess, PathBuf), String> {
     Ok((process, raw))
 }
 
+/// The kinds of video that can be copied without their sound.
+const VIDEO: &str = "video/x-h264;video/x-h265;video/x-av1;video/x-vp9;video/x-vp8;video/mpeg";
+
+/// Copies a video, as it is, without its sound. `muxer` is the element that
+/// writes the copy, with its options.
+pub(super) async fn without_sound(video: &Path, muxer: &[&str]) -> Result<PathBuf, String> {
+    let copy = new_file("mp4")?;
+    let (from, to) = (location(video), location(&copy));
+    let mut pipeline = vec!["filesrc", &from, "!", "parsebin", "!", VIDEO, "!"];
+    pipeline.extend(muxer);
+    pipeline.extend(["!", "filesink", &to]);
+    let result = gst(&pipeline).await;
+    if result.is_err() {
+        std::fs::remove_file(&copy).ok();
+    }
+    result.map(|()| copy)
+}
+
 /// Runs a GStreamer pipeline to its end.
 pub(super) async fn gst(pipeline: &[&str]) -> Result<(), String> {
     let process = spawn(pipeline)?;

@@ -41,6 +41,10 @@ version numbers follow [Semantic Versioning](https://semver.org/).
   sizes, and replying and forwarding have an arrow inside a chat bubble, so they
   are not mistaken for undo and redo.
 
+### Fixed
+
+- GIFs sent from a video file go without its sound, as GIFs have none.
+
 ## [0.2.0] - 2026-12-01
 
 A chat as faithful as the phone's.
