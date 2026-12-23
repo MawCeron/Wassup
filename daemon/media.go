@@ -65,6 +65,14 @@ func mediaOf(m *waE2E.Message) *waE2E.Message {
 	return sharedOf(m)
 }
 
+// soundOf is the sound of a sticker that has one, as an audio message, or nil.
+func soundOf(m *waE2E.Message) *waE2E.Message {
+	if audio := m.GetStickerMessage().GetAudioMessage(); audio != nil {
+		return &waE2E.Message{AudioMessage: audio}
+	}
+	return nil
+}
+
 // downloadable is the file inside a message from mediaOf, with the file
 // extension to cache it under.
 func downloadable(m *waE2E.Message) (whatsmeow.DownloadableMessage, string) {
@@ -149,6 +157,9 @@ func (a *account) ipcMedia(blob []byte) *ipc.Media {
 		s := m.GetStickerMessage()
 		media.Kind, media.Width, media.Height, media.Size = ipc.MediaKind_MEDIA_KIND_STICKER, s.GetWidth(), s.GetHeight(), s.GetFileLength()
 		media.Favorite = a.isFavorite(context.Background(), s.GetFileSHA256())
+		if sound := soundOf(&m); sound != nil {
+			media.SoundPath = a.mediaPath(sound)
+		}
 	case m.GetDocumentMessage() != nil:
 		d := m.GetDocumentMessage()
 		media.Kind, media.FileName, media.Size = ipc.MediaKind_MEDIA_KIND_DOCUMENT, d.GetFileName(), d.GetFileLength()
@@ -255,7 +266,20 @@ func (a *account) fetchMedia(ctx context.Context, chatJID, msgID string) (string
 	if err := proto.Unmarshal(blob, &m); err != nil {
 		return "", err
 	}
-	path := a.mediaPath(&m)
+	path, err := a.fetchFile(ctx, &m)
+	if sound := soundOf(&m); err == nil && sound != nil {
+		// The sticker still shows without its sound.
+		if _, err := a.fetchFile(ctx, sound); err != nil {
+			a.log.Warn("download sticker sound", "id", msgID, "err", err)
+		}
+	}
+	return path, err
+}
+
+// fetchFile downloads the file of a message from mediaOf, unless it is cached,
+// and returns its path.
+func (a *account) fetchFile(ctx context.Context, m *waE2E.Message) (string, error) {
+	path := a.mediaPath(m)
 	if path == "" {
 		return "", errors.New("no media cache directory")
 	}
@@ -270,7 +294,7 @@ func (a *account) fetchMedia(ctx context.Context, chatJID, msgID string) (string
 		return "", err
 	}
 	defer os.Remove(tmp.Name())
-	file, _ := downloadable(&m)
+	file, _ := downloadable(m)
 	err = a.client.DownloadToFile(ctx, file, tmp)
 	if closeErr := tmp.Close(); err == nil {
 		err = closeErr

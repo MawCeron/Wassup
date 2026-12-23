@@ -4448,7 +4448,10 @@ type Media struct {
 	Gif bool `protobuf:"varint,11,opt,name=gif,proto3" json:"gif,omitempty"`
 	// The loudness of a voice note along its length, as the phone draws it:
 	// WAVEFORM_BARS values from 0 to 100. Empty when the sender sent none.
-	Waveform      []byte `protobuf:"bytes,12,opt,name=waveform,proto3" json:"waveform,omitempty"`
+	Waveform []byte `protobuf:"bytes,12,opt,name=waveform,proto3" json:"waveform,omitempty"`
+	// The sound of a sticker that has one: the file it is cached in, which comes
+	// with the sticker's own. Asking for the media again fetches a missing one.
+	SoundPath     string `protobuf:"bytes,13,opt,name=sound_path,json=soundPath,proto3" json:"sound_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4565,6 +4568,13 @@ func (x *Media) GetWaveform() []byte {
 		return x.Waveform
 	}
 	return nil
+}
+
+func (x *Media) GetSoundPath() string {
+	if x != nil {
+		return x.SoundPath
+	}
+	return ""
 }
 
 // Sends a local file chosen by the user: JPEG and PNG as a photo, MP4 as a
@@ -6683,7 +6693,7 @@ const file_ipc_proto_rawDesc = "" +
 	"\tthumbnail\x18\a \x01(\fR\tthumbnail\x12,\n" +
 	"\x04kind\x18\b \x01(\x0e2\x18.wassup.ipc.v1.MediaKindR\x04kind\x12\x1d\n" +
 	"\n" +
-	"voice_note\x18\t \x01(\bR\tvoiceNote\"\xe3\x02\n" +
+	"voice_note\x18\t \x01(\bR\tvoiceNote\"\x82\x03\n" +
 	"\x05Media\x12,\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x18.wassup.ipc.v1.MediaKindR\x04kind\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
@@ -6698,7 +6708,9 @@ const file_ipc_proto_rawDesc = "" +
 	"\bfavorite\x18\n" +
 	" \x01(\bR\bfavorite\x12\x10\n" +
 	"\x03gif\x18\v \x01(\bR\x03gif\x12\x1a\n" +
-	"\bwaveform\x18\f \x01(\fR\bwaveform\"\xac\x02\n" +
+	"\bwaveform\x18\f \x01(\fR\bwaveform\x12\x1d\n" +
+	"\n" +
+	"sound_path\x18\r \x01(\tR\tsoundPath\"\xac\x02\n" +
 	"\tSendMedia\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +

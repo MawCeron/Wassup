@@ -109,10 +109,19 @@ func favoriteAction(s *waE2E.StickerMessage, favorite bool) (string, *waSyncActi
 	if len(s.GetFileSHA256()) != sha256.Size {
 		return "", nil, errors.New("the sticker has no file hash")
 	}
+	var sound *waSyncAction.StickerAudio
+	if au := s.GetAudioMessage(); au != nil {
+		sound = &waSyncAction.StickerAudio{
+			URL: au.URL, Mimetype: au.Mimetype, FileSHA256: au.FileSHA256, FileLength: au.FileLength, Seconds: au.Seconds,
+			MediaKey: au.MediaKey, FileEncSHA256: au.FileEncSHA256, DirectPath: au.DirectPath,
+			MediaKeyTimestamp: au.MediaKeyTimestamp, Waveform: au.Waveform,
+		}
+	}
 	return base64.StdEncoding.EncodeToString(s.GetFileSHA256()), &waSyncAction.StickerAction{
 		URL: s.URL, FileEncSHA256: s.FileEncSHA256, MediaKey: s.MediaKey, Mimetype: s.Mimetype,
 		Height: s.Height, Width: s.Width, DirectPath: s.DirectPath, FileLength: s.FileLength,
 		IsFavorite: proto.Bool(favorite), IsLottie: proto.Bool(false), DeviceIDHint: proto.Uint32(0),
+		Audio: sound,
 	}, nil
 }
 
@@ -326,13 +335,21 @@ func (a *account) favoriteSticker(ctx context.Context, id string) (*waE2E.Sticke
 		}
 		return nil, errors.New("this favorite can only be sent from the phone")
 	}
-	return &waE2E.StickerMessage{
+	sticker := &waE2E.StickerMessage{
 		URL: proto.String(action.GetURL()), DirectPath: proto.String(action.GetDirectPath()),
 		MediaKey: action.GetMediaKey(), Mimetype: proto.String(action.GetMimetype()),
 		FileEncSHA256: action.GetFileEncSHA256(), FileSHA256: hash, FileLength: proto.Uint64(action.GetFileLength()),
 		Width: proto.Uint32(action.GetWidth()), Height: proto.Uint32(action.GetHeight()),
 		StickerSentTS: proto.Int64(time.Now().UnixMilli()),
-	}, nil
+	}
+	if au := action.GetAudio(); au != nil {
+		sticker.Audio = &waE2E.StickerMessage_AudioMessage{AudioMessage: &waE2E.AudioMessage{
+			URL: au.URL, Mimetype: au.Mimetype, FileSHA256: au.FileSHA256, FileLength: au.FileLength, Seconds: au.Seconds,
+			MediaKey: au.MediaKey, FileEncSHA256: au.FileEncSHA256, DirectPath: au.DirectPath,
+			MediaKeyTimestamp: au.MediaKeyTimestamp, Waveform: au.Waveform,
+		}}
+	}
+	return sticker, nil
 }
 
 // writeAtomic writes data next to dest and renames it into place.

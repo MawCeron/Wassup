@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/hex"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,6 +15,8 @@ import (
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/MawCeron/Wassup/daemon/ipc"
 )
 
 func TestListStickers(t *testing.T) {
@@ -57,6 +61,61 @@ func TestListStickers(t *testing.T) {
 
 	if _, _, err := a.sendSticker(ctx, chat.String(), chat.String(), "photo", ""); err == nil {
 		t.Fatal("sent a photo as a sticker")
+	}
+}
+
+func TestStickersWithSound(t *testing.T) {
+	ctx := context.Background()
+	a := testAccount(t)
+	a.mediaDir = t.TempDir()
+	hash := func(b byte) []byte { return bytes.Repeat([]byte{b}, 32) }
+	sticker := &waE2E.StickerMessage{FileSHA256: hash(1), DirectPath: proto.String("/s"),
+		Audio: &waE2E.StickerMessage_AudioMessage{AudioMessage: &waE2E.AudioMessage{
+			FileSHA256: hash(2), DirectPath: proto.String("/a"), MediaKey: hash(3), Mimetype: proto.String("audio/ogg; codecs=opus")}}}
+	received := (&events.Message{RawMessage: &waE2E.Message{AudioStickerMessage: &waE2E.FutureProofMessage{
+		Message: &waE2E.Message{StickerMessage: sticker}}}}).UnwrapRaw()
+	received.Info = types.MessageInfo{ID: "s", Timestamp: time.Now(), MessageSource: types.MessageSource{Chat: ana, Sender: ana}}
+	msg, _, err := a.saveMessage(ctx, received)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(a.mediaDir, hex.EncodeToString(hash(2))+".ogg")
+	if msg.Media.GetKind() != ipc.MediaKind_MEDIA_KIND_STICKER || msg.Media.GetSoundPath() != want {
+		t.Errorf("media %v, want the sound in %s", msg.Media, want)
+	}
+
+	// Sent again from recents, forwarded and as a favorite, it keeps its sound.
+	again, err := a.stickerMessage(ctx, ana.String(), "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob, _ := proto.Marshal(&waE2E.Message{StickerMessage: again})
+	forwarded, err := forwardContent("", blob, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, action, err := favoriteAction(again, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.onAppState(ctx, []string{appstate.IndexFavoriteSticker, id}, &waSyncAction.SyncActionValue{StickerAction: action})
+	favorite, err := a.favoriteSticker(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range map[string]*waE2E.StickerMessage{"recent": again, "forwarded": forwarded.StickerMessage, "favorite": favorite} {
+		wire := onWire(&waE2E.Message{StickerMessage: s})
+		if got := wire.GetAudioStickerMessage().GetMessage().GetStickerMessage().GetAudioMessage(); !proto.Equal(got, sticker.GetAudioMessage()) {
+			t.Errorf("%s: sound %v", name, got)
+		}
+	}
+	silent := &waE2E.Message{StickerMessage: &waE2E.StickerMessage{FileSHA256: hash(1)}}
+	if onWire(silent) != silent {
+		t.Error("a silent sticker was wrapped")
+	}
+	if q := quoteOf(&waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{ContextInfo: &waE2E.ContextInfo{
+		StanzaID: proto.String("s"), Participant: proto.String(ana.String()), QuotedMessage: received.RawMessage}}}); q.GetKind() != ipc.MediaKind_MEDIA_KIND_STICKER {
+		t.Errorf("quote %v", q)
 	}
 }
 

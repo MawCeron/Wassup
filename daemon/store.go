@@ -696,7 +696,7 @@ func (a *account) send(ctx context.Context, chat string, content *waE2E.Message)
 	if timer := a.disappearing(ctx, chat); timer > 0 {
 		content = withExpiration(content, timer)
 	}
-	resp, err := a.client.SendMessage(ctx, to, content)
+	resp, err := a.client.SendMessage(ctx, to, onWire(content))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -716,6 +716,15 @@ func (a *account) send(ctx context.Context, chat string, content *waE2E.Message)
 		},
 		Message: content,
 	})
+}
+
+// onWire is a message as WhatsApp sends it: a sticker with sound goes inside
+// another message, so an app that does not know them can tell.
+func onWire(m *waE2E.Message) *waE2E.Message {
+	if soundOf(m) == nil {
+		return m
+	}
+	return &waE2E.Message{AudioStickerMessage: &waE2E.FutureProofMessage{Message: m}}
 }
 
 // markRead clears a chat's unread count and, when connected, tells the

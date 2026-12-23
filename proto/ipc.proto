@@ -567,6 +567,9 @@ message Media {
   // The loudness of a voice note along its length, as the phone draws it:
   // WAVEFORM_BARS values from 0 to 100. Empty when the sender sent none.
   bytes waveform = 12;
+  // The sound of a sticker that has one: the file it is cached in, which comes
+  // with the sticker's own. Asking for the media again fetches a missing one.
+  string sound_path = 13;
 }
 
 // Sends a local file chosen by the user: JPEG and PNG as a photo, MP4 as a

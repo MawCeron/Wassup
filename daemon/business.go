@@ -44,6 +44,8 @@ type header interface {
 // offers, a live location into a location, and any poll into the first form of polls. Any other message is returned as it is.
 func ordinary(m *waE2E.Message) (*waE2E.Message, []*ipc.Option) {
 	switch {
+	case m.GetAudioStickerMessage().GetMessage() != nil:
+		return m.GetAudioStickerMessage().GetMessage(), nil // Only in a quote, which comes wrapped.
 	case m.GetLiveLocationMessage() != nil:
 		return liveLocation(m.GetLiveLocationMessage()), nil
 	case m.GetPollCreationMessage() == nil && pollOf(m) != nil:
