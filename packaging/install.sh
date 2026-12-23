@@ -55,7 +55,7 @@ fi
 warn() { printf 'Warning: %s\n' "$1. See the packages in step 1 of README.md." >&2; }
 { [ -d /usr/share/glycin-loaders ] && command -v bwrap >/dev/null; } ||
 	warn "photos and stickers will not show without glycin's loaders and bubblewrap"
-{ command -v gst-launch-1.0 && gst-inspect-1.0 --exists opusenc && gst-inspect-1.0 --exists autoaudiosrc; } >/dev/null 2>&1 ||
+{ command -v gst-launch-1.0 && gst-inspect-1.0 --exists opusenc && gst-inspect-1.0 --exists autoaudiosrc && gst-inspect-1.0 --exists h264parse; } >/dev/null 2>&1 ||
 	warn "video and voice notes will not work without GStreamer and its plugins"
 
 work=$(mktemp -d)

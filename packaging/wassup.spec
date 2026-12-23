@@ -40,6 +40,8 @@ Requires:       glycin-loaders
 Requires:       gstreamer1
 Requires:       gstreamer1-plugins-base
 Requires:       gstreamer1-plugins-good
+# Its parsers read the videos that GIFs and stickers are made from.
+Requires:       gstreamer1-plugins-bad-free
 # setpriv keeps a recording from outliving the window.
 Requires:       util-linux
 Recommends:     gstreamer1-plugin-openh264

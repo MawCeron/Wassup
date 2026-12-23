@@ -11,13 +11,13 @@ RPM. Both are at <https://github.com/MawCeron/Wassup/releases>.
    Debian:
 
    ```sh
-   sudo apt install libadwaita-1-0 libwebp7 glycin-loaders bubblewrap librsvg2-common gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav libgtk-4-media-gstreamer webp-pixbuf-loader
+   sudo apt install libadwaita-1-0 libwebp7 libwebpdemux2 libwebpmux3 glycin-loaders bubblewrap librsvg2-common gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav libgtk-4-media-gstreamer webp-pixbuf-loader
    ```
 
    Ubuntu:
 
    ```sh
-   sudo apt install libadwaita-1-0 libwebp7 glycin-loaders bubblewrap librsvg2-common gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+   sudo apt install libadwaita-1-0 libwebp7 libwebpdemux2 libwebpmux3 glycin-loaders bubblewrap librsvg2-common gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
    ```
 
    Arch:

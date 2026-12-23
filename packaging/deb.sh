@@ -40,12 +40,13 @@ Section: net
 Priority: optional
 Homepage: $(rpm -qp --qf '%{URL}' "$rpm")
 Depends: libc6 (>= 2.34), libgtk-4-1 (>= 4.18), libadwaita-1-0 (>= 1.7),
- libfontconfig1, libwebp7, glycin-loaders, bubblewrap, librsvg2-common,
+ libfontconfig1, libwebp7, libwebpdemux2, libwebpmux3, glycin-loaders, bubblewrap, librsvg2-common,
  webp-pixbuf-loader | libgdk-pixbuf-2.0-0 (>= 2.44),
  libgtk-4-media-gstreamer | libgtk-4-1 (>= 4.22),
  gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good,
+ gstreamer1.0-plugins-bad,
  dbus-user-session, util-linux
-Recommends: gstreamer1.0-plugins-bad, gstreamer1.0-libav
+Recommends: gstreamer1.0-libav
 Suggests: gnome-shell-extension-appindicator
 Description: $(rpm -qp --qf '%{SUMMARY}' "$rpm")
 $(rpm -qp --qf '%{DESCRIPTION}' "$rpm" | sed 's/^$/./; s/^/ /')
