@@ -4,10 +4,13 @@
 //! a playing sticker costs about two frames of memory (a few megabytes)
 //! however long it is, where decoding them all at once would cost one per
 //! frame. A sticker plays only while it is wanted: while its row shows it in a
-//! conversation, or while the pointer is over it in the picker.
+//! conversation, or while the pointer is over it in the picker. Lists keep many
+//! more rows than fit on screen, so out of sight it goes back to its still image
+//! and frees the decoder.
 
 use std::collections::HashMap;
 use std::ffi::c_int;
+use std::io::Read;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -23,7 +26,7 @@ unsafe extern "C" {}
 /// 10 ms delays some tools write, which would otherwise play too fast.
 const MIN_FRAME: Duration = Duration::from_millis(20);
 /// How often a sticker that is not on screen checks whether it is back.
-const PAUSED_CHECK: Duration = Duration::from_millis(500);
+const PAUSED_CHECK: Duration = Duration::from_millis(250);
 
 /// Whether the start of a file is a WebP with its animation flag set.
 fn is_animated(head: &[u8]) -> bool {
@@ -125,9 +128,55 @@ impl Drop for Animation {
     }
 }
 
+/// What a picture shows while it plays. It holds no frame, as it can outlive
+/// the picture.
+#[derive(Default)]
+struct Shown {
+    /// The image to put back while it is out of sight.
+    still: RefCell<Option<gdk::Paintable>>,
+    frame: glib::WeakRef<gdk::Texture>,
+}
+
+impl Shown {
+    /// Whether the picture has a frame of this animation, not another image.
+    fn is_frame(&self, image: &gdk::Paintable) -> bool {
+        self.frame
+            .upgrade()
+            .is_some_and(|f| f.upcast_ref::<gdk::Paintable>() == image)
+    }
+
+    fn show(&self, picture: &gtk::Picture, frame: &gdk::Texture) {
+        // The still image may arrive after the first frames.
+        if let Some(image) = picture.paintable().filter(|i| !self.is_frame(i)) {
+            self.still.replace(Some(image));
+        }
+        self.frame.set(Some(frame));
+        picture.set_paintable(Some(frame));
+    }
+
+    fn hide(&self, picture: &gtk::Picture) {
+        let playing = picture.paintable().is_some_and(|i| self.is_frame(&i));
+        if let Some(still) = self.still.take().filter(|_| playing) {
+            picture.set_paintable(Some(&still));
+        }
+    }
+}
+
 thread_local! {
     /// The animation each picture is playing, to stop the one it replaces.
-    static PLAYING: RefCell<HashMap<usize, Rc<()>>> = RefCell::default();
+    static PLAYING: RefCell<HashMap<usize, Rc<Shown>>> = RefCell::default();
+}
+
+/// Whether a picture is inside the visible part of the list it is in.
+fn in_sight(picture: &gtk::Picture) -> bool {
+    if !picture.is_mapped() {
+        return false;
+    }
+    let list = picture.ancestor(gtk::ScrolledWindow::static_type());
+    let Some((list, place)) = list.and_then(|l| picture.compute_bounds(&l).map(|b| (l, b))) else {
+        return true;
+    };
+    place.y() < list.height() as f32 && place.y() + place.height() > 0.0
 }
 
 /// Plays the sticker in `path` in a picture, if it is animated, for as long
@@ -138,44 +187,63 @@ pub(super) fn play(
     path: &str,
     wanted: impl Fn(&gtk::Picture) -> bool + 'static,
 ) {
-    let Some(animation) = Animation::open(path) else {
+    let mut head = [0; 21];
+    let read = std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head));
+    if read.is_err() || !is_animated(&head) {
         return;
-    };
-    let token = Rc::new(());
+    }
+    let shown = Rc::new(Shown::default());
     PLAYING.with(|p| {
-        p.borrow_mut()
-            .insert(picture.as_ptr() as usize, token.clone())
+        let before = p
+            .borrow_mut()
+            .insert(picture.as_ptr() as usize, shown.clone());
+        // Starting over: what it shows now is a frame, not the still image.
+        if let (Some(before), Some(image)) = (before, picture.paintable())
+            && before.is_frame(&image)
+        {
+            shown.still.replace(before.still.take());
+            shown.frame.set(before.frame.upgrade().as_ref());
+        }
     });
     tick(
-        animation,
-        Rc::downgrade(&token),
+        path.to_owned(),
+        None,
+        Rc::downgrade(&shown),
         picture.downgrade(),
         Rc::new(wanted),
     );
 }
 
 fn tick(
-    mut animation: Animation,
-    token: Weak<()>,
+    path: String,
+    mut animation: Option<Animation>,
+    shown: Weak<Shown>,
     picture: glib::WeakRef<gtk::Picture>,
     wanted: Rc<dyn Fn(&gtk::Picture) -> bool>,
 ) {
-    let Some(widget) = picture.upgrade() else {
+    let Some(now) = shown.upgrade() else { return };
+    let Some(widget) = picture.upgrade().filter(|w| wanted(w)) else {
+        now.still.take();
         return;
     };
-    if token.upgrade().is_none() || !wanted(&widget) {
-        return;
-    }
-    let delay = if widget.is_mapped() {
-        let Some((texture, shown)) = animation.next_frame() else {
+    let delay = if in_sight(&widget) {
+        let playing = animation.take().or_else(|| Animation::open(&path));
+        let Some((playing, (frame, length))) =
+            playing.and_then(|mut a| a.next_frame().map(|f| (a, f)))
+        else {
             return;
         };
-        widget.set_paintable(Some(&texture));
-        shown
+        now.show(&widget, &frame);
+        animation = Some(playing);
+        length
     } else {
+        if animation.take().is_some() {
+            now.hide(&widget);
+            crate::memory::give_back();
+        }
         PAUSED_CHECK
     };
-    glib::timeout_add_local_once(delay, move || tick(animation, token, picture, wanted));
+    glib::timeout_add_local_once(delay, move || tick(path, animation, shown, picture, wanted));
 }
 
 #[cfg(test)]

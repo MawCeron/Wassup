@@ -2370,6 +2370,7 @@ impl Window {
         self.content_stack.set_visible_child_name("messages");
         self.bottom_bars.set_visible(true);
         self.messages.remove_all();
+        crate::memory::give_back();
         self.load_messages(String::new());
         if chat.unread_count > 0 {
             self.mark_read();

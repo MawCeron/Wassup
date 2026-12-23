@@ -247,6 +247,11 @@ stores it unwrapped, with the sound inside the sticker, and wraps it again to
 send it (`onWire` in `daemon/store.go`). Its button plays the sound three times,
 as the phone does, and starts the animation over each time.
 
+An animated sticker is decoded only while it is on screen
+(`ui/src/window/animation.rs`), as lists keep many more rows than they show.
+`ui/src/memory.rs` asks glibc to return its free memory after a chat, the video
+editor or an animation closes.
+
 GIFs are MP4 files without sound, so a video sent as one is copied without its
 own first. The sticker maker also plays a copy without sound instead of muting the
 video: the sound server remembers a muted stream for the whole application, and

@@ -160,6 +160,7 @@ impl Window {
             move |_| {
                 closed.store(true, Ordering::Relaxed);
                 sound.stop();
+                crate::memory::give_back();
             }
         ));
         send.connect_clicked(glib::clone!(
