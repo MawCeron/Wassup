@@ -40,6 +40,6 @@ name in that language.
 
 ## Known limitation
 
-Placeholders for content Wassup cannot show yet, such as `[Video]` or
-`[Location]`, are stored with the message in the language in use when it
+Placeholders for content Wassup cannot show, such as `[View once] Open it on your
+phone`, are stored with the message in the language in use when it
 arrived. Changing the language later does not translate them.

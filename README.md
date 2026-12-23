@@ -109,7 +109,7 @@ update, log out and back in to start the new one.
 ### From source
 
 Build the daemon and the UI as described in
-[`docs/development.md`](docs/development.md), or the RPM as described in
+[`docs/development.md`](docs/development.md), or the packages as described in
 [`docs/packaging.md`](docs/packaging.md).
 
 ---
@@ -156,6 +156,14 @@ or the close button, not quit with `Ctrl+Q`.
 
 ---
 
+## What it connects to
+
+Wassup talks to WhatsApp's servers. It also visits the pages of the links you
+send, for their preview, and asks OpenStreetMap for the map of a location on
+screen. Both can be turned off in the preferences.
+
+---
+
 ## Memory
 
 With a real account of 38 chats and about 7,200 messages and no chat open, the
@@ -185,7 +193,7 @@ Two processes talk over a Unix socket with Protocol Buffers:
 ```
 Wassup/
 ├── .github/
-│   └── workflows/     CI on Fedora 44 and 45, plus the release build
+│   └── workflows/     CI on Fedora and Debian, plus the release build
 ├── daemon/            The Go daemon: protocol, storage, notifications
 ├── data/              Icons, brand, screenshots, licenses and AppStream metadata
 ├── docs/              Development, packaging, IPC, performance and roadmap

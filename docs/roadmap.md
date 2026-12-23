@@ -50,7 +50,7 @@ in [GitHub issues](https://github.com/MawCeron/Wassup/issues).
   and Ubuntu and a tarball for other distributions, with the same binaries.
 - A sandboxed systemd unit, and a daemon that accepts connections only from
   its own user.
-- CI on every push, and GitHub releases built from tags; the first one is
+- CI on every pull request, on Fedora and Debian, and GitHub releases built from tags; the first one is
   0.1.0.
 
 ## Planned

@@ -5,12 +5,14 @@
 Fedora 44 and 45 packages:
 
 ```sh
-sudo dnf install golang rust cargo rustfmt clippy protobuf-compiler gtk4-devel libadwaita-devel libwebp-devel fontconfig-devel
+sudo dnf install golang rust cargo rustfmt clippy protobuf-compiler gtk4-devel libadwaita-devel libwebp-devel fontconfig-devel gettext
 ```
 
 Versions in use on Fedora 44: Go 1.26, Rust 1.99, protoc 3.19, GTK 4.22,
 libadwaita 1.9. On Fedora 45: Go 1.27, Rust 1.99, protoc 33.5, GTK 4.24,
 libadwaita 1.10.
+The oldest supported are GTK 4.18 and libadwaita 1.7, those of Debian 13, which
+CI also tests; `ui/Cargo.toml` keeps newer functions from compiling.
 The Fedora toolchains are used instead of `rustup` so development matches
 what the RPM is built with.
 
@@ -234,6 +236,16 @@ for its waveform and encoded as Ogg Opus, as in a voice note but without its
 mark. WhatsApp does not publish the longest a sticker may last: 5 seconds of
 video and 10 of sound are what the press says of the phone's.
 
+A sticker with sound travels wrapped in an `AudioStickerMessage`; the daemon
+stores it unwrapped, with the sound inside the sticker, and wraps it again to
+send it (`onWire` in `daemon/store.go`). Its button plays the sound three times,
+as the phone does, and starts the animation over each time.
+
+GIFs are MP4 files without sound, so a video sent as one is copied without its
+own first. The sticker maker also plays a copy without sound instead of muting the
+video: the sound server remembers a muted stream for the whole application, and
+Wassup would stay silent.
+
 Favorite stickers come from the phone through WhatsApp's app state. The
 daemon replays the whole app state once to learn the existing ones, then
 follows changes. The sync carries each favorite's file hash as its id,
@@ -249,6 +261,44 @@ is needed to download the file again (`SetFavoriteSticker` in
 `daemon/sticker.go`), and then records the change itself, since the server
 does not send it back. The action's version is 2, which the phone accepted
 when it was tried; it was not read from a mutation of the phone.
+
+## Messages from businesses
+
+Businesses send templates, buttons, lists and interactive messages, which
+`ordinary` in `daemon/business.go` turns into the text, photo, video or document
+they look like, with their options kept apart. Choosing an option answers the
+business, opens a link, calls or copies a code. Buttons that need WhatsApp's own
+screens, such as payments, are left out. When a message has nothing Wassup can
+show, the log names its kinds, never their content.
+
+## Contacts and locations
+
+Both are stored whole, so they can be forwarded as they came. Of a contact's
+vCard only the name and the phone numbers are read. A live location shows where it
+started, since only the phone gets its updates.
+
+The map of a location is drawn by the daemon from the squares of
+`tile.openstreetmap.org` (`daemon/maps.go`), when its message is on screen, and
+kept in the media cache. The request names the application, as OpenStreetMap's
+usage policy asks, and nothing of the user; the squares it asks for do tell
+the server the area. `no_maps` turns it off. The map is not sent with a
+location, so whoever receives it sees what their own application shows.
+
+## Polls
+
+A vote replaces the earlier one of the same person, who counts once by phone number
+and by hidden id. Votes arrive encrypted and name the options by their hash, so
+one for a poll that is not stored cannot be read. The votes of older polls come
+with the phone's history. Closing dates are in milliseconds. whatsmeow has no
+function to add an option to a poll, so `addedOption` in `daemon/poll.go` uses the
+internal one behind votes, which an update of whatsmeow can break.
+
+## Mentions of everyone
+
+WhatsApp marks them with a count of mentions that name nobody (`NonJIDMentions`)
+and the text "@all", which Wassup shows in the user's language. In groups of up to
+32 members anyone can send them, and in larger ones only the admins. They notify in
+a muted group unless the phone muted them too, which it syncs apart.
 
 ## History
 
@@ -371,7 +421,7 @@ is unlinked and linked again.
 | Tab | Conversation | Reach photos, documents and audio controls, which open with Enter or Space |
 | Ctrl+F | Anywhere | Search chats by name, ignoring case and accents |
 | Ctrl+Shift+F | Open chat | Search its messages, ignoring case and accents; choosing a result jumps to it |
-| Right click or long press | Message | Menu to react or reply; Escape cancels a reply |
+| Right click or long press | Message | Menu to react, reply, copy, forward, edit or delete; Escape cancels a reply |
 | Ctrl+, | Anywhere | Preferences |
 | Ctrl+? | Anywhere | Keyboard shortcuts |
 | Ctrl+W | Anywhere | Close the window; the daemon keeps notifying |
