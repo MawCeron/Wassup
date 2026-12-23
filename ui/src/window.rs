@@ -110,6 +110,7 @@ const CSS: &str = "
 .video-badge { border-radius: 999px; padding: 10px; }
 .kind-dot { background: @accent_bg_color; border-radius: 999px; min-width: 9px; min-height: 9px; }
 .video-length { border-radius: 6px; padding: 1px 6px; }
+.sound-mark { border-radius: 999px; padding: 4px; margin: 2px; }
 .sound-button { min-width: 30px; min-height: 30px; padding: 0; margin: 4px; }
 .gif-badge { border-radius: 999px; padding: 12px 8px; }
 .preview-thumb { padding: 0; border-radius: 6px; }

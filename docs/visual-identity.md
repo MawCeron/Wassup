@@ -78,6 +78,7 @@ Each is named `wassup-<icon>-symbolic` and drawn on a 16×16 canvas.
 | `voice-note` | Voice notes (microphone) |
 | `play`, `pause` | Play and pause audio |
 | `sound` | Play the sound of a sticker (speaker) |
+| `waveform` | A sticker with sound, in the picker, where it does not play |
 | `reply`, `forward` | Reply to and forward a message (arrow inside a chat bubble) |
 | `react`, `copy`, `edit`, `delete`, `download` | The other actions of the message menu; `delete` also discards a voice note |
 | `blocked` | Deleted message |

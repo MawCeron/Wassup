@@ -388,7 +388,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         // Beside the picture's button, not in it: pressing it does something else.
         let sound = gtk::Button::builder()
             .halign(gtk::Align::End)
-            .valign(gtk::Align::End)
+            .valign(gtk::Align::Start)
             .css_classes(["osd", "circular", "sound-button"])
             .build();
         sound.connect_clicked({

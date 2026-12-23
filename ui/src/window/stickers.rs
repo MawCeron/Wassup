@@ -37,11 +37,29 @@ impl Window {
                 .css_classes(["sticker-image"])
                 .overflow(gtk::Overflow::Hidden)
                 .build();
+            let face = gtk::Overlay::builder().child(&picture).build();
+            if sticker.sound {
+                // Not the speaker of the messages: this only tells, it plays nothing.
+                face.add_overlay(
+                    &gtk::Image::builder()
+                        .icon_name("wassup-waveform-symbolic")
+                        .pixel_size(16)
+                        .halign(gtk::Align::End)
+                        .valign(gtk::Align::Start)
+                        .css_classes(["osd", "sound-mark"])
+                        .build(),
+                );
+            }
             let button = gtk::Button::builder()
-                .child(&picture)
+                .child(&face)
                 .css_classes(["flat"])
                 .build();
-            button.update_property(&[gtk::accessible::Property::Label(&gettext("Send Sticker"))]);
+            let label = if sticker.sound {
+                gettext("Send Sticker with Sound")
+            } else {
+                gettext("Send Sticker")
+            };
+            button.update_property(&[gtk::accessible::Property::Label(&label)]);
             if sticker.path.is_empty() {
                 self.sticker_pictures
                     .borrow_mut()
