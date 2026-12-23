@@ -13,8 +13,8 @@ use gettextrs::gettext;
 
 const RAW: &str = "audio/x-raw,format=S16LE,rate=48000,channels=1,layout=interleaved";
 const BYTES_PER_SECOND: usize = 48_000 * 2;
-/// How much sound each measured level covers: 50 ms.
-const LEVEL_BYTES: usize = BYTES_PER_SECOND / 20;
+/// How much sound each measured level covers: 10 ms.
+const LEVEL_BYTES: usize = BYTES_PER_SECOND / 100;
 /// Longest a conversion may take before it is given up.
 const PATIENCE: Duration = Duration::from_secs(60);
 
@@ -22,7 +22,7 @@ const PATIENCE: Duration = Duration::from_secs(60);
 pub(super) struct Sound {
     path: PathBuf,
     pub(super) seconds: f64,
-    /// The level of every 50 ms, in dB.
+    /// The level of every 10 ms, in dB.
     levels: Vec<f64>,
 }
 
@@ -119,8 +119,17 @@ impl Sound {
 
     /// The waveform of a part of it, in seconds.
     pub(super) fn bars(&self, from: f64, to: f64) -> Vec<u8> {
+        bars_from_levels(self.levels_in(from, to))
+    }
+
+    /// The same to look at, as loud as it is next to the rest of the sound.
+    pub(super) fn bars_in_whole(&self, from: f64, to: f64) -> Vec<u8> {
+        bars_against(self.levels_in(from, to), loudest(&self.levels))
+    }
+
+    fn levels_in(&self, from: f64, to: f64) -> &[f64] {
         let level = |t: f64| (byte_at(t) / LEVEL_BYTES).min(self.levels.len());
-        bars_from_levels(&self.levels[level(from)..level(to).max(level(from))])
+        &self.levels[level(from)..level(to).max(level(from))]
     }
 }
 
@@ -229,7 +238,7 @@ fn copy_part(from: &Path, start: usize, end: usize, to: &Path) -> std::io::Resul
     std::io::copy(&mut part, &mut std::fs::File::create(to)?).map(|_| ())
 }
 
-/// The length of a raw file, in seconds, and the level of every 50 ms.
+/// The length of a raw file, in seconds, and the level of every 10 ms.
 fn measure(raw: &Path) -> std::io::Result<(f64, Vec<f64>)> {
     let mut file = std::fs::File::open(raw)?;
     let seconds = file.metadata()?.len() as f64 / BYTES_PER_SECOND as f64;

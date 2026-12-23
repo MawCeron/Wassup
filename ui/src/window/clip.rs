@@ -53,7 +53,7 @@ impl Window {
             move |_| canvas.queue_draw()
         ));
         let trim = Trim::new();
-        trim.reset(total, LONGEST, Vec::new());
+        trim.reset(total, LONGEST, None);
         let length = gtk::Label::builder()
             .css_classes(["numeric"])
             .width_chars(6)
@@ -65,7 +65,7 @@ impl Window {
             .margin_start(12)
             .margin_end(12)
             .build();
-        cut.append(&trim.area);
+        cut.append(&trim.widget);
         cut.append(&length);
         let sound = SoundBar::new(total.min(LONGEST));
         let send = gtk::Button::builder()

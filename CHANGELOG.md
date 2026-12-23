@@ -36,7 +36,8 @@ More kinds of message, on more distributions.
 - Making stickers with sound. From an image, with up to 10 seconds of an audio
   file, a video or a recording; or from up to 5 seconds of a video, which makes
   an animated sticker with the video's sound, another one or none. The square of
-  the video to show can be moved and resized
+  the video to show can be moved and resized, and a long sound or video can be
+  zoomed in to choose the part more precisely
   ([#41](https://github.com/MawCeron/Wassup/issues/41)).
 
 - Packages for more distributions: a `.deb` for Debian 13 and Ubuntu 26.04, and

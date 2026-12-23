@@ -92,7 +92,10 @@ impl SoundBar {
         recording.append(&recorded);
         recording.append(&stop);
 
-        let play = gtk::Button::builder().css_classes(["circular"]).build();
+        let play = gtk::Button::builder()
+            .valign(gtk::Align::Center)
+            .css_classes(["circular"])
+            .build();
         let trim = Trim::new();
         let length = gtk::Label::builder()
             .css_classes(["numeric"])
@@ -101,6 +104,7 @@ impl SoundBar {
         let remove = gtk::Button::builder()
             .icon_name("wassup-delete-symbolic")
             .tooltip_text(gettext("Remove the Sound"))
+            .valign(gtk::Align::Center)
             .css_classes(["circular", "flat"])
             .build();
         let chosen = row();
@@ -112,7 +116,7 @@ impl SoundBar {
             .visible(false)
             .build();
         chosen.append(&with_video);
-        chosen.append(&trim.area);
+        chosen.append(&trim.widget);
         chosen.append(&length);
         chosen.append(&remove);
 
@@ -228,9 +232,9 @@ impl SoundBar {
         self.stack.set_sensitive(false);
         // A video without sound is no problem: it just does not offer it.
         if let Ok(sound) = Sound::from_file(path).await {
-            cut.set_bars(sound.bars(0.0, sound.seconds));
-            self.video
-                .replace(Some((Rc::new(sound), cut, Rc::new(restart))));
+            let sound = Rc::new(sound);
+            cut.set_sound(sound.clone());
+            self.video.replace(Some((sound, cut, Rc::new(restart))));
             self.use_video.set_visible(true);
             self.take_video();
         }
@@ -247,7 +251,7 @@ impl SoundBar {
     fn show_chosen(&self, uses_video: bool) {
         self.uses_video.set(uses_video);
         self.with_video.set_visible(uses_video);
-        self.trim.area.set_visible(!uses_video);
+        self.trim.widget.set_visible(!uses_video);
         self.length.set_visible(!uses_video);
         self.show_problem("");
         self.stack.set_visible_child_name("sound");
@@ -293,9 +297,10 @@ impl SoundBar {
     fn take(&self, sound: Result<Sound, String>) {
         match sound {
             Ok(sound) => {
-                let bars = sound.bars(0.0, sound.seconds);
-                self.trim.reset(sound.seconds, self.longest.get(), bars);
-                self.sound.replace(Some(Rc::new(sound)));
+                let sound = Rc::new(sound);
+                self.trim
+                    .reset(sound.seconds, self.longest.get(), Some(sound.clone()));
+                self.sound.replace(Some(sound));
                 self.show_length();
                 self.show_chosen(false);
             }

@@ -236,6 +236,12 @@ for its waveform and encoded as Ogg Opus, as in a voice note but without its
 mark. WhatsApp does not publish the longest a sticker may last: 5 seconds of
 video and 10 of sound are what the press says of the phone's.
 
+The bar that chooses the part (`ui/src/window/trim.rs`) zooms in on what is longer
+than the sticker can be, down to 2 seconds in view: with its buttons, `+` and `-`,
+Ctrl and the wheel, or a pinch. The wheel moves the view, and so does dragging past
+its edge. The arrows move the part, and with Shift its end, in smaller steps the
+closer the view.
+
 A sticker with sound travels wrapped in an `AudioStickerMessage`; the daemon
 stores it unwrapped, with the sound inside the sticker, and wraps it again to
 send it (`onWire` in `daemon/store.go`). Its button plays the sound three times,
