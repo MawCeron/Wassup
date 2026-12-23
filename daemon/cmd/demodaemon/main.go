@@ -166,10 +166,21 @@ func hikerMessages() []*ipc.Message {
 	thanks := m("m12", me, "10:12", "Great shot! Can you send me the original?")
 	thanks.Edited = true
 	thanks.Quote = &ipc.Quote{MessageId: "m5", SenderJid: marta, SenderName: "Marta Ruiz", Kind: ipc.MediaKind_MEDIA_KIND_IMAGE}
+	poll := m("m13", marta, "10:16", "Where do we stop for lunch?")
+	poll.Poll = &ipc.Poll{Selectable: 1, Options: []*ipc.PollOption{
+		{Name: "At the summit", Votes: 3, Mine: true, Voters: []*ipc.Participant{
+			{Jid: ana, Name: "Ana Torres", AvatarPath: filepath.Join(media, "avatar-ana.jpg")},
+			{Jid: luis, Name: "Luis Ortega", AvatarPath: filepath.Join(media, "avatar-luis.jpg")},
+		}},
+		{Name: "By the creek", Votes: 1, Voters: []*ipc.Participant{
+			{Jid: marta, Name: "Marta Ruiz", AvatarPath: filepath.Join(media, "avatar-marta.jpg")},
+		}},
+	}}
 	snacks := m("m8", luis, "10:20", "Perfect, I'll bring the snacks 🥪")
 	snacks.Quote = &ipc.Quote{MessageId: "m6", SenderJid: me, FromMe: true, Text: "Nice! @Ana Torres could you bring the trail map?"}
 	return []*ipc.Message{
 		snacks,
+		poll,
 		thanks,
 		deleted,
 		passed,
