@@ -1,6 +1,9 @@
 # Packaging
 
-Wassup ships as an RPM for Fedora, built from `packaging/wassup.spec`.
+Wassup ships as an RPM for Fedora, built from `packaging/wassup.spec`, and, with
+the same files, as a `.deb` for Debian 13 and Ubuntu 26.04 and as a tarball that
+installs in the home, for Arch and anyone without root. They need GTK 4.18 and
+libadwaita 1.7 or later, and systemd.
 
 ## Building the RPM
 
@@ -18,6 +21,20 @@ tarball with every Go module and Rust crate it uses (`go mod vendor`,
 `cargo vendor`). It also downloads the emoji font and its license, so it
 needs network, but the build does not: the sources go into the source RPM,
 as COPR and mock require. `REF=<commit>` packages another commit than HEAD.
+
+## Building the .deb and the tarball
+
+```sh
+packaging/deb.sh ~/rpmbuild/RPMS/x86_64/wassup-*.rpm dist
+packaging/tarball.sh ~/rpmbuild/RPMS/x86_64/wassup-*.rpm dist
+packaging/test-distros.sh dist/wassup-*-linux-x86_64.tar.xz dist/wassup_*.deb pictures
+```
+
+Both repack the RPM, so no distribution gets a build of its own. The last script
+opens the window of each on Debian, Ubuntu and Arch with podman and an invented
+account, and saves pictures to look at. `packaging/test-install.sh` tests the
+`install.sh` of the tarball. When a library or a GStreamer element is added, add
+its package to `wassup.spec`, to `deb.sh` and to `tarball-README.md`.
 
 ## What the package installs
 
@@ -54,7 +71,8 @@ socket runs as the same user, including when systemd hands it the socket.
 ## Dependencies
 
 At run time Wassup needs glycin's loaders for images and stickers,
-GStreamer (base and good plugins) for video, audio and voice notes, and
+GStreamer (base and good plugins, and the parsers of the bad ones) for video,
+audio, voice notes and making stickers, and
 util-linux for `setpriv`, which keeps a recording from outliving the
 window. H.264 video needs `gstreamer1-plugin-openh264`, which the package
 recommends. The status icon on GNOME needs the AppIndicator extension,
@@ -94,23 +112,26 @@ copyright notice of its own.
 
 ## Releases
 
-Every push and pull request runs `.github/workflows/ci.yml` on Fedora 44 and
-45: formatting, vet, lints and tests for both halves, and the translations and
-desktop metadata. The job on Fedora 44 is named `check`, which the ruleset of
-`main` requires; the one on Fedora 45 does not block a merge.
+Every pull request and every push to `main` runs `.github/workflows/ci.yml` on
+Fedora 44 and 45: formatting, vet, lints and tests for both halves, the tests of
+the packaging scripts, and the translations and desktop metadata. Another job
+tests the UI on Debian 13, which has the oldest GTK and libadwaita supported. The
+job on Fedora 44 is named `check`, which the ruleset of `main` requires; the
+others do not block a merge.
 
 To publish a version:
 
 1. Set it in `ui/Cargo.toml`, in `Version:` and a new `%changelog` entry in
    `packaging/wassup.spec`, and in a new `<release>` in
    `data/io.github.MawCeron.Wassup.metainfo.xml`. Commit.
-2. Tag the commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Tag the commit and push the tag: `git tag -s v0.3.0 && git push origin v0.3.0`.
 
 `.github/workflows/release.yml` checks that the tag matches both versions,
-builds the RPM as above in a Fedora 44 container, and creates a GitHub
-release with the RPM, the source RPM and both source tarballs. Running it
-by hand from the Actions tab builds everything without publishing, and
-keeps the RPMs as an artifact of the run.
+builds the three packages as above in a Fedora 44 container, opens the `.deb` and
+the tarball on each distribution, and, only if all of them open, creates a GitHub
+release with the packages, the source RPM and both source tarballs. Running it
+by hand from the Actions tab does everything but publish, and keeps the packages
+and the pictures as artifacts of the run.
 
 The RPM carries no Fedora release in its name: it requires libraries by
 soname, so one build installs on every release that keeps those sonames. It

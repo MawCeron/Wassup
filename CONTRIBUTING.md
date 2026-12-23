@@ -8,7 +8,7 @@ use it.
 
 Open an [issue](https://github.com/MawCeron/Wassup/issues) and say what you
 did, what you expected and what happened. Include the Wassup version and
-your Fedora version. The daemon's log helps:
+your distribution, with its version. The daemon's log helps:
 `journalctl --user -u wassupd`.
 
 Do not paste private messages, names or phone numbers; describe them
@@ -49,7 +49,7 @@ cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
   helps, and a short summary in the imperative, such as
   `fix(ui): keep following new messages` or `feat(daemon): send photos and
   documents`. The types in use are `feat`, `fix`, `docs`, `build`, `test`,
-  `perf`, `refactor` and `chore`.
+  `perf`, `refactor`, `ci` and `chore`.
 - Keep each commit to one concern.
 - Write code, comments, commits and documentation in English.
 - `main` takes changes through pull requests that pass CI.

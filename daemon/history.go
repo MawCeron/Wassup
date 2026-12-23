@@ -41,6 +41,10 @@ func (a *account) onHistory(ctx context.Context, data *waHistorySync.HistorySync
 			if a.onReaction(ctx, evt) != nil {
 				continue
 			}
+			a.historyVotes(ctx, evt.Info, hm.GetMessage().GetPollUpdates())
+			if _, isPoll := a.onPollChange(ctx, evt); isPoll {
+				continue
+			}
 			if msg, _, err := a.storeMessage(ctx, evt, false); err != nil {
 				a.log.Warn("store history message", "chat", conv.GetID(), "err", err)
 			} else if msg != nil {

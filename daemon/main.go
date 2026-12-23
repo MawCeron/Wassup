@@ -83,6 +83,7 @@ func run() error {
 		a.avatarDir = filepath.Join(cache, "avatars", a.id)
 		a.mediaCacheMB.Store(int32(cfg.MediaCacheMB))
 		a.linkPreviews.Store(!cfg.NoLinkPreviews)
+		a.maps.Store(!cfg.NoMaps)
 		for _, dir := range []string{a.mediaDir, a.avatarDir} {
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				closeAccounts(accounts)
@@ -211,6 +212,9 @@ func newDaemon(accounts []*account, notify *notifier) *daemon {
 				} else {
 					a.connectedAt.Store(0)
 				}
+				if _, ok := e.(*events.LoggedOut); ok {
+					a.loggedOut()
+				}
 				d.broadcast(&ipc.Event{Kind: &ipc.Event_AccountChanged{AccountChanged: a.info()}})
 			case *events.HistorySync:
 				if chats := a.onHistory(context.Background(), e.Data); len(chats) > 0 {
@@ -262,6 +266,12 @@ func newDaemon(accounts []*account, notify *notifier) *daemon {
 				}
 			case *events.Message:
 				d.onMessage(a, e)
+			case *events.FBMessage:
+				if m := fromNewerTransport(e); m != nil {
+					d.onMessage(a, m)
+				} else {
+					a.log.Warn("message not shown", "id", e.Info.ID, "transport", "newer")
+				}
 			case *events.DeleteForMe:
 				d.onDeleteForMe(a, e)
 			case *events.UndecryptableMessage:
@@ -405,6 +415,12 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 		d.notifyReaction(ctx, a, e, changed)
 		return
 	}
+	if changed, isPoll := a.onPollChange(ctx, e); isPoll {
+		if changed != nil {
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_PollChanged{PollChanged: changed}})
+		}
+		return
+	}
 	msg, chat, err := a.saveMessage(ctx, e)
 	if err != nil {
 		a.log.Error("save message", "id", e.Info.ID, "err", err)
@@ -415,8 +431,12 @@ func (d *daemon) onMessage(a *account, e *events.Message) {
 	}
 	d.broadcast(&ipc.Event{Kind: &ipc.Event_MessageReceived{MessageReceived: msg}})
 	d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
-	// A mention of the user notifies even in a chat the user muted, as on the phone.
-	if a.isNews(msg) && !d.isActive(chatKey(a.id, chat.Jid)) && (!a.muted(ctx, e.Info.Chat) || a.mentionsMe(e.Message)) {
+	if a.isNews(msg) && !d.isActive(chatKey(a.id, chat.Jid)) && (!a.muted(ctx, e.Info.Chat) || a.passesMute(ctx, chat.Jid, e.Message)) {
+		content, _ := ordinary(e.Message)
+		if summary := sharedSummary(content); summary != "" {
+			msg = proto.Clone(msg).(*ipc.Message)
+			msg.Text = summary
+		}
 		d.notify.message(chat, msg)
 	}
 }
@@ -616,6 +636,7 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 				Caption: r.GetCaption(), Thumbnail: r.GetThumbnailPath(),
 				AsSticker: r.GetAsSticker(), AsDocument: r.GetAsDocument(),
 				VoiceNote: r.GetVoiceNote(), AsGif: r.GetAsGif(), Waveform: r.GetWaveform(),
+				Sound: r.GetSoundPath(),
 			})
 			if err != nil {
 				done.Kind = &ipc.Event_Error{Error: &ipc.Error{Message: err.Error()}}
@@ -724,6 +745,46 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
 			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
 		}
+	case *ipc.Request_ChooseOption:
+		r := k.ChooseOption
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if msg, chat, err := a.chooseOption(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+		}
+	case *ipc.Request_ListContacts:
+		if a := d.find(k.ListContacts.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if people, err := a.listContacts(context.Background()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_Contacts{Contacts: &ipc.ContactList{Contacts: people}}
+		}
+	case *ipc.Request_SendContacts:
+		r := k.SendContacts
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if msg, chat, err := a.sendContacts(context.Background(), r.GetChatJid(), r.GetContactJids()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+		}
+	case *ipc.Request_SendLocation:
+		r := k.SendLocation
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if content, err := locationContent(r.GetLatitude(), r.GetLongitude(), r.GetName()); err != nil {
+			fail(err)
+		} else if msg, chat, err := a.send(context.Background(), r.GetChatJid(), content); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+		}
 	case *ipc.Request_SendSticker:
 		r := k.SendSticker
 		if a := d.find(r.GetAccountId()); a == nil {
@@ -774,6 +835,54 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 			fail(errors.New("unknown account"))
 		} else {
 			d.fetchAvatar(a, k.FetchAvatar.GetChatJid())
+			ev.Kind = &ipc.Event_Ack{Ack: &ipc.Ack{}}
+		}
+	case *ipc.Request_VotePoll:
+		r := k.VotePoll
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if changed, err := a.vote(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption(), r.GetChosen()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_PollChanged{PollChanged: changed}
+			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+		}
+	case *ipc.Request_AddPollOption:
+		r := k.AddPollOption
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if changed, err := a.sendPollOption(context.Background(), r.GetChatJid(), r.GetMessageId(), r.GetOption()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_PollChanged{PollChanged: changed}
+			d.broadcastExcept(conn, &ipc.Event{Kind: ev.Kind})
+		}
+	case *ipc.Request_SendPoll:
+		r := k.SendPoll
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if content, err := a.pollContent(r, time.Now()); err != nil {
+			fail(err)
+		} else if msg, chat, err := a.send(context.Background(), r.GetChatJid(), content); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_MessageReceived{MessageReceived: msg}
+			d.broadcast(&ipc.Event{Kind: &ipc.Event_ChatChanged{ChatChanged: chat}})
+		}
+	case *ipc.Request_ListVotes:
+		r := k.ListVotes
+		if a := d.find(r.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else if votes, err := a.listVotes(context.Background(), r.GetChatJid(), r.GetMessageId()); err != nil {
+			fail(err)
+		} else {
+			ev.Kind = &ipc.Event_PollVotes{PollVotes: votes}
+		}
+	case *ipc.Request_FetchMap:
+		if a := d.find(k.FetchMap.GetAccountId()); a == nil {
+			fail(errors.New("unknown account"))
+		} else {
+			d.fetchMap(a, k.FetchMap.GetLatitude(), k.FetchMap.GetLongitude())
 			ev.Kind = &ipc.Event_Ack{Ack: &ipc.Ack{}}
 		}
 	case *ipc.Request_DownloadMedia:

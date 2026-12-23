@@ -6,6 +6,8 @@ use super::*;
 
 /// Most members offered at once.
 const OFFERED: usize = 8;
+/// What the daemon lists as the id of everyone in the group.
+const EVERYONE: &str = "all";
 
 /// The list of members under the composer, and what was picked from it.
 pub(super) struct Mentions {
@@ -129,6 +131,10 @@ impl Window {
         m.list.remove_all();
         for person in &offered {
             let avatar = adw::Avatar::new(28, Some(&person.name), true);
+            if person.jid == EVERYONE {
+                avatar.set_show_initials(false);
+                avatar.set_icon_name(Some("system-users-symbolic"));
+            }
             if !person.avatar_path.is_empty() {
                 show_avatar(&avatar, &person.avatar_path, || true);
             }
@@ -261,5 +267,14 @@ mod tests {
         let (text, ids) = mention_ids("hi @Ana López and @Ana, bye", picked);
         assert_eq!(text, "hi @222 and @111, bye");
         assert_eq!(ids, ["222@lid", "111@lid"]);
+    }
+
+    #[test]
+    fn everyone_is_written_the_same_in_every_language() {
+        let (text, ids) = mention_ids("hola @todos", vec![person("todos", EVERYONE)]);
+        assert_eq!(
+            (text.as_str(), ids),
+            ("hola @all", vec![EVERYONE.to_owned()])
+        );
     }
 }

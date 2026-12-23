@@ -98,6 +98,28 @@ ALTER TABLE wassup_messages ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
 `, `
 -- How many times a message was forwarded, as its sender's phone counts.
 ALTER TABLE wassup_messages ADD COLUMN forwarding_score INTEGER NOT NULL DEFAULT 0;
+`, `
+-- What a business offers under its message, as a serialized ipc.Message with only them.
+ALTER TABLE wassup_messages ADD COLUMN options BLOB;
+`, `
+-- The options each person chose in a poll, as their hashes one after another;
+-- none when they took their vote back.
+CREATE TABLE wassup_poll_votes (
+	chat_jid TEXT NOT NULL,
+	message_id TEXT NOT NULL,
+	sender_jid TEXT NOT NULL,
+	options BLOB NOT NULL,
+	timestamp_ms INTEGER NOT NULL,
+	PRIMARY KEY (chat_jid, message_id, sender_jid)
+);
+`, `
+-- The word that mentions the whole group in a message, without its "@".
+ALTER TABLE wassup_messages ADD COLUMN everyone TEXT NOT NULL DEFAULT '';
+-- Groups whose mentions of everyone are muted on the phone; -1 is forever.
+CREATE TABLE wassup_muted_everyone (
+	jid      TEXT PRIMARY KEY,
+	until_ms INTEGER NOT NULL
+);
 `}
 
 func migrate(ctx context.Context, db *sql.DB) error {
@@ -140,14 +162,6 @@ func messageText(evt *events.Message) string {
 		return "" // TODO: apply edits to the stored message instead of skipping them.
 	}
 	m := evt.Message
-	label := func(kind string, details ...string) string {
-		for _, d := range details {
-			if d != "" {
-				return kind + " " + d
-			}
-		}
-		return kind
-	}
 	switch {
 	case m.GetConversation() != "":
 		return m.GetConversation()
@@ -163,14 +177,8 @@ func messageText(evt *events.Message) string {
 		return "" // Carried as media.
 	case m.GetDocumentMessage() != nil:
 		return m.GetDocumentMessage().GetCaption() // The file is carried as media.
-	case m.GetContactMessage() != nil:
-		return label(tr("[Contact]"), m.GetContactMessage().GetDisplayName())
-	case m.GetLocationMessage() != nil, m.GetLiveLocationMessage() != nil:
-		return tr("[Location]")
-	case m.GetPollCreationMessage() != nil:
-		return label(tr("[Poll]"), m.GetPollCreationMessage().GetName())
-	case m.GetPollCreationMessageV3() != nil:
-		return label(tr("[Poll]"), m.GetPollCreationMessageV3().GetName())
+	case sharedOf(m) != nil:
+		return sharedText(m) // The rest is carried as media.
 	}
 	// Reactions, receipts and protocol messages are not chat messages.
 	return ""
@@ -186,11 +194,29 @@ func (a *account) saveMessage(ctx context.Context, evt *events.Message) (*ipc.Me
 // the user's own, which means the chat was read; one from the history
 // leaves the unread count alone.
 func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bool) (*ipc.Message, *ipc.Chat, error) {
-	text := messageText(evt)
-	media := mediaOf(evt.Message)
 	info := evt.Info
-	if evt.IsEdit || (text == "" && media == nil) || info.Chat == types.StatusBroadcastJID {
+	if evt.IsEdit || info.Chat == types.StatusBroadcastJID {
 		return nil, nil, nil
+	}
+	original := evt.Message
+	content, options := ordinary(original)
+	if content != original {
+		evt = &events.Message{Info: info, Message: content}
+	}
+	text := messageText(evt)
+	media := mediaOf(content)
+	if text == "" && media == nil {
+		if kinds := unknownKinds(original); live && len(kinds) > 0 {
+			a.log.Warn("message not shown", "id", info.ID, "kinds", kinds)
+		}
+		return nil, nil, nil
+	}
+	var optionsBlob []byte
+	if len(options) > 0 {
+		var err error
+		if optionsBlob, err = proto.Marshal(&ipc.Message{Options: options}); err != nil {
+			return nil, nil, err
+		}
 	}
 	quote := quoteOf(evt.Message)
 	var quoteBlob []byte
@@ -226,10 +252,15 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 		Media:       a.ipcMedia(mediaBlob),
 		Quote:       quote,
 		Link:        a.ipcLink(linkBlob),
+		Options:     shownOptions(optionsBlob),
 
 		ForwardingScore: forwardingScoreOf(evt.Message),
 	}
-	msg.Mentions = a.mentionsIn(ctx, text, map[string]string{})
+	if shared := sharedOf(content); shared != nil {
+		a.showShared(ctx, msg, shared)
+	}
+	everyone := everyoneIn(evt.Message, text)
+	msg.Mentions = withEveryone(a.mentionsIn(ctx, text, map[string]string{}), everyone)
 	if quote != nil {
 		// After the blob is made: the database keeps the image's bytes.
 		a.showQuoteThumbnail(quote)
@@ -239,7 +270,7 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 	} else {
 		msg.SenderName = a.contactName(ctx, info.Sender.ToNonAD())
 		if msg.SenderName == "" {
-			msg.SenderName = info.PushName
+			msg.SenderName = ownName(info)
 		}
 	}
 
@@ -286,9 +317,9 @@ func (a *account) storeMessage(ctx context.Context, evt *events.Message, live bo
 	}
 
 	res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO wassup_messages
-		(chat_jid, id, sender_jid, from_me, timestamp_ms, text, status, media, quote, expires_at_ms, link, forwarding_score)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		msg.ChatJid, msg.Id, msg.SenderJid, msg.FromMe, msg.TimestampMs, msg.Text, msg.Status, mediaBlob, quoteBlob, expiresAt, linkBlob, msg.ForwardingScore)
+		(chat_jid, id, sender_jid, from_me, timestamp_ms, text, status, media, quote, expires_at_ms, link, forwarding_score, options, everyone)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		msg.ChatJid, msg.Id, msg.SenderJid, msg.FromMe, msg.TimestampMs, text, msg.Status, mediaBlob, quoteBlob, expiresAt, linkBlob, msg.ForwardingScore, optionsBlob, everyone)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -354,7 +385,11 @@ func (a *account) chatName(ctx context.Context, evt *events.Message) (string, ui
 		return name, 0
 	}
 	if !evt.Info.IsFromMe {
-		return evt.Info.PushName, 0
+		return ownName(evt.Info), 0
+	}
+	// Someone the user wrote to first: their number, which a hidden id lacks.
+	if phone := a.phoneOf(ctx, evt.Info.Chat); evt.Info.Chat.Server == types.HiddenUserServer && phone != "" {
+		return "+" + phone, 0
 	}
 	return "", 0
 }
@@ -411,9 +446,11 @@ func (a *account) named(ctx context.Context, chat *ipc.Chat) *ipc.Chat {
 // lastMessageText previews a message on one line: its text, or for media
 // without a caption what kind it is, as a quote shows it.
 func lastMessageText(text string, media []byte) string {
-	if text == "" && media != nil {
-		var m waE2E.Message
-		if proto.Unmarshal(media, &m) == nil {
+	var m waE2E.Message
+	if media != nil && proto.Unmarshal(media, &m) == nil {
+		if shared := sharedSummary(&m); shared != "" {
+			text = shared
+		} else if text == "" {
 			text = quotedText(&m)
 		}
 	}
@@ -424,27 +461,27 @@ func lastMessageText(text string, media []byte) string {
 // (chat_jid, timestamp_ms, id) index.
 const chatQuery = `SELECT jid, name, is_group, unread_count, last_message_at_ms, avatar_id,
 	EXISTS (SELECT 1 FROM wassup_locked_chats l WHERE l.jid = wassup_chats.jid),
-	m.text, m.from_me, m.sender_jid, m.status, m.media, m.deleted
+	m.text, m.from_me, m.sender_jid, m.status, m.media, m.deleted, m.everyone
 	FROM wassup_chats LEFT JOIN wassup_messages m ON m.chat_jid = wassup_chats.jid AND m.id =
 		(SELECT id FROM wassup_messages WHERE chat_jid = wassup_chats.jid ORDER BY timestamp_ms DESC, id DESC LIMIT 1)`
 
 func (a *account) scanChat(ctx context.Context, row interface{ Scan(...any) error }) (*ipc.Chat, error) {
 	c := &ipc.Chat{AccountId: a.id}
 	var avatarID string
-	var text, sender sql.NullString
+	var text, sender, everyone sql.NullString
 	var fromMe sql.NullBool
 	var status sql.NullInt32
 	var media []byte
 	var deleted sql.NullBool
 	if err := row.Scan(&c.Jid, &c.Name, &c.IsGroup, &c.UnreadCount, &c.LastMessageAtMs, &avatarID, &c.Locked,
-		&text, &fromMe, &sender, &status, &media, &deleted); err != nil {
+		&text, &fromMe, &sender, &status, &media, &deleted, &everyone); err != nil {
 		return nil, err
 	}
 	if jid, err := types.ParseJID(c.Jid); err == nil {
 		c.IsChannel = isChannel(jid)
 	}
 	if text.Valid {
-		c.LastMessage = a.namedMentions(ctx, lastMessageText(text.String, media))
+		c.LastMessage = a.namedMentions(ctx, lastMessageText(text.String, media), everyone.String)
 		if deleted.Bool {
 			c.LastMessage = tr("This message was deleted")
 		}
@@ -489,13 +526,13 @@ func (a *account) listMessages(ctx context.Context, chatJID, beforeID, fromID st
 	limit = min(limit, maxPageSize)
 	if fromID != "" {
 		return a.queryMessages(ctx, chatJID, `
-			SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score FROM wassup_messages
+			SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options, everyone FROM wassup_messages
 			WHERE chat_jid = ?1 AND (timestamp_ms, id) >=
 				(SELECT timestamp_ms, id FROM wassup_messages WHERE chat_jid = ?1 AND id = ?2)
 			ORDER BY timestamp_ms DESC, id DESC LIMIT ?3`, chatJID, fromID, maxFromCount)
 	}
 	return a.queryMessages(ctx, chatJID, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options, everyone FROM wassup_messages
 		WHERE chat_jid = ?1 AND (?2 = '' OR (timestamp_ms, id) <
 			(SELECT timestamp_ms, id FROM wassup_messages WHERE chat_jid = ?1 AND id = ?2))
 		ORDER BY timestamp_ms DESC, id DESC LIMIT ?3`, chatJID, beforeID, limit)
@@ -526,7 +563,7 @@ func (a *account) searchMessages(ctx context.Context, chatJID, query string) ([]
 		return nil, err
 	}
 	return a.queryMessages(ctx, chatJID, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options, everyone FROM wassup_messages
 		WHERE chat_jid = ? AND id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)
 		ORDER BY timestamp_ms DESC, id DESC`, append([]any{chatJID}, ids...)...)
 }
@@ -541,7 +578,7 @@ func searchFold(text string) string {
 }
 
 // queryMessages reads full messages of a chat from a query that selects
-// id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted and forwarding_score.
+// id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options and everyone.
 func (a *account) queryMessages(ctx context.Context, chatJID, query string, args ...any) ([]*ipc.Message, error) {
 	rows, err := a.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -554,14 +591,22 @@ func (a *account) queryMessages(ctx context.Context, chatJID, query string, args
 	for rows.Next() {
 		m := &ipc.Message{AccountId: a.id, ChatJid: chatJID}
 		var mediaBlob, quoteBlob []byte
-		var linkBlob []byte
-		if err := rows.Scan(&m.Id, &m.SenderJid, &m.FromMe, &m.TimestampMs, &m.Text, &m.Status, &mediaBlob, &quoteBlob, &linkBlob, &m.Edited, &m.Deleted, &m.ForwardingScore); err != nil {
+		var linkBlob, optionsBlob []byte
+		var everyone string
+		if err := rows.Scan(&m.Id, &m.SenderJid, &m.FromMe, &m.TimestampMs, &m.Text, &m.Status, &mediaBlob, &quoteBlob, &linkBlob, &m.Edited, &m.Deleted, &m.ForwardingScore, &optionsBlob, &everyone); err != nil {
 			return nil, err
 		}
 		m.Media = a.ipcMedia(mediaBlob)
 		m.Link = a.ipcLink(linkBlob)
+		m.Options = shownOptions(optionsBlob)
+		if m.Media == nil && mediaBlob != nil {
+			var shared waE2E.Message
+			if proto.Unmarshal(mediaBlob, &shared) == nil {
+				a.showShared(ctx, m, &shared)
+			}
+		}
 		m.Quote = a.quoteFromBlob(ctx, quoteBlob)
-		m.Mentions = a.mentionsIn(ctx, m.Text, mentionNames)
+		m.Mentions = withEveryone(a.mentionsIn(ctx, m.Text, mentionNames), everyone)
 		if !m.FromMe {
 			name, ok := names[m.SenderJid]
 			if !ok {
@@ -604,16 +649,11 @@ func (a *account) sendText(ctx context.Context, chat, text, replyTo string, ment
 	if a.linkPreviews.Load() {
 		content = withLinkPreview(ctx, text)
 	}
-	mentioned = mentionedIn(text, mentioned)
-	if reply != nil || len(mentioned) > 0 {
+	if reply = mentionContext(reply, text, mentioned); reply != nil {
 		// Replies and mentions need the extended form, which carries their context.
 		if content.ExtendedTextMessage == nil {
 			content = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(text)}}
 		}
-		if reply == nil {
-			reply = &waE2E.ContextInfo{}
-		}
-		reply.MentionedJID = mentioned
 		content.ExtendedTextMessage.ContextInfo = reply
 	}
 	return a.send(ctx, chat, content)
@@ -656,7 +696,7 @@ func (a *account) send(ctx context.Context, chat string, content *waE2E.Message)
 	if timer := a.disappearing(ctx, chat); timer > 0 {
 		content = withExpiration(content, timer)
 	}
-	resp, err := a.client.SendMessage(ctx, to, content)
+	resp, err := a.client.SendMessage(ctx, to, onWire(content))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -676,6 +716,15 @@ func (a *account) send(ctx context.Context, chat string, content *waE2E.Message)
 		},
 		Message: content,
 	})
+}
+
+// onWire is a message as WhatsApp sends it: a sticker with sound goes inside
+// another message, so an app that does not know them can tell.
+func onWire(m *waE2E.Message) *waE2E.Message {
+	if soundOf(m) == nil {
+		return m
+	}
+	return &waE2E.Message{AudioStickerMessage: &waE2E.FutureProofMessage{Message: m}}
 }
 
 // markRead clears a chat's unread count and, when connected, tells the

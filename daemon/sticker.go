@@ -57,7 +57,7 @@ func (a *account) listStickers(ctx context.Context) ([]*ipc.Sticker, error) {
 		}
 		seen[key] = true
 		media := a.ipcMedia(blob)
-		stickers = append(stickers, &ipc.Sticker{ChatJid: chat, MessageId: id, Path: media.GetPath()})
+		stickers = append(stickers, &ipc.Sticker{ChatJid: chat, MessageId: id, Path: media.GetPath(), Sound: media.GetSoundPath() != ""})
 	}
 	return stickers, rows.Err()
 }
@@ -109,10 +109,19 @@ func favoriteAction(s *waE2E.StickerMessage, favorite bool) (string, *waSyncActi
 	if len(s.GetFileSHA256()) != sha256.Size {
 		return "", nil, errors.New("the sticker has no file hash")
 	}
+	var sound *waSyncAction.StickerAudio
+	if au := s.GetAudioMessage(); au != nil {
+		sound = &waSyncAction.StickerAudio{
+			URL: au.URL, Mimetype: au.Mimetype, FileSHA256: au.FileSHA256, FileLength: au.FileLength, Seconds: au.Seconds,
+			MediaKey: au.MediaKey, FileEncSHA256: au.FileEncSHA256, DirectPath: au.DirectPath,
+			MediaKeyTimestamp: au.MediaKeyTimestamp, Waveform: au.Waveform,
+		}
+	}
 	return base64.StdEncoding.EncodeToString(s.GetFileSHA256()), &waSyncAction.StickerAction{
 		URL: s.URL, FileEncSHA256: s.FileEncSHA256, MediaKey: s.MediaKey, Mimetype: s.Mimetype,
 		Height: s.Height, Width: s.Width, DirectPath: s.DirectPath, FileLength: s.FileLength,
 		IsFavorite: proto.Bool(favorite), IsLottie: proto.Bool(false), DeviceIDHint: proto.Uint32(0),
+		Audio: sound,
 	}, nil
 }
 
@@ -150,8 +159,8 @@ func (a *account) isFavorite(ctx context.Context, fileHash []byte) bool {
 	return err == nil
 }
 
-// onAppState keeps favorite stickers and chat locks in step with the
-// phone. It returns a chat whose lock changed, for the UIs.
+// onAppState keeps favorite stickers, chat locks and muted mentions of everyone
+// in step with the phone. It returns a chat whose lock changed, for the UIs.
 func (a *account) onAppState(ctx context.Context, index []string, value *waSyncAction.SyncActionValue) *ipc.Chat {
 	if len(index) == 0 {
 		return nil
@@ -167,6 +176,12 @@ func (a *account) onAppState(ctx context.Context, index []string, value *waSyncA
 				a.log.Warn("chat lock", "err", err)
 			}
 			return a.chatInfo(ctx, index[1])
+		}
+	case appstate.IndexMute:
+		if len(index) > 1 {
+			if err := a.setEveryoneMuted(ctx, index[1], value.GetMuteAction().GetMuteEveryoneMentionEndTimestamp()); err != nil {
+				a.log.Warn("mute mentions of everyone", "err", err)
+			}
 		}
 	case appstate.IndexSettingChatLock:
 		if err := a.saveLockSettings(ctx, value.GetChatLockSettings()); err != nil {
@@ -271,7 +286,9 @@ func (a *account) listFavorites(ctx context.Context, seen map[string]bool) ([]*i
 		if err := rows.Scan(&id, &blob, &hash, &gone); err != nil {
 			return nil, err
 		}
-		s := &ipc.Sticker{FavoriteId: id}
+		var action waSyncAction.StickerAction
+		known := proto.Unmarshal(blob, &action) == nil
+		s := &ipc.Sticker{FavoriteId: id, Sound: action.GetAudio() != nil}
 		hash, _ = favoriteHash(id) // Rows saved before the hash was stored lack it.
 		if hash != nil {
 			seen[hex.EncodeToString(hash)] = true
@@ -287,8 +304,7 @@ func (a *account) listFavorites(ctx context.Context, seen map[string]bool) ([]*i
 		if s.Path == "" {
 			// Not downloaded yet, or the download failed: try again now
 			// that the user wants it.
-			var action waSyncAction.StickerAction
-			if proto.Unmarshal(blob, &action) == nil {
+			if known {
 				a.fetchFavorite(id, &action)
 			}
 		}
@@ -320,13 +336,21 @@ func (a *account) favoriteSticker(ctx context.Context, id string) (*waE2E.Sticke
 		}
 		return nil, errors.New("this favorite can only be sent from the phone")
 	}
-	return &waE2E.StickerMessage{
+	sticker := &waE2E.StickerMessage{
 		URL: proto.String(action.GetURL()), DirectPath: proto.String(action.GetDirectPath()),
 		MediaKey: action.GetMediaKey(), Mimetype: proto.String(action.GetMimetype()),
 		FileEncSHA256: action.GetFileEncSHA256(), FileSHA256: hash, FileLength: proto.Uint64(action.GetFileLength()),
 		Width: proto.Uint32(action.GetWidth()), Height: proto.Uint32(action.GetHeight()),
 		StickerSentTS: proto.Int64(time.Now().UnixMilli()),
-	}, nil
+	}
+	if au := action.GetAudio(); au != nil {
+		sticker.Audio = &waE2E.StickerMessage_AudioMessage{AudioMessage: &waE2E.AudioMessage{
+			URL: au.URL, Mimetype: au.Mimetype, FileSHA256: au.FileSHA256, FileLength: au.FileLength, Seconds: au.Seconds,
+			MediaKey: au.MediaKey, FileEncSHA256: au.FileEncSHA256, DirectPath: au.DirectPath,
+			MediaKeyTimestamp: au.MediaKeyTimestamp, Waveform: au.Waveform,
+		}}
+	}
+	return sticker, nil
 }
 
 // writeAtomic writes data next to dest and renames it into place.

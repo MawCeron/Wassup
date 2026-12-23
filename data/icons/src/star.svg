@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
   <title>Star</title>
-  <path d="M8.00 2.30 L9.65 6.33 L13.99 6.65 L10.66 9.47 L11.70 13.70 L8.00 11.40 L4.30 13.70 L5.34 9.47 L2.01 6.65 L6.35 6.33Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M8.00 2.35 L9.70 6.10 L13.80 6.56 L10.76 9.35 L11.59 13.39 L8.00 11.35 L4.41 13.39 L5.24 9.35 L2.20 6.56 L6.30 6.10Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
 </svg>

@@ -13,21 +13,30 @@ use crate::ipc::{self, event, request};
 mod animation;
 mod audio;
 mod background;
+mod clip;
 mod download;
 mod editor;
 mod forward;
 mod frame;
 mod gif;
 mod gifs;
+mod location;
 mod mention;
+mod options;
+mod polls;
 mod preview;
 mod qr;
 mod reply;
 mod rows;
 mod search;
+mod shared;
+mod shortcuts;
+mod sound;
+mod soundbar;
 mod state;
 mod stickers;
 mod third_party;
+mod trim;
 mod viewer;
 mod voice;
 mod waveform;
@@ -36,12 +45,18 @@ use audio::*;
 use background::*;
 use download::*;
 use mention::*;
+use options::*;
+use polls::*;
 use qr::*;
 use reply::*;
 use rows::*;
 use search::*;
+use shared::*;
+use sound::*;
+use soundbar::*;
 use state::*;
 use stickers::*;
+use trim::*;
 use viewer::*;
 use voice::*;
 use waveform::*;
@@ -74,14 +89,39 @@ const CSS: &str = "
 .unread-pill { font-size: 0.8em; font-weight: bold; min-width: 12px; padding: 1px 6px; border-radius: 999px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
 /* Opaque, with a ring of the backdrop, as they overlap the bubble's edge. */
 .reactions { font-size: 0.9em; padding: 2px 8px; border-radius: 999px; background: var(--popover-bg-color); box-shadow: 0 0 0 2px var(--view-bg-color); }
+/* They overlap the bubble's padding, not its time. Stickers have no padding. */
+.reactions-room { min-height: 19px; }
+.bubble.sticker + .reactions-room { min-height: 25px; }
 .reactions.mine { background: color-mix(in srgb, var(--accent-bg-color) 25%, var(--popover-bg-color)); }
 .day-separator { font-size: 0.85em; font-weight: bold; padding: 4px 12px; border-radius: 8px; background: var(--popover-bg-color); box-shadow: 0 1px 2px alpha(black, 0.1); }
 .reaction-mine { background: color-mix(in srgb, var(--accent-bg-color) 30%, transparent); }
 .link-card { padding: 6px; border-radius: 8px; background: alpha(currentColor, 0.06); }
+.option-label { color: var(--accent-color); font-weight: bold; }
+/* Up to the edges of the bubble, over its padding. */
+.bubble-actions { margin: 6px -10px -6px -10px; }
+.bubble-action { border-radius: 0; padding: 8px 12px; border-top: 1px solid alpha(var(--window-fg-color), 0.12); }
+.bubble-actions > box > .bubble-action:not(:first-child) { border-left: 1px solid alpha(var(--window-fg-color), 0.12); }
+.poll-option { padding: 4px 6px; margin: 0 -6px; font-weight: normal; }
+.poll-option.right .poll-text { color: var(--success-color); }
+.poll-option.right progress { background: var(--success-bg-color); }
+.poll-option.wrong .poll-text { color: var(--error-color); }
+.poll-option.wrong progress { background: var(--error-bg-color); }
+.place, .place-map { padding: 0; font-weight: normal; }
+/* Up to the edges of the bubble, over its padding. */
+.place-map { margin: 0 -10px; border-radius: 0; }
+.map-first > .place-map { margin-top: -6px; }
+.map-only > .place-map { margin-bottom: -6px; }
+.under-map { padding: 0 10px; }
+.map { background: alpha(currentColor, 0.08); }
+.dark .map { filter: invert(0.88) hue-rotate(180deg); }
+.map-note { background: alpha(var(--card-bg-color), 0.75); color: var(--window-fg-color); border-radius: 6px; padding: 1px 6px; margin: 6px; }
+.dark .map-note { background: alpha(black, 0.55); }
 .link-thumb { border-radius: 6px; }
 .video-badge { border-radius: 999px; padding: 10px; }
 .kind-dot { background: @accent_bg_color; border-radius: 999px; min-width: 9px; min-height: 9px; }
 .video-length { border-radius: 6px; padding: 1px 6px; }
+.sound-mark { border-radius: 999px; padding: 4px; margin: 2px; }
+.sound-button { min-width: 30px; min-height: 30px; padding: 0; margin: 4px; }
 .gif-badge { border-radius: 999px; padding: 12px 8px; }
 .preview-thumb { padding: 0; border-radius: 6px; }
 .preview-thumb.chosen { outline: 2px solid @accent_bg_color; }
@@ -92,7 +132,7 @@ const CSS: &str = "
 .link-step { font-size: 1.15em; }
 .bubble.mine { background: color-mix(in srgb, var(--accent-bg-color) 35%, var(--card-bg-color)); }
 /* After .mine, which has the same weight: own stickers have no bubble either. */
-.bubble.sticker { background: none; padding: 0; }
+.bubble.sticker { background: none; padding: 0; border-radius: 0; }
 /* A message of one emoji, shown large like a sticker. */
 .big-emoji { font-size: 48px; }
 .composer { padding: 8px 10px; border-radius: 10px; background: var(--card-bg-color); outline: 0 solid transparent; outline-offset: -2px; }
@@ -143,6 +183,8 @@ struct RowWidgets {
     /// The circle over a GIF that rests.
     gif_badge: glib::WeakRef<gtk::Label>,
     audio: glib::WeakRef<gtk::Box>,
+    /// The button over a sticker that plays its sound.
+    sound: glib::WeakRef<gtk::Button>,
     reactions: glib::WeakRef<gtk::Label>,
 }
 
@@ -193,7 +235,7 @@ pub struct Window {
     failed_stickers: RefCell<std::collections::HashSet<String>>,
     gif_grid: gtk::FlowBox,
     /// Stickers made here, deleted once the daemon has them, by request id.
-    sticker_files: RefCell<std::collections::HashMap<u64, std::path::PathBuf>>,
+    sticker_files: RefCell<std::collections::HashMap<u64, Vec<std::path::PathBuf>>>,
     /// Picker pictures waiting for their sticker's download, by message id.
     sticker_pictures: RefCell<std::collections::HashMap<String, glib::WeakRef<gtk::Picture>>>,
     window: adw::ApplicationWindow,
@@ -225,6 +267,14 @@ pub struct Window {
     viewer: Rc<Viewer>,
     /// The chat background chosen in Preferences; see BACKGROUNDS.
     chat_background: RefCell<String>,
+    /// Places open in Google Maps instead of OpenStreetMap.
+    google_maps: Cell<bool>,
+    /// Places show a map.
+    maps: Cell<bool>,
+    /// Points whose map was asked for on this connection.
+    maps_requested: RefCell<std::collections::HashSet<String>>,
+    /// The pictures in the list of a poll's votes, by person.
+    vote_faces: RefCell<Vec<(String, glib::WeakRef<adw::Avatar>)>>,
     background_css: gtk::CssProvider,
     search: MessageSearch,
     reply: ReplyBar,
@@ -268,6 +318,8 @@ pub struct Window {
     unlock_request: Cell<u64>,
     /// Id of the ForwardMessage request awaiting its reply, or 0.
     forward_request: Cell<u64>,
+    /// The request for the address book, and the chat to share people in.
+    contacts_request: RefCell<Option<(u64, String)>>,
     /// Locked chat to open once the secret code is accepted, as when its
     /// notification is clicked.
     unlock_open: RefCell<Option<String>>,
@@ -417,7 +469,7 @@ impl Window {
         menu.append(Some(&gettext("_About Wassup")), Some("win.about"));
         sidebar_header.pack_end(
             &gtk::MenuButton::builder()
-                .icon_name("open-menu-symbolic")
+                .icon_name("wassup-menu-symbolic")
                 .tooltip_text(gettext("Main Menu"))
                 .primary(true)
                 .menu_model(&menu)
@@ -431,6 +483,7 @@ impl Window {
             .margin_end(6)
             .margin_bottom(6)
             .build();
+        own_search_icon(&chat_search);
         let chat_kinds = adw::ToggleGroup::builder()
             .homogeneous(true)
             .margin_start(6)
@@ -544,29 +597,29 @@ impl Window {
             .margin_end(12)
             .build();
         // Attach menu: photos and videos go as such, documents as files.
-        let attach_media = gtk::Button::builder()
-            .child(
-                &adw::ButtonContent::builder()
-                    .icon_name("wassup-media-symbolic")
-                    .label(gettext("Photos & Videos"))
-                    .halign(gtk::Align::Start)
-                    .build(),
-            )
-            .css_classes(["flat"])
-            .build();
-        let attach_document = gtk::Button::builder()
-            .child(
-                &adw::ButtonContent::builder()
-                    .icon_name("wassup-document-symbolic")
-                    .label(gettext("Document"))
-                    .halign(gtk::Align::Start)
-                    .build(),
-            )
-            .css_classes(["flat"])
-            .build();
+        let attach_item = |icon: &str, label: String| {
+            gtk::Button::builder()
+                .child(
+                    &adw::ButtonContent::builder()
+                        .icon_name(icon)
+                        .label(label)
+                        .halign(gtk::Align::Start)
+                        .build(),
+                )
+                .css_classes(["flat"])
+                .build()
+        };
+        let attach_media = attach_item("wassup-media-symbolic", gettext("Photos & Videos"));
+        let attach_document = attach_item("wassup-document-symbolic", gettext("Document"));
+        let attach_contact = attach_item("wassup-contact-symbolic", gettext("Contact"));
+        let attach_location = attach_item("wassup-location-symbolic", gettext("Location"));
+        let attach_poll = attach_item("wassup-poll-symbolic", gettext("Poll"));
         let attach_items = gtk::Box::new(gtk::Orientation::Vertical, 2);
         attach_items.append(&attach_media);
         attach_items.append(&attach_document);
+        attach_items.append(&attach_contact);
+        attach_items.append(&attach_location);
+        attach_items.append(&attach_poll);
         let attach_popover = gtk::Popover::builder().child(&attach_items).build();
         let attach = gtk::MenuButton::builder()
             .icon_name("wassup-attach-symbolic")
@@ -873,6 +926,7 @@ impl Window {
             shown_chats,
             unlock_request: Cell::new(0),
             forward_request: Cell::new(0),
+            contacts_request: RefCell::default(),
             unlock_open: RefCell::new(None),
             settings_request: Cell::new(0),
             chats_loaded: Cell::new(false),
@@ -882,6 +936,10 @@ impl Window {
             page,
             viewer,
             chat_background: RefCell::default(),
+            google_maps: Cell::new(false),
+            maps: Cell::new(false),
+            maps_requested: RefCell::default(),
+            vote_faces: RefCell::default(),
             background_css,
             search,
             reply,
@@ -1235,6 +1293,36 @@ impl Window {
                 }
             ));
         }
+        attach_contact.connect_clicked(glib::clone!(
+            #[weak]
+            ui,
+            #[weak]
+            attach_popover,
+            move |_| {
+                attach_popover.popdown();
+                ui.ask_contacts();
+            }
+        ));
+        attach_location.connect_clicked(glib::clone!(
+            #[weak]
+            ui,
+            #[weak]
+            attach_popover,
+            move |_| {
+                attach_popover.popdown();
+                ui.ask_location();
+            }
+        ));
+        attach_poll.connect_clicked(glib::clone!(
+            #[weak]
+            ui,
+            #[weak]
+            attach_popover,
+            move |_| {
+                attach_popover.popdown();
+                ui.ask_poll();
+            }
+        ));
         owner.set(Rc::downgrade(&ui)).ok();
         // Stickers made by a previous run that never reached the daemon.
         if let Ok(entries) = std::fs::read_dir(outgoing_dir()) {
@@ -1384,6 +1472,7 @@ impl Window {
         self.chats_loaded.set(false);
         self.media_requested.borrow_mut().clear();
         self.avatar_requested.borrow_mut().clear();
+        self.maps_requested.borrow_mut().clear();
         // The daemon forgets the active chat of a closed connection.
         self.reported_active.replace("/".to_owned());
         if !self.ever_connected.get() {
@@ -1491,7 +1580,8 @@ impl Window {
         if let Some(toast) = self.uploads.borrow_mut().remove(&event.request_id) {
             toast.dismiss();
         }
-        if let Some(file) = self.sticker_files.borrow_mut().remove(&event.request_id) {
+        let made = self.sticker_files.borrow_mut().remove(&event.request_id);
+        for file in made.into_iter().flatten() {
             std::fs::remove_file(file).ok();
         }
         let pending = self.sending.borrow_mut().remove(&event.request_id);
@@ -1506,6 +1596,11 @@ impl Window {
             {
                 buffer.set_text(&text);
             }
+        }
+        if let Some(event::Kind::MessageReceived(msg)) = &event.kind
+            && event.request_id != 0
+        {
+            self.follow_new_chat(msg);
         }
         match event.kind {
             Some(event::Kind::Error(e)) => self.toast(&e.message),
@@ -1566,10 +1661,23 @@ impl Window {
             Some(event::Kind::MessagesExpired(gone)) => self.remove_expired(gone),
             Some(event::Kind::Stickers(list)) => self.show_stickers(list.stickers),
             Some(event::Kind::Gifs(list)) => self.show_gifs(list.gifs),
+            Some(event::Kind::Contacts(list)) => {
+                self.show_contacts(event.request_id, list.contacts)
+            }
+            Some(event::Kind::PersonAvatar(person)) if self.is_current(&person.account_id) => {
+                self.show_person_avatar(&person.jid, &person.avatar_path)
+            }
+            Some(event::Kind::MapReady(map)) if self.is_current(&map.account_id) => {
+                self.show_map(&map)
+            }
             Some(event::Kind::Participants(list)) => self.participants_arrived(list),
             Some(event::Kind::ReactionsChanged(changed)) => self.reactions_changed(changed),
+            Some(event::Kind::PollChanged(changed)) => self.poll_changed(&changed),
+            Some(event::Kind::PollVotes(votes)) => self.show_votes(&votes),
             Some(event::Kind::HistoryAdded(added)) => self.history_added(added),
             Some(event::Kind::Settings(settings)) => {
+                self.google_maps.set(settings.google_maps);
+                self.set_maps(settings.maps);
                 if *self.chat_background.borrow() != settings.chat_background {
                     self.chat_background
                         .replace(settings.chat_background.clone());
@@ -1775,6 +1883,20 @@ impl Window {
             .title(gettext("Messages"))
             .build();
         messages_group.add(&link_previews);
+        let show_maps = adw::SwitchRow::builder()
+            .title(gettext("Show Maps"))
+            .subtitle(gettext(
+                "Locations show a map. Wassup gets it from OpenStreetMap, which then knows the area.",
+            ))
+            .active(settings.maps)
+            .build();
+        messages_group.add(&show_maps);
+        let maps = adw::ComboRow::builder()
+            .title(gettext("Open Maps With"))
+            .model(&gtk::StringList::new(&["OpenStreetMap", "Google Maps"]))
+            .selected(settings.google_maps.into())
+            .build();
+        messages_group.add(&maps);
         let cache = adw::SpinRow::builder()
             .title(gettext("Media Cache Size"))
             .subtitle(gettext("Downloaded photos, stickers, documents and audio, in MB. The oldest are deleted first."))
@@ -1875,6 +1997,10 @@ impl Window {
             link_previews,
             #[weak]
             background,
+            #[weak]
+            maps,
+            #[weak]
+            show_maps,
             move || {
                 ui.send(request::Kind::SetSettings(ipc::SetSettings {
                     settings: Some(ipc::Settings {
@@ -1885,11 +2011,13 @@ impl Window {
                         tray_icon: tray_icon.is_active(),
                         link_previews: link_previews.is_active(),
                         chat_background: BACKGROUNDS[background.selected() as usize].to_owned(),
+                        google_maps: maps.selected() == 1,
+                        maps: show_maps.is_active(),
                     }),
                 }));
             }
         ));
-        for row in [&hide_content, &gpu, &tray_icon, &link_previews] {
+        for row in [&hide_content, &gpu, &tray_icon, &link_previews, &show_maps] {
             let save = save.clone();
             row.connect_active_notify(move |_| save());
         }
@@ -1897,10 +2025,10 @@ impl Window {
             let save = save.clone();
             move |_| save()
         });
-        language.connect_selected_notify({
+        for row in [&language, &maps] {
             let save = save.clone();
-            move |_| save()
-        });
+            row.connect_selected_notify(move |_| save());
+        }
         // A picture is saved once chosen; cancelling goes back to the choice
         // before. Going back saves nothing new, as it is already saved.
         let saved_background = Rc::new(Cell::new(background.selected()));
@@ -1980,51 +2108,13 @@ impl Window {
         dialog.present(Some(&self.window));
     }
 
-    fn show_shortcuts(&self) {
-        let section = |title: Option<String>, items: &[(String, &str)]| {
-            let section = adw::ShortcutsSection::new(title.as_deref());
-            for (title, accel) in items {
-                section.add(adw::ShortcutsItem::new(title, accel));
-            }
-            section
-        };
-        let dialog = adw::ShortcutsDialog::new();
-        dialog.add(section(
-            Some(gettext("Chats")),
-            &[
-                (gettext("Search chats"), "<Control>f"),
-                (gettext("Search messages"), "<Control><Shift>f"),
-                (gettext("Open the next or previous chat"), "Up Down"),
-                (gettext("Write in the open chat"), "Return"),
-                (gettext("Back to the chat list"), "Escape"),
-            ],
-        ));
-        dialog.add(section(
-            Some(gettext("Writing")),
-            &[
-                (gettext("Send the message"), "Return"),
-                (gettext("New line"), "<Shift>Return"),
-            ],
-        ));
-        dialog.add(section(
-            Some(gettext("General")),
-            &[
-                (gettext("Preferences"), "<Control>comma"),
-                (gettext("Keyboard shortcuts"), "<Control>question"),
-                (gettext("Close the window"), "<Control>w"),
-                (gettext("Quit and stop notifications"), "<Control>q"),
-            ],
-        ));
-        dialog.present(Some(&self.window));
-    }
-
     fn show_about(&self) {
         let about = adw::AboutDialog::builder()
             .application_name("Wassup")
             .application_icon("io.github.MawCeron.Wassup")
             .developer_name("Mauricio Cerón Medina")
             .version(env!("CARGO_PKG_VERSION"))
-            .website("https://github.com/MawCeron/Wassup")
+            .website("https://mawceron.dev/wassup")
             .issue_url("https://github.com/MawCeron/Wassup/issues")
             .license_type(gtk::License::Gpl30)
             .copyright("© 2026 Mauricio Cerón Medina")
@@ -2192,19 +2282,22 @@ impl Window {
         }
     }
 
-    /// Asks the daemon for a chat's picture, once per connection.
-    fn request_avatar(&self, chat: &ipc::Chat) {
-        if !self.avatar_requested.borrow_mut().insert(chat.jid.clone()) {
+    /// Asks the daemon for the picture of a chat or a person, once per connection.
+    fn request_avatar(&self, account_id: &str, jid: &str) {
+        if !self.avatar_requested.borrow_mut().insert(jid.to_owned()) {
             return;
         }
         self.send(request::Kind::FetchAvatar(ipc::FetchAvatar {
-            account_id: chat.account_id.clone(),
-            chat_jid: chat.jid.clone(),
+            account_id: account_id.to_owned(),
+            chat_jid: jid.to_owned(),
         }));
     }
 
     /// Moves or inserts a chat, keeping the list newest first.
     fn upsert_chat(&self, chat: ipc::Chat) {
+        if !chat.avatar_path.is_empty() {
+            self.show_person_avatar(&chat.jid, &chat.avatar_path);
+        }
         let is_open = self.current_chat.borrow().as_deref() == Some(chat.jid.as_str());
         if is_open && chat.locked && !self.restricted.get() {
             self.close_chat(); // Locked on the phone while on screen.
@@ -2277,6 +2370,7 @@ impl Window {
         self.content_stack.set_visible_child_name("messages");
         self.bottom_bars.set_visible(true);
         self.messages.remove_all();
+        crate::memory::give_back();
         self.load_messages(String::new());
         if chat.unread_count > 0 {
             self.mark_read();
@@ -2328,6 +2422,7 @@ impl Window {
             path: file.path.to_owned(),
             caption: caption.clone(),
             as_sticker: false,
+            sound_path: String::new(),
             as_document: file.as_document,
             voice_note: file.voice_note,
             as_gif: file.as_gif,
@@ -2346,6 +2441,8 @@ impl Window {
             // TRANSLATORS: {} is a file name.
             .title(if file.voice_note {
                 gettext("Sending voice message…")
+            } else if file.as_gif {
+                gettext("Sending GIF…")
             } else {
                 gettext("Sending {}…").replace("{}", &name)
             })
@@ -2606,9 +2703,10 @@ impl Window {
         self.photo_ready(&ready);
         let open = self.open_when_ready.borrow_mut().remove(&ready.message_id);
         let save = self.save_when_ready.borrow_mut().remove(&ready.message_id);
+        let play = self.play_when_ready.borrow_mut().remove(&ready.message_id);
         if !ready.error.is_empty() {
             eprintln!("wassup: couldn't download media: {}", ready.error);
-            if open || save.is_some() {
+            if open || play || save.is_some() {
                 self.toast(&gettext("Couldn't download the file"));
             }
             return;
@@ -2619,8 +2717,8 @@ impl Window {
         if let Some(name) = save {
             self.ask_save(&ready.path, &name);
         }
-        if self.play_when_ready.borrow_mut().remove(&ready.message_id) {
-            self.start_audio(&ready.message_id, &ready.path);
+        if play {
+            self.play_ready(&ready);
         }
         for pos in 0..self.messages.n_items() {
             let Some(item) = self

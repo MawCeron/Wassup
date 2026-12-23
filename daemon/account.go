@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -38,6 +39,10 @@ type account struct {
 	mediaCacheMB atomic.Int32
 	// Whether sent links get a preview of the page.
 	linkPreviews atomic.Bool
+	maps         atomic.Bool
+	// One change to a poll at a time: a vote says all the options chosen, and
+	// a new option rewrites the poll.
+	polls sync.Mutex
 	// Texts to send, one after another, so a slow link preview does not
 	// let a later message overtake it.
 	sends     chan func()
@@ -50,7 +55,7 @@ type account struct {
 
 // version is the release, matching ui/Cargo.toml; the phone shows it for
 // devices linked from now on.
-var version = [3]uint32{0, 1, 0}
+var version = [3]uint32{0, 3, 0}
 
 func init() {
 	// Shown under Linked devices on the phone. WhatsApp offers no custom
@@ -158,6 +163,29 @@ func (a *account) info() *ipc.Account {
 	return info
 }
 
+// loggedOut leaves the account ready to be linked again after the phone removed
+// it. The UI asks for a QR code as soon as it knows, while whatsmeow announces
+// it before the session is deleted and the connection closed.
+func (a *account) loggedOut() {
+	a.client.Disconnect()
+	for range 50 {
+		time.Sleep(100 * time.Millisecond)
+		if a.client.Store.Deleted {
+			break
+		}
+	}
+	a.renewSession()
+}
+
+// renewSession replaces the session that whatsmeow deletes when the phone
+// removes Wassup from its linked devices, as a deleted one cannot be linked. It
+// is changed in place because other parts of the client point to it.
+func (a *account) renewSession() {
+	if a.client.Store.Deleted {
+		*a.client.Store = *sqlstore.NewWithDB(a.db, "sqlite3", waLogger{a.log}.Sub("store")).NewDevice()
+	}
+}
+
 // link connects an unlinked account and pushes QR codes until it is
 // scanned or linking fails. Success is reported by the Connected event.
 func (d *daemon) link(a *account) error {
@@ -167,6 +195,7 @@ func (d *daemon) link(a *account) error {
 	if a.client.IsConnected() {
 		return errors.New("account is already linking")
 	}
+	a.renewSession()
 	ctx, cancel := context.WithCancel(context.Background())
 	qr, err := a.client.GetQRChannel(ctx)
 	if err != nil {

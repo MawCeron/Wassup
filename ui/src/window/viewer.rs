@@ -61,13 +61,13 @@ impl Viewer {
                 .build()
         };
         let prev = button(
-            "go-previous-symbolic",
+            "wassup-previous-symbolic",
             gettext("Previous Photo"),
             gtk::Align::Start,
             gtk::Align::Center,
         );
         let next = button(
-            "go-next-symbolic",
+            "wassup-next-symbolic",
             gettext("Next Photo"),
             gtk::Align::End,
             gtk::Align::Center,

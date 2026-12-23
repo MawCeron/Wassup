@@ -73,7 +73,7 @@ pub(super) fn chat_row_factory(owner: Owner) -> gtk::SignalListItemFactory {
         avatar_placeholder(&avatar, &chat);
         if chat.avatar_path.is_empty() {
             if let Some(ui) = owner.get().and_then(std::rc::Weak::upgrade) {
-                ui.request_avatar(&chat);
+                ui.request_avatar(&chat.account_id, &chat.jid);
             }
         } else {
             let (list_item, jid) = (item.downgrade(), chat.jid.clone());
@@ -195,7 +195,6 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         // Buttons, so photos and documents also open from the keyboard.
         let media_button = gtk::Button::builder()
             .child(&media_overlay)
-            .halign(gtk::Align::Start)
             .css_classes(["flat", "media-button"])
             .cursor(&gdk::Cursor::from_name("pointer", None).unwrap())
             .build();
@@ -246,12 +245,11 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .cursor(&gdk::Cursor::from_name("pointer", None).unwrap())
             .build();
         document.connect_clicked(move |button| on_click(button.upcast_ref()));
-        // It expands so that it takes the bubble's whole width. Otherwise the
-        // row gives it only the width of its balanced lines, and the text
-        // breaks early, leaving the bubble empty on its right.
+        // It takes the row's whole width: a horizontal box would give it the
+        // narrowest one with as many lines, and break them early.
         let text = gtk::Label::builder()
-            .xalign(0.0)
             .hexpand(true)
+            .xalign(0.0)
             .wrap(true)
             .wrap_mode(gtk::pango::WrapMode::WordChar)
             .build();
@@ -266,6 +264,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         footer.append(&time);
         footer.append(&status);
         let bubble = gtk::Box::builder()
+            .overflow(gtk::Overflow::Hidden)
             .orientation(gtk::Orientation::Vertical)
             .spacing(2)
             .css_classes(["bubble"])
@@ -290,6 +289,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .css_classes(["caption-heading", "accent"])
             .build();
         let quote_text = gtk::Label::builder()
+            .hexpand(true)
             .xalign(0.0)
             .wrap(true)
             .wrap_mode(gtk::pango::WrapMode::WordChar)
@@ -389,7 +389,30 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             }
         });
         bubble.append(&link_card);
-        bubble.append(&media_button);
+        // Beside the picture's button, not in it: pressing it does something else.
+        let sound = gtk::Button::builder()
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
+            .css_classes(["osd", "circular", "sound-button"])
+            .build();
+        sound.connect_clicked({
+            let (list_item, owner) = (item.downgrade(), opener.clone());
+            move |_| {
+                let msg = list_item
+                    .upgrade()
+                    .and_then(|i| i.item())
+                    .and_downcast::<glib::BoxedAnyObject>();
+                if let (Some(msg), Some(ui)) = (msg, owner.get().and_then(std::rc::Weak::upgrade)) {
+                    ui.toggle_sound(&msg.borrow::<ipc::Message>());
+                }
+            }
+        });
+        let media_frame = gtk::Overlay::builder()
+            .child(&media_button)
+            .halign(gtk::Align::Start)
+            .build();
+        media_frame.add_overlay(&sound);
+        bubble.append(&media_frame);
         bubble.append(&document);
         // Voice notes show who sent them, with a microphone on the picture.
         let voice_avatar = gtk::Overlay::builder()
@@ -507,7 +530,22 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         text_row.append(&blocked);
         text_row.append(&text);
         bubble.append(&text_row);
+        // Filled when the row is bound: the people or place it shares, and
+        // after the time, what can be done with it, up to the bubble's edges.
+        bubble.append(
+            &gtk::Box::builder()
+                .orientation(gtk::Orientation::Vertical)
+                .visible(false)
+                .build(),
+        );
         bubble.append(&footer);
+        bubble.append(
+            &gtk::Box::builder()
+                .orientation(gtk::Orientation::Vertical)
+                .css_classes(["bubble-actions"])
+                .visible(false)
+                .build(),
+        );
         // Reactions sit on the bubble's bottom edge, outside it, as in
         // WhatsApp; the spacer under the bubble makes room for them.
         let reactions = gtk::Label::builder()
@@ -521,7 +559,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         bubble_column.append(&bubble);
         bubble_column.append(
             &gtk::Box::builder()
-                .height_request(12)
+                .css_classes(["reactions-room"])
                 .visible(false)
                 .build(),
         );
@@ -640,7 +678,12 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .next_sibling()
             .and_downcast::<gtk::Label>()
             .unwrap();
-        let media_button = link_card
+        let media_frame = link_card
+            .next_sibling()
+            .and_downcast::<gtk::Overlay>()
+            .unwrap();
+        let media_button = media_frame.child().and_downcast::<gtk::Button>().unwrap();
+        let sound = media_button
             .next_sibling()
             .and_downcast::<gtk::Button>()
             .unwrap();
@@ -663,7 +706,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .next_sibling()
             .and_downcast::<gtk::Label>()
             .unwrap();
-        let document = media_button.next_sibling().unwrap();
+        let document = media_frame.next_sibling().unwrap();
         let doc_labels = document.first_child().and_then(|b| b.last_child()).unwrap();
         let doc_name = doc_labels
             .first_child()
@@ -677,10 +720,16 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         let text_row = audio.next_sibling().and_downcast::<gtk::Box>().unwrap();
         let blocked = text_row.first_child().and_downcast::<gtk::Image>().unwrap();
         let text = blocked.next_sibling().and_downcast::<gtk::Label>().unwrap();
-        let footer = text_row.next_sibling().unwrap();
+        let shared = text_row.next_sibling().and_downcast::<gtk::Box>().unwrap();
+        let footer = shared.next_sibling().unwrap();
+        let actions = footer.next_sibling().and_downcast::<gtk::Box>().unwrap();
         let time = footer.first_child().and_downcast::<gtk::Label>().unwrap();
         let status = time.next_sibling().and_downcast::<gtk::Image>().unwrap();
         show_reactions(&reactions, &msg.reactions);
+        show_options(&actions, &msg, &owner);
+        let on_map = show_shared(&shared, &actions, &msg, &owner);
+        footer.set_visible(on_map.is_none());
+        let (time, status) = on_map.unwrap_or((time, status));
         // A separator when this message starts a day: the first loaded one,
         // or one on another day than the message before it.
         let previous = owner.get().and_then(std::rc::Weak::upgrade).and_then(|ui| {
@@ -731,6 +780,14 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             }
         }
         forwarded.set_visible(msg.forwarding_score > 0 && !msg.deleted);
+        // A map reaches the top of the bubble when nothing is over it.
+        let first = !sender.is_visible() && !forwarded.is_visible() && !quote.is_visible();
+        shared.set_css_classes(&match (first, shared.has_css_class("map-only")) {
+            (true, true) => vec!["map-first", "map-only"],
+            (true, false) => vec!["map-first"],
+            (false, true) => vec!["map-only"],
+            (false, false) => vec![],
+        });
         forwarded_text.set_label(&if msg.forwarding_score >= MANY_FORWARDS {
             gettext("Forwarded many times")
         } else {
@@ -784,14 +841,16 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
                 &msg.mentions,
                 &accent_text_color(),
             ));
-            text.set_visible(!msg.text.is_empty());
-            text_row.set_visible(!msg.text.is_empty());
+            let written = !msg.text.is_empty() && !is_shared(&msg);
+            text.set_visible(written);
+            text_row.set_visible(written);
             blocked.set_visible(false);
         }
         // One emoji alone is shown large, without a bubble, as a sticker is.
         let big_emoji = msg.media.is_none()
             && msg.quote.is_none()
             && msg.link.is_none()
+            && !is_shared(&msg)
             && is_single_emoji(&msg.text);
         if big_emoji {
             text.add_css_class("big-emoji");
@@ -811,6 +870,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
                 picture: picture.downgrade(),
                 gif_badge: gif_badge.downgrade(),
                 audio: audio.downgrade(),
+                sound: sound.downgrade(),
                 reactions: reactions.downgrade(),
             },
         );
@@ -819,7 +879,18 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         let is_audio = kind == Some(ipc::MediaKind::Audio);
         let is_picture = matches!(kind, Some(ipc::MediaKind::Image | ipc::MediaKind::Sticker));
         let is_video = kind == Some(ipc::MediaKind::Video);
-        media_button.set_visible(is_picture || is_video);
+        media_frame.set_visible(is_picture || is_video);
+        sound.set_visible(msg.media.as_ref().is_some_and(|m| !m.sound_path.is_empty()));
+        if sound.is_visible() {
+            let playing = owner
+                .get()
+                .and_then(std::rc::Weak::upgrade)
+                .is_some_and(|ui| {
+                    let player = ui.player.borrow();
+                    player.as_ref().is_some_and(|p| p.msg_id == msg.id)
+                });
+            show_sound(&sound, playing);
+        }
         let is_gif = msg.media.as_ref().is_some_and(|m| m.gif);
         play_badge.set_visible(is_video && !is_gif);
         video_length.set_visible(is_video && !is_gif);
@@ -1086,7 +1157,7 @@ pub(super) fn still_shows(
 }
 
 /// Whether two moments fall on the same local day.
-fn same_day(a_ms: i64, b_ms: i64) -> bool {
+pub(super) fn same_day(a_ms: i64, b_ms: i64) -> bool {
     let day = |ms: i64| {
         glib::DateTime::from_unix_local(ms / 1000)
             .ok()
@@ -1383,7 +1454,9 @@ pub(super) fn show_media(
 pub(super) fn avatar_placeholder(avatar: &adw::Avatar, chat: &ipc::Chat) {
     avatar.set_custom_image(None::<&gdk::Paintable>);
     avatar.set_text(Some(&chat.name));
-    avatar.set_show_initials(!chat.is_group && !chat.name.is_empty());
+    // A number stands for a name that is not known, and has no initials.
+    let named = !chat.name.is_empty() && !chat.name.starts_with('+');
+    avatar.set_show_initials(!chat.is_group && named);
     avatar.set_icon_name(Some(if chat.is_group {
         "system-users-symbolic"
     } else {

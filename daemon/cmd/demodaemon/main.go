@@ -28,10 +28,11 @@ const (
 	hikers  = "120363000000000010@g.us"
 )
 
-var media string
+var media, sticker string
 
 func main() {
 	flag.StringVar(&media, "media", ".", "directory with the pictures")
+	flag.StringVar(&sticker, "sticker", "", "a WebP sticker to show as the group's newest message")
 	flag.Parse()
 	path := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "wassup.sock")
 	os.Remove(path)
@@ -71,6 +72,9 @@ func serve(conn net.Conn) {
 			var list []*ipc.Message
 			if req.GetListMessages().GetChatJid() == hikers && req.GetListMessages().GetBeforeId() == "" {
 				list = hikerMessages()
+				if sticker != "" {
+					list = append([]*ipc.Message{stickerMessage()}, list...)
+				}
 			}
 			ev.Kind = &ipc.Event_Messages{Messages: &ipc.MessageList{Messages: list}}
 		case *ipc.Request_ListStickers:
@@ -162,10 +166,21 @@ func hikerMessages() []*ipc.Message {
 	thanks := m("m12", me, "10:12", "Great shot! Can you send me the original?")
 	thanks.Edited = true
 	thanks.Quote = &ipc.Quote{MessageId: "m5", SenderJid: marta, SenderName: "Marta Ruiz", Kind: ipc.MediaKind_MEDIA_KIND_IMAGE}
+	poll := m("m13", marta, "10:16", "Where do we stop for lunch?")
+	poll.Poll = &ipc.Poll{Selectable: 1, Options: []*ipc.PollOption{
+		{Name: "At the summit", Votes: 3, Mine: true, Voters: []*ipc.Participant{
+			{Jid: ana, Name: "Ana Torres", AvatarPath: filepath.Join(media, "avatar-ana.jpg")},
+			{Jid: luis, Name: "Luis Ortega", AvatarPath: filepath.Join(media, "avatar-luis.jpg")},
+		}},
+		{Name: "By the creek", Votes: 1, Voters: []*ipc.Participant{
+			{Jid: marta, Name: "Marta Ruiz", AvatarPath: filepath.Join(media, "avatar-marta.jpg")},
+		}},
+	}}
 	snacks := m("m8", luis, "10:20", "Perfect, I'll bring the snacks 🥪")
 	snacks.Quote = &ipc.Quote{MessageId: "m6", SenderJid: me, FromMe: true, Text: "Nice! @Ana Torres could you bring the trail map?"}
 	return []*ipc.Message{
 		snacks,
+		poll,
 		thanks,
 		deleted,
 		passed,
@@ -178,6 +193,12 @@ func hikerMessages() []*ipc.Message {
 		m("m2", marta, "09:14", "Great news. Who's driving on Saturday?"),
 		m("m1", luis, "09:12", "The trail is dry after yesterday's rain, and the creek crossing is easy again."),
 	}
+}
+
+// stickerMessage is only for testing packages: the screenshots do without it.
+func stickerMessage() *ipc.Message {
+	return &ipc.Message{AccountId: account, ChatJid: hikers, Id: "m13", SenderJid: luis, SenderName: "Luis Ortega",
+		TimestampMs: at("10:21"), Media: &ipc.Media{Kind: ipc.MediaKind_MEDIA_KIND_STICKER, Path: sticker, Width: 512, Height: 512}}
 }
 
 // waveform is a voice note's loudness along its length, 64 values from 0 to 100:

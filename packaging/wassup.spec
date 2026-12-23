@@ -4,13 +4,13 @@
 %global font_version 17.0.3.1
 
 Name:           wassup
-Version:        0.2.0
+Version:        0.3.0
 # No dist tag: one package for every Fedora release whose libraries it needs.
 Release:        1
 Summary:        Unofficial WhatsApp client for GNOME
 
 License:        GPL-3.0-or-later
-URL:            https://github.com/MawCeron/Wassup
+URL:            https://mawceron.dev/wassup
 Source0:        %{name}-%{version}.tar.gz
 Source1:        %{name}-%{version}-vendor.tar.xz
 # The font and its license, which packaging/tarballs.sh downloads.
@@ -23,8 +23,8 @@ ExclusiveArch:  x86_64 aarch64
 BuildRequires:  golang >= 1.26.9
 BuildRequires:  cargo
 BuildRequires:  rust >= 1.92
-BuildRequires:  pkgconfig(gtk4) >= 4.22
-BuildRequires:  pkgconfig(libadwaita-1) >= 1.9
+BuildRequires:  pkgconfig(gtk4) >= 4.18
+BuildRequires:  pkgconfig(libadwaita-1) >= 1.7
 BuildRequires:  pkgconfig(libwebp)
 BuildRequires:  pkgconfig(fontconfig)
 BuildRequires:  glib2-devel
@@ -40,6 +40,8 @@ Requires:       glycin-loaders
 Requires:       gstreamer1
 Requires:       gstreamer1-plugins-base
 Requires:       gstreamer1-plugins-good
+# Its parsers read the videos that GIFs and stickers are made from.
+Requires:       gstreamer1-plugins-bad-free
 # setpriv keeps a recording from outliving the window.
 Requires:       util-linux
 Recommends:     gstreamer1-plugin-openh264
@@ -120,6 +122,15 @@ fi
 %{_datadir}/wassup
 
 %changelog
+* Wed Dec 23 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.3.0-1
+- Show the messages of businesses with templates, buttons and lists, and answer them
+- Show and send contacts and locations, with their map
+- Show, vote in and create polls
+- Mention everyone in a group, and highlight and notify those mentions
+- Play stickers with sound, and make them from an image or a video
+- Redraw the interface icons
+- Send GIFs without the sound of their video
+- Require the GStreamer parsers that GIFs and stickers from a video need
 * Tue Dec 01 2026 Mauricio Cerón Medina <ceron.maw@gmail.com> - 0.2.0-1
 - Show edited and deleted messages, and edit, delete, copy and forward messages from their menu
 - Notify about reactions, and react with any emoji

@@ -24,6 +24,8 @@ func (d *daemon) settings() *ipc.Settings {
 		TrayIcon:                !d.config.HideTrayIcon,
 		LinkPreviews:            !d.config.NoLinkPreviews,
 		ChatBackground:          d.config.ChatBackground,
+		GoogleMaps:              d.config.GoogleMaps,
+		Maps:                    !d.config.NoMaps,
 	}
 }
 
@@ -59,6 +61,8 @@ func (d *daemon) setSettings(s *ipc.Settings) (*ipc.Settings, error) {
 		HideTrayIcon:            !s.GetTrayIcon(),
 		NoLinkPreviews:          !s.GetLinkPreviews(),
 		ChatBackground:          s.GetChatBackground(),
+		GoogleMaps:              s.GetGoogleMaps(),
+		NoMaps:                  !s.GetMaps(),
 	}
 	if err := c.validate(); err != nil {
 		return nil, err
@@ -84,6 +88,7 @@ func (d *daemon) setSettings(s *ipc.Settings) (*ipc.Settings, error) {
 	for _, a := range d.accounts {
 		a.mediaCacheMB.Store(int32(c.MediaCacheMB))
 		a.linkPreviews.Store(!c.NoLinkPreviews)
+		a.maps.Store(!c.NoMaps)
 		// A smaller cache takes effect now, not at the next download.
 		if a.mediaDir != "" {
 			go evictMedia(filepath.Dir(a.mediaDir), a.cacheLimit())

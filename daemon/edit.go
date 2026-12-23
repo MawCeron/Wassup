@@ -21,8 +21,9 @@ func (a *account) editMessage(ctx context.Context, chat, id, text string, mentio
 	var fromMe, deleted bool
 	var sentMs int64
 	var quoteBlob, mediaBlob []byte
-	err := a.db.QueryRowContext(ctx, `SELECT from_me, deleted, timestamp_ms, quote, media FROM wassup_messages
-		WHERE chat_jid = ? AND id = ?`, chat, id).Scan(&fromMe, &deleted, &sentMs, &quoteBlob, &mediaBlob)
+	var everyone string
+	err := a.db.QueryRowContext(ctx, `SELECT from_me, deleted, timestamp_ms, quote, media, everyone FROM wassup_messages
+		WHERE chat_jid = ? AND id = ?`, chat, id).Scan(&fromMe, &deleted, &sentMs, &quoteBlob, &mediaBlob, &everyone)
 	if err != nil {
 		return nil, err
 	}
@@ -52,11 +53,10 @@ func (a *account) editMessage(ctx context.Context, chat, id, text string, mentio
 		}
 	}
 	content := &waE2E.Message{Conversation: proto.String(text)}
-	if mentioned = mentionedIn(text, mentioned); reply != nil || len(mentioned) > 0 {
-		if reply == nil {
-			reply = &waE2E.ContextInfo{}
-		}
-		reply.MentionedJID = mentioned
+	if everyone != "" {
+		mentioned = append(mentioned, everyoneID) // Still mentioned if the new text says so.
+	}
+	if reply = mentionContext(reply, text, mentioned); reply != nil {
 		content = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(text), ContextInfo: reply}}
 	}
 	if !a.client.IsLoggedIn() {
@@ -65,7 +65,7 @@ func (a *account) editMessage(ctx context.Context, chat, id, text string, mentio
 	if _, err := a.client.SendMessage(ctx, chatJID, a.client.BuildEdit(chatJID, id, content)); err != nil {
 		return nil, err
 	}
-	if err := a.setEdited(ctx, chat, id, text); err != nil {
+	if err := a.setEdited(ctx, chat, id, text, everyoneIn(content, text)); err != nil {
 		return nil, err
 	}
 	return a.message(ctx, chat, id)

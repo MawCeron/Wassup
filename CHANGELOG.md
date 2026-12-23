@@ -6,6 +6,63 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+More kinds of message, on more distributions.
+
+### Added
+
+- Messages from businesses that carry a template, buttons or a list, which were
+  dropped before: they show their text, photo and options, and an option
+  answers the business, opens a link, calls or copies a code
+  ([#33](https://github.com/MawCeron/Wassup/issues/33)).
+- Shared contacts and locations show their details, which were only a
+  placeholder: write to a contact or copy their number, and open a location on
+  OpenStreetMap or Google Maps, as chosen in the preferences. Locations show
+  their map, fetched from OpenStreetMap unless turned off. Both can be sent
+  from the attach menu, a location from a map link or coordinates
+  ([#22](https://github.com/MawCeron/Wassup/issues/22)).
+- Polls show their options and votes, which were only a placeholder, and can be
+  voted in. The attach menu creates them, with one or several answers, a closing
+  date, options that anyone can add, or as a quiz
+  ([#21](https://github.com/MawCeron/Wassup/issues/21)).
+- Mentions of everyone in a group are highlighted, and notify in a muted group
+  unless the phone muted them too. They can be sent from the list that "@"
+  opens, only by the admins in groups of more than 32 members
+  ([#42](https://github.com/MawCeron/Wassup/issues/42)).
+- Stickers with sound are shown, which were dropped before. A button over them
+  plays the sound, and they keep it when forwarded, sent again or added to the
+  favorites ([#41](https://github.com/MawCeron/Wassup/issues/41)).
+- Making stickers with sound. From an image, with up to 10 seconds of an audio
+  file, a video or a recording; or from up to 5 seconds of a video, which makes
+  an animated sticker with the video's sound, another one or none. The square of
+  the video to show can be moved and resized, and a long sound or video can be
+  zoomed in to choose the part more precisely
+  ([#41](https://github.com/MawCeron/Wassup/issues/41)).
+
+- Packages for more distributions: a `.deb` for Debian 13 and Ubuntu 26.04, and
+  a tarball of the compiled program that installs in the home, also for Arch.
+
+### Changed
+
+- The interface icons are redrawn with a thinner stroke and the same corners and
+  sizes, and replying and forwarding have an arrow inside a chat bubble, so they
+  are not mistaken for undo and redo.
+
+### Fixed
+
+- A chat with many animated stickers takes much less memory: only the ones on
+  screen are animated, and part of the memory of a chat or a video goes back to
+  the system when it is closed.
+- Wassup can be linked again after removing it from the phone's linked devices,
+  which failed with "invalid use of deleted device" until the daemon restarted.
+  The phone also shows its right version, for devices linked from now on.
+- GIFs sent from a video file go without its sound, as GIFs have none.
+- Long messages and quotes use the whole width of their bubble instead of
+  breaking their lines early.
+- Reactions no longer cover the time of a message, nor the corner of a sticker's
+  invisible bubble the name above it.
+
 ## [0.2.0] - 2026-12-01
 
 A chat as faithful as the phone's.
@@ -121,6 +178,8 @@ First release.
   Wassup bundles.
 - An RPM for Fedora, built offline from vendored dependencies.
 
-[Unreleased]: https://github.com/MawCeron/Wassup/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/MawCeron/Wassup/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/MawCeron/Wassup/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/MawCeron/Wassup/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/MawCeron/Wassup/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/MawCeron/Wassup/releases/tag/v0.1.0

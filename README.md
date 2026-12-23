@@ -3,7 +3,9 @@
 <img src="data/brand/wassup-lockup.svg" alt="Wassup" height="96">
 
 An unofficial, native WhatsApp client for GNOME. No web view, so it stays
-light on memory: about 73 MB for the daemon and the UI together.
+light on memory: about 97 MB with an ordinary chat open, daemon and UI together.
+
+[Website](https://mawceron.dev/wassup)
 
 [![Release](https://img.shields.io/github/v/release/MawCeron/Wassup?style=for-the-badge)](https://github.com/MawCeron/Wassup/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/Wassup/ci.yml?style=for-the-badge)](https://github.com/MawCeron/Wassup/actions)
@@ -13,7 +15,7 @@ light on memory: about 73 MB for the daemon and the UI together.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="data/screenshots/chat-dark.png">
-  <img src="data/screenshots/chat-light.png" alt="A group chat in Wassup with a photo, a link preview, a voice note with its waveform, a forwarded message, an edited reply and a mention" width="100%">
+  <img src="data/screenshots/chat-light.png" alt="A group chat in Wassup with a link preview, a voice note with its waveform, a forwarded message, an edited reply and a poll" width="100%">
 </picture>
 
 </div>
@@ -26,8 +28,8 @@ light on memory: about 73 MB for the daemon and the UI together.
 ## About
 
 Wassup speaks the WhatsApp protocol natively instead of wrapping WhatsApp Web,
-so it uses about 73 MB where the clients built on a web view use over
-1 GB. It links to your phone as another device, shows your chats in
+so it uses about 97 MB with an ordinary chat open, where the clients built on a
+web view use over 1 GB. It links to your phone as another device, shows your chats in
 a GTK 4 and libadwaita window, and keeps receiving messages and notifying you
 after you close that window.
 
@@ -48,14 +50,16 @@ It supports one account.
   your recent history; older messages load as you scroll up
 - Sends and receives text, photos, videos, documents, stickers, GIFs and voice
   notes, with replies, reactions, link previews and mentions
+- Creates polls and votes in them, sends contacts and locations with their map,
+  and shows and answers the messages of businesses
 - Shows edited and deleted messages, and edits, deletes, copies and forwards
   messages from their menu
 - Crops, draws on and writes on a photo before sending it, or before making a
   sticker from it; pasted files and images are attached
 - Typing `@` in a group lists its members; a mention of you notifies even in a
   muted chat
-- Plays animated stickers and GIFs, and keeps your favorite stickers in sync
-  with the phone
+- Plays animated stickers, stickers with sound and GIFs, makes stickers from an
+  image or a video, and keeps your favorite stickers in sync with the phone
 - Shows delivery and read marks, unread counts, and profile and group pictures
 - Keeps disappearing messages and locked chats as the phone does
 - Searches chats, and messages inside a chat
@@ -70,33 +74,44 @@ It supports one account.
 ## Installation
 
 > [!NOTE]
-> Early development: the first releases are an RPM for Fedora. Other
-> distributions build it from source.
->
-> Wassup has only been tested on Fedora 44 and 45.
+> Early development. Wassup is used daily on Fedora 45. On Debian 13, Ubuntu
+> 26.04 and Arch only its window has been tested, in containers: notifications
+> and starting at login have not.
 
-### Download the RPM
+Every package is on the [latest release](https://github.com/MawCeron/Wassup/releases/latest),
+for x86_64 computers with systemd.
 
-The RPM is on the [latest release](https://github.com/MawCeron/Wassup/releases/latest).
-Its name has no Fedora release in it: one file installs on every release
-whose libraries it needs.
-
-Fedora:
+### Fedora 44 and 45
 
 ```bash
 sudo dnf install ./wassup-*.x86_64.rpm
 ```
 
+### Debian 13 and Ubuntu 26.04, or later
+
+```bash
+sudo apt install ./wassup_*_amd64.deb
+```
+
+### Arch, or without root
+
+Unpack `wassup-*-linux-x86_64.tar.xz` and follow its `README.md`: install what
+Wassup needs, then run `./install.sh`, which installs it in your home. The same
+script from a newer tarball updates it, and `./install.sh --uninstall` removes it
+and keeps your data.
+
+### After installing
+
 Open Wassup from the application launcher and scan the QR code with your
 phone, as when linking any other device.
 
-Updating with `dnf` restarts the daemon. If GNOME Software installs the
+Updating with `dnf` or `apt` restarts the daemon. If GNOME Software installs the
 update, log out and back in to start the new one.
 
 ### From source
 
 Build the daemon and the UI as described in
-[`docs/development.md`](docs/development.md), or the RPM as described in
+[`docs/development.md`](docs/development.md), or the packages as described in
 [`docs/packaging.md`](docs/packaging.md).
 
 ---
@@ -143,15 +158,38 @@ or the close button, not quit with `Ctrl+Q`.
 
 ---
 
+## What it connects to
+
+Wassup talks to WhatsApp's servers. It also visits the pages of the links you
+send, for their preview, and asks OpenStreetMap for the map of a location on
+screen. Both can be turned off in the preferences.
+
+---
+
 ## Memory
 
-With a real account of 38 chats and about 7,200 messages and no chat open, the
-daemon and the UI together use about 73 MB (PSS), against 384 MB for
-Whats4Linux and 1.3 GB for Karere on the same account. The accounts differ in
-history, so read it as an order of magnitude. Emoji are drawn with a bitmap
+With a real account of about 11,000 messages and an ordinary chat open, the
+daemon and the UI together use about 97 MB (PSS). A chat full of animated
+stickers with sound is an extreme case. On the same account and in the same
+chats, in one session with each:
+
+| | Wassup 0.3.0 | Karere 4.7.1, on WhatsApp Web |
+|---|---|---|
+| A chat with few stickers | 97 MB | 1,269 MB |
+| A chat full of animated stickers with sound | 133 MB | 1,378 MB |
+| Back in the first chat, some 3 minutes later | 118 MB | 1,367 MB |
+
+The figures vary with what is seen and played. Emoji are drawn with a bitmap
 font that the package carries, because the default emoji font makes the UI grow
 by hundreds of megabytes once emoji are shown. Method, caveats and every figure
 are in [`docs/performance.md`](docs/performance.md).
+
+Beyond that, memory depends mostly on the media in your chats, not on Wassup
+itself. A photo, a video or an animated sticker has to be decoded to be shown,
+in this or any other client, and takes far more memory then than its file does
+on disk. A chat with many of them open will use more than one with only text.
+Wassup keeps that to a minimum: only the stickers on screen are animated, and
+part of the memory goes back to the system when you change chats.
 
 ---
 
@@ -172,11 +210,11 @@ Two processes talk over a Unix socket with Protocol Buffers:
 ```
 Wassup/
 ├── .github/
-│   └── workflows/     CI on Fedora 44 and 45, plus the release build
+│   └── workflows/     CI on Fedora and Debian, plus the release build
 ├── daemon/            The Go daemon: protocol, storage, notifications
 ├── data/              Icons, brand, screenshots, licenses and AppStream metadata
 ├── docs/              Development, packaging, IPC, performance and roadmap
-├── packaging/         The RPM spec, systemd units and source tarball script
+├── packaging/         The RPM spec, the .deb, the tarball and the systemd units
 ├── po/                Translations
 ├── proto/             ipc.proto, the schema between the daemon and the UI
 ├── ui/                The Rust GTK 4 interface
@@ -191,7 +229,6 @@ Wassup/
 
 | Release | Focus |
 |---------|-------|
-| 0.3.0 | More kinds of message: polls, contacts and locations, and messages from businesses |
 | 0.4.0 | Managing chats: muted marks, archiving, muting, pinning and deleting |
 | 0.5.0 | Accounts and access: several accounts, linking by phone number, an application lock |
 
@@ -208,7 +245,7 @@ release holds, or the
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 | [docs/roadmap.md](docs/roadmap.md) | What is done and what comes next |
 | [docs/development.md](docs/development.md) | Setup, configuration and how media works |
-| [docs/packaging.md](docs/packaging.md) | Building the RPM and publishing a release |
+| [docs/packaging.md](docs/packaging.md) | Building the packages and publishing a release |
 | [docs/translating.md](docs/translating.md) | Adding or updating a translation |
 | [docs/ipc.md](docs/ipc.md) | The protocol between the daemon and the UI |
 | [docs/performance.md](docs/performance.md) | Memory measurements |

@@ -59,11 +59,12 @@ func (a *account) revision(ctx context.Context, e *events.Message) (*ipc.Message
 	if kind == waE2E.ProtocolMessage_REVOKE {
 		err = a.markDeleted(ctx, chat, id)
 	} else {
+		edited, _ = ordinary(edited)
 		text := messageText(&events.Message{Message: edited})
 		if text == "" {
 			return nil, true, nil
 		}
-		err = a.setEdited(ctx, chat, id, text)
+		err = a.setEdited(ctx, chat, id, text, everyoneIn(edited, text))
 	}
 	if err != nil {
 		return nil, true, err
@@ -77,10 +78,11 @@ func (a *account) revision(ctx context.Context, e *events.Message) (*ipc.Message
 func (a *account) markDeleted(ctx context.Context, chat, id string) error {
 	files := a.filesOnlyOf(ctx, chat, id)
 	_, err := a.db.ExecContext(ctx, `UPDATE wassup_messages
-		SET text = '', media = NULL, quote = NULL, link = NULL, deleted = 1
+		SET text = '', media = NULL, quote = NULL, link = NULL, options = NULL, deleted = 1
 		WHERE chat_jid = ? AND id = ?`, chat, id)
 	if err == nil {
 		a.removeFiles(files)
+		err = a.removeVotes(ctx, chat, id)
 	}
 	return err
 }
@@ -93,18 +95,19 @@ func (a *account) removeFiles(files []string) {
 	}
 }
 
-// setEdited gives a message its new text and marks it as edited. The old link
+// setEdited gives a message its new text, with the word in it that mentions
+// everyone, if any, and marks it as edited. The old link
 // preview belongs to the old text.
-func (a *account) setEdited(ctx context.Context, chat, id, text string) error {
-	_, err := a.db.ExecContext(ctx, `UPDATE wassup_messages SET text = ?, link = NULL, edited = 1
-		WHERE chat_jid = ? AND id = ? AND NOT deleted`, text, chat, id)
+func (a *account) setEdited(ctx context.Context, chat, id, text, everyone string) error {
+	_, err := a.db.ExecContext(ctx, `UPDATE wassup_messages SET text = ?, everyone = ?, link = NULL, edited = 1
+		WHERE chat_jid = ? AND id = ? AND NOT deleted`, text, everyone, chat, id)
 	return err
 }
 
 // message reads one stored message, or nil when there is none.
 func (a *account) message(ctx context.Context, chat, id string) (*ipc.Message, error) {
 	msgs, err := a.queryMessages(ctx, chat, `
-		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score FROM wassup_messages
+		SELECT id, sender_jid, from_me, timestamp_ms, text, status, media, quote, link, edited, deleted, forwarding_score, options, everyone FROM wassup_messages
 		WHERE chat_jid = ? AND id = ?`, chat, id)
 	if err != nil || len(msgs) == 0 {
 		return nil, err
@@ -129,16 +132,19 @@ func (a *account) mayRevise(ctx context.Context, e *events.Message, sender strin
 // sameUser reports whether two ids are one person, who can appear by phone
 // number or by hidden (LID) id.
 func (a *account) sameUser(ctx context.Context, x, y types.JID) bool {
-	phone := func(j types.JID) types.JID {
-		j = j.ToNonAD()
-		if j.Server == types.HiddenUserServer && a.client.Store.LIDs != nil {
-			if pn, err := a.client.Store.LIDs.GetPNForLID(ctx, j); err == nil && !pn.IsEmpty() {
-				return pn.ToNonAD()
-			}
+	return a.byPhone(ctx, x) == a.byPhone(ctx, y)
+}
+
+// byPhone is a person's id by phone number when it is known, and otherwise
+// the one given, without the device.
+func (a *account) byPhone(ctx context.Context, j types.JID) types.JID {
+	j = j.ToNonAD()
+	if j.Server == types.HiddenUserServer && a.client.Store.LIDs != nil {
+		if pn, err := a.client.Store.LIDs.GetPNForLID(ctx, j); err == nil && !pn.IsEmpty() {
+			return pn.ToNonAD()
 		}
-		return j
 	}
-	return phone(x) == phone(y)
+	return j
 }
 
 // filesOnlyOf lists the cached files that belong to this message alone. Files

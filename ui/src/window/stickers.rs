@@ -37,11 +37,29 @@ impl Window {
                 .css_classes(["sticker-image"])
                 .overflow(gtk::Overflow::Hidden)
                 .build();
+            let face = gtk::Overlay::builder().child(&picture).build();
+            if sticker.sound {
+                // Not the speaker of the messages: this only tells, it plays nothing.
+                face.add_overlay(
+                    &gtk::Image::builder()
+                        .icon_name("wassup-waveform-symbolic")
+                        .pixel_size(16)
+                        .halign(gtk::Align::End)
+                        .valign(gtk::Align::Start)
+                        .css_classes(["osd", "sound-mark"])
+                        .build(),
+                );
+            }
             let button = gtk::Button::builder()
-                .child(&picture)
+                .child(&face)
                 .css_classes(["flat"])
                 .build();
-            button.update_property(&[gtk::accessible::Property::Label(&gettext("Send Sticker"))]);
+            let label = if sticker.sound {
+                gettext("Send Sticker with Sound")
+            } else {
+                gettext("Send Sticker")
+            };
+            button.update_property(&[gtk::accessible::Property::Label(&label)]);
             if sticker.path.is_empty() {
                 self.sticker_pictures
                     .borrow_mut()
@@ -87,7 +105,7 @@ impl Window {
         self.sticker_sections[0].1.insert(&self.create_tile(), 0);
     }
 
-    /// The tile that starts the sticker grid, to make a sticker from an image.
+    /// The tile that starts the sticker grid, to make a sticker from an image or a video.
     fn create_tile(self: &Rc<Self>) -> gtk::Button {
         let tile = gtk::Button::builder()
             .child(
@@ -99,24 +117,25 @@ impl Window {
             .width_request(STICKER_THUMB)
             .height_request(STICKER_THUMB)
             .css_classes(["flat"])
-            .tooltip_text(gettext("Create from Image…"))
+            .tooltip_text(gettext("Create from Image or Video…"))
             .build();
         tile.update_property(&[gtk::accessible::Property::Label(&gettext(
-            "Create from Image…",
+            "Create from Image or Video…",
         ))]);
         tile.connect_clicked(glib::clone!(
             #[weak(rename_to = ui)]
             self,
-            move |_| ui.choose_sticker_image()
+            move |_| ui.choose_sticker_source()
         ));
         tile
     }
 
-    pub(super) fn choose_sticker_image(self: &Rc<Self>) {
+    pub(super) fn choose_sticker_source(self: &Rc<Self>) {
         self.sticker_popover.popdown();
         let images = gtk::FileFilter::new();
-        images.set_name(Some(&gettext("Images")));
+        images.set_name(Some(&gettext("Images and Videos")));
         images.add_mime_type("image/*");
+        images.add_mime_type("video/*");
         let filters = gio::ListStore::new::<gtk::FileFilter>();
         filters.append(&images);
         let dialog = gtk::FileDialog::builder()
@@ -130,34 +149,43 @@ impl Window {
             None::<&gio::Cancellable>,
             move |result| {
                 if let (Some(ui), Some(path)) = (ui.upgrade(), result.ok().and_then(|f| f.path())) {
-                    ui.edit_sticker(&path.to_string_lossy());
+                    let kind = gio::content_type_guess(Some(&path), None::<&[u8]>).0;
+                    if gio::content_type_is_mime_type(&kind, "video/*") {
+                        ui.sticker_from_video(path);
+                    } else {
+                        ui.edit_sticker(&path.to_string_lossy());
+                    }
                 }
             },
         );
     }
 
-    /// Makes a sticker from an image and sends it to the open chat.
-    pub(super) async fn send_new_sticker(&self, image: &std::path::Path) {
-        let webp = match crate::sticker::from_file(image).await {
-            Ok(webp) => webp,
-            // TRANSLATORS: {} is the reason.
-            Err(e) => return self.toast(&gettext("Couldn't make a sticker: {}").replace("{}", &e)),
-        };
+    pub(super) fn sticker_failed(&self, reason: &str) {
+        // TRANSLATORS: {} is the reason.
+        self.toast(&gettext("Couldn't make a sticker: {}").replace("{}", reason));
+    }
+
+    /// Sends a sticker just made to the open chat, with its sound, if any, and
+    /// the sound's waveform.
+    pub(super) fn send_new_sticker(
+        &self,
+        webp: &[u8],
+        sound: Option<(std::path::PathBuf, Vec<u8>)>,
+    ) {
         let Some((account_id, chat_jid)) = self.open_ids() else {
             return;
         };
         // The daemon reads the file from disk; media never goes over the socket.
-        let dir = outgoing_dir();
-        let file = dir.join(format!("sticker-{}.webp", glib::monotonic_time()));
-        let written = std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&dir)
-            .and_then(|_| std::fs::write(&file, webp));
-        if let Err(e) = written {
-            return self
-                .toast(&gettext("Couldn't make a sticker: {}").replace("{}", &e.to_string()));
-        }
+        let written = new_file("webp").and_then(|f| {
+            std::fs::write(&f, webp)
+                .map(|_| f)
+                .map_err(|e| e.to_string())
+        });
+        let file = match written {
+            Ok(file) => file,
+            Err(e) => return self.sticker_failed(&e),
+        };
+        let (sound, waveform) = sound.unzip();
         let request = request::Kind::SendMedia(ipc::SendMedia {
             account_id,
             chat_jid,
@@ -168,8 +196,13 @@ impl Window {
             voice_note: false,
             as_gif: false,
             thumbnail_path: String::new(),
-            waveform: Vec::new(),
+            waveform: waveform.unwrap_or_default(),
+            sound_path: sound
+                .as_ref()
+                .map(|f| f.to_string_lossy().into_owned())
+                .unwrap_or_default(),
         });
+        let files: Vec<_> = std::iter::once(file).chain(sound).collect();
         match self.send(request) {
             Some(id) => {
                 let toast = adw::Toast::builder()
@@ -178,10 +211,12 @@ impl Window {
                     .build();
                 self.toasts.add_toast(toast.clone());
                 self.uploads.borrow_mut().insert(id, toast);
-                self.sticker_files.borrow_mut().insert(id, file);
+                self.sticker_files.borrow_mut().insert(id, files);
             }
             None => {
-                std::fs::remove_file(file).ok();
+                for file in files {
+                    std::fs::remove_file(file).ok();
+                }
             }
         }
     }
@@ -194,9 +229,9 @@ impl Window {
             .child(
                 &adw::ButtonContent::builder()
                     .icon_name(if favorite {
-                        "non-starred-symbolic"
+                        "wassup-star-outline-symbolic"
                     } else {
-                        "starred-symbolic"
+                        "wassup-star-symbolic"
                     })
                     .label(if favorite {
                         gettext("Remove from Favorites")

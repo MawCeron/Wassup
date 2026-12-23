@@ -26,7 +26,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False
           git golang cargo rust rustfmt clippy gtk4-devel libadwaita-devel
           libwebp-devel fontconfig-devel glib2-devel protobuf-compiler gettext
-          desktop-file-utils appstream
+          desktop-file-utils appstream ShellCheck
       - uses: actions/checkout@v5
 
       - name: Daemon
@@ -43,8 +43,35 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
 
+      - name: Packaging scripts
+        run: |
+          shellcheck packaging/*.sh
+          packaging/test-install.sh
+
       - name: Translations and desktop metadata
         run: |
           for po in po/*.po; do msgfmt --check -o /dev/null "$po"; done
           desktop-file-validate packaging/io.github.MawCeron.Wassup.desktop
           appstreamcli validate --no-net data/io.github.MawCeron.Wassup.metainfo.xml
+
+  # The oldest GTK and libadwaita Wassup supports, so that nobody uses a newer
+  # function without noticing.
+  debian:
+    name: check on Debian 13
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git ca-certificates gcc pkg-config rustup libgtk-4-dev \
+            libadwaita-1-dev libwebp-dev libfontconfig-dev \
+            libglib2.0-dev-bin protobuf-compiler gettext
+          rustup toolchain install stable --profile minimal
+      - uses: actions/checkout@v5
+      - name: UI
+        working-directory: ui
+        run: cargo test --locked

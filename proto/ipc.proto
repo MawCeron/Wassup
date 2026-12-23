@@ -37,6 +37,15 @@ message Request {
     ForwardMessage forward_message = 25;
     ListGifs list_gifs = 26;
     SendGif send_gif = 27;
+    ChooseOption choose_option = 28;
+    ListContacts list_contacts = 29;
+    SendContacts send_contacts = 30;
+    SendLocation send_location = 31;
+    FetchMap fetch_map = 32;
+    VotePoll vote_poll = 33;
+    ListVotes list_votes = 34;
+    SendPoll send_poll = 35;
+    AddPollOption add_poll_option = 36;
   }
 }
 
@@ -66,6 +75,11 @@ message Event {
     // A message was edited or deleted; replaces the one with its id.
     Message message_changed = 20;
     GifList gifs = 21;
+    ContactList contacts = 22;
+    PersonAvatar person_avatar = 23;
+    MapReady map_ready = 24;
+    PollChanged poll_changed = 25;
+    PollVotes poll_votes = 26;
   }
 }
 
@@ -104,7 +118,7 @@ message SendText {
   // Message of the chat this one replies to, quoting it; empty for none.
   string reply_to_id = 4;
   // Ids of the people the text mentions, each written in the text as "@"
-  // and the user part of its id.
+  // and the user part of its id. "all" is everyone in the group.
   repeated string mentioned_jids = 5;
 }
 
@@ -235,12 +249,180 @@ message Message {
   // for one that was not forwarded. WhatsApp calls 5 or more "forwarded many
   // times".
   uint32 forwarding_score = 17;
+  // What a business offers under its message, such as buttons or a list.
+  repeated Option options = 18;
+  // The people shared in the message, once for each of their numbers. The
+  // text then has their names.
+  repeated SharedContact contacts = 19;
+  // The place shared in the message. The text then has its name and address.
+  Place place = 20;
+  // The poll in the message. The text then has its question.
+  Poll poll = 21;
+}
+
+message Poll {
+  repeated PollOption options = 1;
+  // How many options a person can choose; 0 means all.
+  uint32 selectable = 2;
+  // When it stops taking votes, in Unix ms; 0 means never.
+  int64 end_ms = 3;
+  // Anyone in the chat can add options.
+  bool can_add = 4;
+  // One option is the correct one, and an answer cannot be changed.
+  bool quiz = 5;
+  // Whoever made it chose not to show who voted.
+  bool anonymous = 6;
+}
+
+message PollOption {
+  string name = 1;
+  uint32 votes = 2;
+  // The user voted for it.
+  bool mine = 3;
+  // It is the correct one. Only told once the user can no longer answer.
+  bool correct = 4;
+  // Some of the people who voted for it, or all of them in poll_votes.
+  repeated Participant voters = 5;
+}
+
+// Chooses an option of a poll, or takes it back. Answered with poll_changed.
+message VotePoll {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  string option = 4;
+  bool chosen = 5;
+}
+
+// Creates a poll in a chat. Answered with message_received.
+message SendPoll {
+  string account_id = 1;
+  string chat_jid = 2;
+  string question = 3;
+  repeated string options = 4;
+  // A person can choose more than one option.
+  bool multiple = 5;
+  // When it stops taking votes, in Unix ms; 0 means never.
+  int64 end_ms = 6;
+  // Anyone in the chat can add options.
+  bool can_add = 7;
+  // The position of the correct option, which makes it a quiz.
+  optional uint32 correct = 8;
+}
+
+// Adds an option to a poll that lets anyone do it. Answered with
+// poll_changed.
+message AddPollOption {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  string option = 4;
+}
+
+// Asks who voted for what. Answered with poll_votes.
+message ListVotes {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+}
+
+// The votes of a poll, or its options, changed.
+message PollChanged {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  Poll poll = 4;
+}
+
+message PollVotes {
+  string question = 1;
+  Poll poll = 2;
+}
+
+message SharedContact {
+  string name = 1;
+  // As the sender wrote it; empty when there is none.
+  string phone = 2;
+  // The chat with the person, which may have no messages yet; empty when the
+  // number is not known to have WhatsApp.
+  string chat_jid = 3;
+  // Cached picture; empty when there is none or it has not been fetched yet.
+  string avatar_path = 4;
+}
+
+message Place {
+  string name = 1;
+  string address = 2;
+  // What the sender wrote with it.
+  string comment = 3;
+  // Both or none are set; none when the message has no point on Earth.
+  optional double latitude = 4;
+  optional double longitude = 5;
+  // The piece of a map the sender attached, in the cache; can be empty.
+  string picture_path = 6;
+  // It moves, but only the phone gets where to.
+  bool live = 7;
+  // A map around the point, in the cache; empty when it has not been fetched.
+  string map_path = 8;
+}
+
+// Asks for the map around a point, to show a place. Answered with ack;
+// map_ready follows, unless maps are turned off or it could not be fetched.
+message FetchMap {
+  string account_id = 1;
+  double latitude = 2;
+  double longitude = 3;
+}
+
+message MapReady {
+  string account_id = 1;
+  double latitude = 2;
+  double longitude = 3;
+  string path = 4;
+}
+
+// Something a business offers under its message. At most one of url, phone
+// and code is set, and the UI opens or copies it; with none, choosing the
+// option answers the business, with ChooseOption.
+message Option {
+  string label = 1;
+  // A second line, in lists.
+  string description = 2;
+  string url = 3;
+  string phone = 4;
+  // Text to copy, such as a verification code.
+  string code = 5;
+  // How the business expects the answer. Only kept in the daemon's
+  // database, never sent to the UI.
+  OptionReply reply = 6;
+  string id = 7;
+  uint32 index = 8;
+}
+
+enum OptionReply {
+  OPTION_REPLY_UNSPECIFIED = 0;
+  OPTION_REPLY_BUTTON = 1;
+  OPTION_REPLY_LIST = 2;
+  OPTION_REPLY_TEMPLATE = 3;
+  // An ordinary message with the option's label, quoting the business's.
+  OPTION_REPLY_TEXT = 4;
+}
+
+// Answers a business with one of the options of its message. Answered with
+// message_received, or error.
+message ChooseOption {
+  string account_id = 1;
+  string chat_jid = 2;
+  string message_id = 3;
+  // Its position in the message's options, from 0.
+  uint32 option = 4;
 }
 
 // A mention in a message's text: WhatsApp writes it as "@" and the number of
-// the person's id, and the UI shows their name instead.
+// the person's id, or a word for everyone in the group, and the UI shows the
+// name instead.
 message Mention {
-  // The digits after the "@" in the text.
+  // What follows the "@" in the text.
   string token = 1;
   string name = 2;
 }
@@ -385,6 +567,9 @@ message Media {
   // The loudness of a voice note along its length, as the phone draws it:
   // WAVEFORM_BARS values from 0 to 100. Empty when the sender sent none.
   bytes waveform = 12;
+  // The sound of a sticker that has one: the file it is cached in, which comes
+  // with the sticker's own. Asking for the media again fetches a missing one.
+  string sound_path = 13;
 }
 
 // Sends a local file chosen by the user: JPEG and PNG as a photo, MP4 as a
@@ -396,7 +581,7 @@ message SendMedia {
   string chat_jid = 2;
   string path = 3;
   string caption = 4;
-  // Send a 512x512 WebP file as a sticker instead.
+  // Send a 512x512 WebP file, which may be animated, as a sticker instead.
   bool as_sticker = 5;
   // Send as a document whatever the file is, so photos and videos keep
   // their full quality.
@@ -409,8 +594,11 @@ message SendMedia {
   // daemon cannot decode video; sent as the video's thumbnail. Empty for
   // none, and ignored for anything but a video.
   string thumbnail_path = 9;
-  // A voice note's waveform, as in Media; the UI makes it from the recording.
+  // The waveform of a voice note or a sticker's sound, as in Media; the UI
+  // makes it from the recording.
   bytes waveform = 10;
+  // An Ogg Opus file with the sound of a sticker; empty for a silent one.
+  string sound_path = 11;
 }
 
 // The user's favorite stickers, synced from the phone, then the stickers
@@ -434,6 +622,8 @@ message Sticker {
   // Set for favorites, which come from the phone rather than a message;
   // chat_jid and message_id are then empty.
   string favorite_id = 4;
+  // Whether it has sound.
+  bool sound = 5;
 }
 
 // Sends a known sticker again, reusing the uploaded file. Answered with
@@ -498,8 +688,39 @@ message ParticipantList {
   repeated Participant participants = 2;
 }
 
+// Lists the people in the address book, by name, to pick who to share.
+// Answered with contacts, or error.
+message ListContacts {
+  string account_id = 1;
+}
+
+message ContactList {
+  // Their ids are phone numbers.
+  repeated Participant contacts = 1;
+}
+
+// Shares people of the address book in a chat, in one message. Answered with
+// message_received, or error.
+message SendContacts {
+  string account_id = 1;
+  string chat_jid = 2;
+  repeated string contact_jids = 3;
+}
+
+// Sends a place on the map, in degrees. Answered with message_received, or
+// error.
+message SendLocation {
+  string account_id = 1;
+  string chat_jid = 2;
+  double latitude = 3;
+  double longitude = 4;
+  // What the place is called; can be empty.
+  string name = 5;
+}
+
 message Participant {
-  // The id to mention: the one the group uses to address the person.
+  // The id to mention: the one the group uses to address the person, or
+  // "all" for everyone in it, listed only when the user may mention them.
   string jid = 1;
   string name = 2;
   // Cached picture, empty when the person has none here.
@@ -544,6 +765,10 @@ message Settings {
   // Read by the UI: "" for the doodles, "plain", or "picture" for the
   // user's own, which the UI keeps in its data directory.
   string chat_background = 7;
+  // Read by the UI: open places in Google Maps instead of OpenStreetMap.
+  bool google_maps = 8;
+  // Show places on a map, fetched from OpenStreetMap.
+  bool maps = 9;
 }
 
 // Fetches a chat's profile or group picture into the cache. Answered with
@@ -551,6 +776,13 @@ message Settings {
 message FetchAvatar {
   string account_id = 1;
   string chat_jid = 2;
+}
+
+// The picture of a person without a chat here arrived, after FetchAvatar.
+message PersonAvatar {
+  string account_id = 1;
+  string jid = 2;
+  string avatar_path = 3;
 }
 
 // Fetches a message's media into the cache. Answered with ack at once;

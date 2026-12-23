@@ -5,8 +5,7 @@
 
 mod canvas;
 
-pub(super) use canvas::Canvas;
-use canvas::Tool;
+pub(super) use canvas::{Canvas, Tool};
 
 use super::*;
 use gettextrs::gettext;
@@ -327,12 +326,20 @@ impl Window {
             view.add_top_bar(&header);
             view.add_top_bar(&tools.options);
             view.set_content(Some(&canvas));
+            let sound = SoundBar::new(IMAGE_SOUND);
+            sound.hold(&send);
+            view.add_bottom_bar(&sound.stack);
             let dialog = adw::Dialog::builder()
                 .title(gettext("Create a Sticker"))
                 .content_width(FILL)
                 .content_height(FILL)
                 .child(&view)
                 .build();
+            dialog.connect_closed(glib::clone!(
+                #[strong]
+                sound,
+                move |_| sound.stop()
+            ));
             // Outside the macro, where the translation tools find it.
             let save_failed = gettext("Couldn't save the edited image");
             send.connect_clicked(glib::clone!(
@@ -346,15 +353,25 @@ impl Window {
                 ui,
                 #[strong]
                 tools,
-                move |_| {
+                move |send| {
                     let _keep = &tools;
                     let Some(edited) = save_edit(&canvas) else {
                         return ui.toast(&save_failed);
                     };
-                    dialog.close();
-                    let ui = ui.clone();
+                    send.set_sensitive(false);
+                    let (ui, sound, send) = (ui.clone(), sound.clone(), send.clone());
                     glib::spawn_future_local(async move {
-                        ui.send_new_sticker(std::path::Path::new(&edited)).await;
+                        let encoded = sound.encoded().await;
+                        send.set_sensitive(true);
+                        let sound = match encoded {
+                            Ok(encoded) => encoded,
+                            Err(e) => return sound.fail(&e),
+                        };
+                        dialog.close();
+                        match crate::sticker::from_file(std::path::Path::new(&edited)).await {
+                            Ok(webp) => ui.send_new_sticker(&webp, sound),
+                            Err(e) => ui.sticker_failed(&e),
+                        }
                     });
                 }
             ));
@@ -362,6 +379,9 @@ impl Window {
         });
     }
 }
+
+/// Longest sound of a sticker made from an image, in seconds.
+const IMAGE_SOUND: f64 = 10.0;
 
 /// Asks what to write, in a popover at (x, y) of the canvas.
 fn ask_text(canvas: &Canvas, x: f64, y: f64) {

@@ -62,38 +62,52 @@ its strokes.
 
 All of them live in `data/icons/hicolor/symbolic/actions/`.
 
-| Icon name | Meaning | Size |
-|---|---|---|
-| `wassup-tick-symbolic` | Message sent | 16×16 |
-| `wassup-double-tick-symbolic` | Message delivered or read | 16×16 |
-| `wassup-send-symbolic` | Send message | 16×16 |
-| `wassup-media-symbolic` | Photos and videos (also used in the attach menu) | 16×16 |
-| `wassup-stickers-symbolic` | Stickers | 16×16 |
-| `wassup-emoji-symbolic` | Emoji picker (round smiley) | 16×16 |
-| `wassup-document-symbolic` | Attach a document (page with a folded corner) | 16×16 |
-| `wassup-contact-symbolic` | Share a contact (head and shoulders) | 16×16 |
-| `wassup-poll-symbolic` | Create a poll (three vertical bars) | 16×16 |
-| `wassup-attach-symbolic` | Attach a file (paperclip, tilted 35°) | 16×16 |
-| `wassup-lock-symbolic` | Restricted chats and end-to-end encryption (padlock) | 16×16 |
-| `wassup-voice-note-symbolic` | Voice notes (microphone) | 16×16 |
-| `wassup-discard-symbolic` | Discard a voice note (trash can) | 16×16 |
-| `wassup-reply-symbolic` | Reply to a message (curved arrow) | 16×16 |
-| `wassup-play-symbolic` | Play audio | 16×16 |
-| `wassup-pause-symbolic` | Pause audio | 16×16 |
+Each is named `wassup-<icon>-symbolic` and drawn on a 16×16 canvas.
 
-Rules for any new interface icon, from the GNOME guidelines for UI icons:
+| Icon | Meaning |
+|---|---|
+| `tick` | Message sent |
+| `double-tick` | Message delivered or read |
+| `send` | Send message |
+| `attach` | Attach a file (paperclip, tilted 35°) |
+| `emoji` | Emoji picker (round smiley) |
+| `stickers`, `add-sticker` | Stickers, and making one |
+| `media` | Photos and videos |
+| `document` | Documents (page with a folded corner) |
+| `folder` | Choose a file |
+| `voice-note` | Voice notes (microphone) |
+| `play`, `pause` | Play and pause audio |
+| `sound` | Play the sound of a sticker (speaker) |
+| `waveform` | A sticker with sound, in the picker, where it does not play |
+| `reply`, `forward` | Reply to and forward a message (arrow inside a chat bubble) |
+| `react`, `copy`, `edit`, `delete`, `download` | The other actions of the message menu; `delete` also discards a voice note |
+| `blocked` | Deleted message |
+| `star`, `star-outline` | Add to and remove from the favorite stickers |
+| `crop`, `draw`, `text`, `undo`, `redo` | Image editor |
+| `chat`, `group-chat`, `channels`, `lock` | Kinds of chat; the padlock is for restricted ones |
+| `search`, `menu`, `close`, `previous`, `next` | Navigation |
+| `contact`, `location` | Share a contact or a location (map marker) |
+| `zoom-in`, `zoom-out` | See less or more of a sound or a video while cutting it |
+| `poll` | Create a poll |
+| `pin` | Not used yet: pinned chats |
+
+Rules for any new interface icon. They follow the GNOME guidelines for UI icons,
+except for the stroke, which is thinner than the 2 px they ask for: at 2 px the
+small details closed up and the set looked heavy next to the text.
 
 - 16×16 canvas, no exceptions: the double tick fits in it too.
-- 2 px strokes for the main features, never 1 px. Put stroke centers on
-  whole or half pixels so that the edges of horizontal and vertical lines
-  land on whole pixels.
+- 1.5 px strokes. Put stroke centers on quarter pixels (2.75, 13.25) so that the
+  outer edges of horizontal and vertical lines land on whole pixels.
+- The same box for everything: 12 px for squares, 14 px for circles, and corners
+  with a 2.25 px radius for containers.
 - Round caps and joins.
 - Flat and monochrome: no opacity, duotone, dithering, gradients or fixed
   colors, because the icon is recolored at runtime.
 - One idea per icon, and a simple orthogonal view.
-- Outline style, except for the send arrow, the play triangle, the pause
-  bars, the mountains of the media icon and small dots (eyes, sun), which
-  are solid.
+- Outline style, except for play, pause (2.5 px bars), the send arrow, the
+  filled star and small dots (eyes, sun, keyhole), which are solid.
+- An arrow on a message goes inside a chat bubble, and a bare one belongs to the
+  image editor, so that reply and undo are not mistaken for each other.
 
 ### Why the installed icons have no strokes
 
@@ -120,11 +134,12 @@ example with Inkscape's *Path → Stroke to Path*) before installing.
 |---|---|
 | `data/backgrounds/wassup-pattern-dark.svg` | Tile for dark mode: white strokes at 7% opacity |
 | `data/backgrounds/wassup-pattern-light.svg` | Tile for light mode: black strokes at 8% opacity |
+| `data/backgrounds/wassup-map-pin.svg` | Red pin on the map of a location; its tip is on the point |
 
 A 576×576 px seamless tile of original line doodles: the shaka hand, chat
 bubbles, ticks and a beach and surf theme (palm tree, wave, surfboard,
 shell, sun). The background is transparent, so it works over any color.
-Strokes are 1.5 px with round caps. This is a decorative pattern, not a UI icon, so the 2 px rule does not apply.
+Strokes are 1.5 px with round caps. This is a decorative pattern, not a UI icon, so the rules for those do not apply.
 
 The doodles are drawn for Wassup and do not copy WhatsApp's wallpaper.
 Both tiles are bundled into the UI binary with the icons. CSS media
@@ -167,8 +182,8 @@ guidelines and the [palette](https://developer.gnome.org/hig/reference/palette.h
 | Flat colors on straight surfaces, from the GNOME palette | Met |
 | No shadows outside the silhouette | Met |
 | Symbolic version of the app icon | Met |
-| UI icons on a 16×16 canvas, with 2 px strokes and no hairlines | Met |
-| UI icons aligned to the pixel grid | Met for horizontal and vertical edges; diagonals cannot align |
+| UI icons on a 16×16 canvas, with 2 px strokes and no hairlines | Canvas met; strokes are 1.5 px on purpose |
+| UI icons aligned to the pixel grid | Met for the outer edges of horizontal and vertical lines, not for the inner ones |
 | No opacity or gradients in symbolic icons | Met |
 | Bottom of the app icon on the template's baseline | Not checked: needs the template from App Icon Preview |
 | Appearance in context | Not checked: preview with App Icon Preview and Symbolic Preview |

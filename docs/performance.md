@@ -22,11 +22,38 @@ at least five minutes after the account connected, while idle.
 | 2026-12-01 | 0.2.0 | daemon | 1 | 34.1 MB | 36.1 MB | Release build, 5 min up, same account, now with 38 chats and 7229 messages |
 | 2026-12-01 | 0.2.0 | UI | 1 | 38.7 MB | 77.1 MB | Release build, software rendering, Twemoji, no chat open, 5 min up |
 | 2026-12-01 | 0.2.0 | UI | 1 | 56.0 MB | 95.0 MB | The same with a group chat full of photos, stickers, GIFs and voice notes open; the daemon stayed at 34.3 MB |
+| 2026-12-23 | 0.3.0 | daemon | 1 | 45.4 MB | 48.0 MB | Release RPM, same account, now with 44 chats and 10,661 messages |
+| 2026-12-23 | 0.3.0 | UI | 1 | 39.9 MB | 70.4 MB | Release RPM, software rendering, Twemoji, no chat open, 5 min up, on a virtual X11 screen; built just before the change to animated stickers below |
 
 The 0.2.0 rows come from the same account a month after the 0.1.0 rows, with
 twice the messages (3485 then, 7229 now) and 38 chats instead of 29, so they do
 not compare like for like: part of the 9 MB they add comes from the larger
-store, not from the code.
+store, not from the code. The same goes for the 0.3.0 rows, with half as many
+messages again.
+
+### Animated stickers
+
+Before its release, the UI of 0.3.0 was seen at 428 MB after use, with a chat
+full of stickers with sound open. The list keeps many more rows than fit on
+screen, each with a sticker's decoder and its 512 × 512 frames (about 3.5 MB),
+and glibc kept most of that memory once it was freed. Now a sticker is decoded
+only while it is on screen, and the UI calls `malloc_trim` after a chat, the
+video editor or an animation closes.
+
+The same account on 2026-12-23, with the release RPM and that change, in one run
+of the UI in which the sticker editor was opened too:
+
+| State | UI | Daemon | Together |
+|---|---|---|---|
+| Just opened, a chat with few stickers or GIFs, 1 to 2 min up | 61 MB | 38 MB | 99 MB |
+| A chat full of stickers with sound, scrolled and played, 4 min up | 151 MB | 38 MB | 189 MB |
+| Back in the first chat, 5 min up | 115 MB | 39 MB | 154 MB |
+
+The first two were read sooner than the five minutes of the method. The 428 MB
+came after a longer use, also with the editor, so the two do not compare exactly.
+For a run without the editor see
+[the comparison with Karere](#wassup-030-and-karere-471-in-the-same-chats). Of the 54 MB that stayed, about 28 MB are mapped files, such as
+the libraries that play sound and video, which remain loaded.
 
 ## Where the UI's memory goes
 
@@ -220,6 +247,7 @@ whole process tree.
 | Wassup 0.1.0-1, same account as Karere below | a4d2cd5 | Go daemon + GTK4, software rendering, release RPM, Noto Color Emoji | 2 | 334 MB | 388 MB | 324 MB |
 | Wassup, same account as Karere below | 6d55533 | The same with Twemoji, no chat open | 2 | 64 MB | | |
 | Wassup 0.2.0, same account, measured on 2026-12-01 | d42d321 | The same, no chat open; the account has grown to 38 chats and 7229 messages | 2 | 73 MB | 113 MB | |
+| Wassup 0.3.0, same account, measured on 2026-12-23 | 0.3.0 | The same, no chat open; the account has grown to 44 chats and 10,661 messages | 2 | 85 MB | 118 MB | |
 | Karere 4.3.4, same account as Wassup above | Flatpak | Chromium, WhatsApp Web | 9 | 1327 MB | 1990 MB | 1129 MB |
 
 The first two Wassup rows differ in build, rendering and history, so
@@ -235,14 +263,37 @@ neither is the figure to quote alone.
   possibly because of the history WhatsApp sends on linking, which Wassup
   processes but does not store; this was not checked.
 
-The last three rows, from 2026-10-27, are the release build with software
+The a4d2cd5, 6d55533 and last Karere rows, from 2026-10-27, are the release build with software
 rendering on an account that holds 29 chats and 3485 messages, with Karere
 open on the same account. The Wassup figures are taken at the same time
-for the daemon and the UI; the UI of the last Wassup row was started with
+for the daemon and the UI; the UI of the 6d55533 row was started with
 no chat open. The second of those rows is the sum of 29.8 MB for the
 daemon and 34.1 MB for the UI, five minutes after the UI started.
 
-Caveats: the accounts are different and hold different amounts of chat
+### Wassup 0.3.0 and Karere 4.7.1 in the same chats
+
+On 2026-12-23, with the same account linked to both and the same steps in each:
+a chat with few stickers or GIFs, then one full of stickers with sound, scrolled
+and with some played, then the first one again. PSS of every process, daemon
+included:
+
+| State | Wassup | Karere |
+|---|---|---|
+| The first chat, at least 5 min after opening | 97 MB (UI 59, daemon 38) | 1269 MB |
+| The chat full of stickers with sound | 133 MB (UI 92, daemon 41) | 1378 MB |
+| Back in the first chat, within a minute | 118 MB (UI 80, daemon 38) | 1404 MB |
+| Some 3 minutes later | 118 MB (UI 79, daemon 38) | 1367 MB |
+
+Wassup ran as two processes and Karere, from Flathub, as 17. One more process of
+Karere's sandbox could not be read, so its figures are a little low. How far each
+chat was scrolled and how many sounds were played was not counted, and both make
+the figures vary. Karere had been open for longer (11 to 30 minutes, against 5 to 14) and
+stayed in the background while Wassup was measured. Wassup held 55 chats and
+about 11,000 messages.
+
+### Caveats
+
+The accounts of the first table are different and hold different amounts of chat
 history, so the figures show the order of magnitude, not an exact ratio.
 The WhatsApp Web clients load the whole web app in a browser engine,
 which is where most of their memory goes.

@@ -44,7 +44,7 @@ impl VoiceBar {
             .css_classes(["circular", "suggested-action"])
             .build();
         let cancel = gtk::Button::builder()
-            .icon_name("wassup-discard-symbolic")
+            .icon_name("wassup-delete-symbolic")
             .tooltip_text(gettext("Discard Recording"))
             .css_classes(["circular", "flat"])
             .build();

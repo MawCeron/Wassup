@@ -3,6 +3,9 @@
 use super::*;
 use gettextrs::gettext;
 
+/// How many times a sticker's sound plays, as on the phone.
+const SOUND_PLAYS: u32 = 3;
+
 impl Window {
     /// Plays or pauses a message's audio, downloading it first if needed.
     pub(super) fn toggle_audio(self: &Rc<Self>, msg: &ipc::Message) {
@@ -19,11 +22,45 @@ impl Window {
             self.play_when_ready.borrow_mut().insert(msg.id.clone());
             self.request_media(msg);
         } else {
-            self.start_audio(&msg.id, &media.path);
+            self.start_audio(&msg.id, &media.path, 1);
         }
     }
 
-    pub(super) fn start_audio(self: &Rc<Self>, msg_id: &str, path: &str) {
+    /// Plays the sound of a sticker, or stops it, downloading it if needed.
+    pub(super) fn toggle_sound(self: &Rc<Self>, msg: &ipc::Message) {
+        let Some(media) = &msg.media else { return };
+        let playing = self.player.borrow().as_ref().map(|p| p.msg_id.clone());
+        if playing.as_deref() == Some(msg.id.as_str()) {
+            self.stop_audio();
+        } else if std::path::Path::new(&media.sound_path).exists() {
+            self.start_audio(&msg.id, &media.sound_path, SOUND_PLAYS);
+        } else {
+            self.play_when_ready.borrow_mut().insert(msg.id.clone());
+            self.request_media(msg);
+        }
+    }
+
+    /// Plays what was waiting for its download: an audio, or a sticker's sound.
+    pub(super) fn play_ready(self: &Rc<Self>, ready: &ipc::MediaReady) {
+        let sound = (0..self.messages.n_items())
+            .filter_map(|i| self.messages.item(i).and_downcast::<glib::BoxedAnyObject>())
+            .find_map(|item| {
+                let m = item.borrow::<ipc::Message>();
+                (m.id == ready.message_id).then(|| m.media.as_ref().map(|a| a.sound_path.clone()))
+            })
+            .flatten()
+            .unwrap_or_default();
+        if sound.is_empty() {
+            self.start_audio(&ready.message_id, &ready.path, 1);
+        } else if std::path::Path::new(&sound).exists() {
+            self.start_audio(&ready.message_id, &sound, SOUND_PLAYS);
+        } else {
+            self.toast(&gettext("Couldn't download the file"));
+        }
+    }
+
+    /// Plays a file for a message as many times as `plays`.
+    fn start_audio(self: &Rc<Self>, msg_id: &str, path: &str, plays: u32) {
         self.stop_audio();
         let duration = (0..self.messages.n_items())
             .filter_map(|i| self.messages.item(i).and_downcast::<glib::BoxedAnyObject>())
@@ -42,13 +79,34 @@ impl Window {
                 }
             }
         };
+        // A sticker starts over with its sound each time, to go along with it.
+        let together = Rc::new(Cell::new(plays == 1));
         media.connect_timestamp_notify({
-            let refresh = refresh.clone();
-            move |_| refresh()
+            let (refresh, together) = (refresh.clone(), together.clone());
+            let (ui, id) = (ui.clone(), msg_id.to_owned());
+            move |stream| {
+                refresh();
+                if !together.get()
+                    && (1..500_000).contains(&stream.timestamp())
+                    && let Some(ui) = ui.upgrade()
+                {
+                    together.set(true);
+                    ui.restart_sticker(&id);
+                }
+            }
         });
         media.connect_playing_notify(move |_| refresh());
+        let left = Cell::new(plays);
         media.connect_ended_notify(move |stream| {
-            if let Some(ui) = ui.upgrade().filter(|_| stream.is_ended()) {
+            let Some(ui) = ui.upgrade().filter(|_| stream.is_ended()) else {
+                return;
+            };
+            left.set(left.get().saturating_sub(1));
+            if left.get() > 0 {
+                together.set(false);
+                stream.seek(0);
+                stream.play();
+            } else {
                 ui.stop_audio();
             }
         });
@@ -70,19 +128,37 @@ impl Window {
         self.show_audio_state();
     }
 
+    /// Plays the animation of a sticker from its start, if it is on screen.
+    fn restart_sticker(&self, msg_id: &str) {
+        let picture = self
+            .rows
+            .borrow()
+            .get(msg_id)
+            .and_then(|r| r.picture.upgrade());
+        let path = (0..self.messages.n_items())
+            .filter_map(|i| self.messages.item(i).and_downcast::<glib::BoxedAnyObject>())
+            .find_map(|item| {
+                let m = item.borrow::<ipc::Message>();
+                (m.id == msg_id).then(|| m.media.as_ref().map(|a| a.path.clone()))
+            })
+            .flatten();
+        if let (Some(picture), Some(path)) = (picture, path) {
+            animation::play(&picture, &path, still_shows(&self.rows, msg_id));
+        }
+    }
+
     /// Frees the player; its row goes back to the start.
     pub(super) fn stop_audio(&self) {
         let Some(player) = self.player.take() else {
             return;
         };
         player.media.pause();
-        let row = self
-            .rows
-            .borrow()
-            .get(&player.msg_id)
-            .and_then(|r| r.audio.upgrade());
+        let (row, sound) = self.audio_widgets(&player.msg_id);
         if let Some(row) = row {
             show_audio(&row, player.duration, None);
+        }
+        if let Some(sound) = sound {
+            show_sound(&sound, false);
         }
     }
 
@@ -127,14 +203,37 @@ impl Window {
         let Some(player) = player.as_ref() else {
             return;
         };
-        let row = self
-            .rows
-            .borrow()
-            .get(&player.msg_id)
-            .and_then(|r| r.audio.upgrade());
+        let (row, sound) = self.audio_widgets(&player.msg_id);
         if let Some(row) = row {
             show_audio(&row, player.duration, Some(&player.media));
         }
+        if let Some(sound) = sound {
+            show_sound(&sound, true);
+        }
+    }
+
+    /// The audio row and the sound button of a message, if it is on screen.
+    fn audio_widgets(&self, msg_id: &str) -> (Option<gtk::Box>, Option<gtk::Button>) {
+        let rows = self.rows.borrow();
+        let row = rows.get(msg_id);
+        (
+            row.and_then(|r| r.audio.upgrade()),
+            row.and_then(|r| r.sound.upgrade()),
+        )
+    }
+}
+
+/// Shows on a sticker's sound button what pressing it does.
+pub(super) fn show_sound(button: &gtk::Button, playing: bool) {
+    let (icon, label) = if playing {
+        ("wassup-pause-symbolic", gettext("Stop"))
+    } else {
+        ("wassup-sound-symbolic", gettext("Play Sound"))
+    };
+    // Called many times a second while it plays.
+    if button.icon_name().as_deref() != Some(icon) {
+        button.set_icon_name(icon);
+        button.set_tooltip_text(Some(&label));
     }
 }
 

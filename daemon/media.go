@@ -47,7 +47,8 @@ func newDownloads() *downloads {
 }
 
 // mediaOf returns the part of a message needed to download its media, as a
-// message holding only that part, or nil when there is nothing to download.
+// message holding only that part, or what sharedOf returns when there is
+// nothing to download.
 func mediaOf(m *waE2E.Message) *waE2E.Message {
 	switch {
 	case m.GetImageMessage() != nil:
@@ -60,6 +61,14 @@ func mediaOf(m *waE2E.Message) *waE2E.Message {
 		return &waE2E.Message{AudioMessage: m.GetAudioMessage()}
 	case m.GetVideoMessage() != nil:
 		return &waE2E.Message{VideoMessage: m.GetVideoMessage()}
+	}
+	return sharedOf(m)
+}
+
+// soundOf is the sound of a sticker that has one, as an audio message, or nil.
+func soundOf(m *waE2E.Message) *waE2E.Message {
+	if audio := m.GetStickerMessage().GetAudioMessage(); audio != nil {
+		return &waE2E.Message{AudioMessage: audio}
 	}
 	return nil
 }
@@ -124,6 +133,9 @@ func (a *account) mediaPath(m *waE2E.Message) string {
 		return ""
 	}
 	file, ext := downloadable(m)
+	if len(file.GetFileSHA256()) == 0 {
+		return "" // Nothing to download, as in a contact.
+	}
 	return filepath.Join(a.mediaDir, hex.EncodeToString(file.GetFileSHA256())+ext)
 }
 
@@ -136,12 +148,18 @@ func (a *account) ipcMedia(blob []byte) *ipc.Media {
 	if err := proto.Unmarshal(blob, &m); err != nil {
 		return nil
 	}
+	if sharedOf(&m) != nil {
+		return nil // Shown as text and options.
+	}
 	media := &ipc.Media{}
 	switch {
 	case m.GetStickerMessage() != nil:
 		s := m.GetStickerMessage()
 		media.Kind, media.Width, media.Height, media.Size = ipc.MediaKind_MEDIA_KIND_STICKER, s.GetWidth(), s.GetHeight(), s.GetFileLength()
 		media.Favorite = a.isFavorite(context.Background(), s.GetFileSHA256())
+		if sound := soundOf(&m); sound != nil {
+			media.SoundPath = a.mediaPath(sound)
+		}
 	case m.GetDocumentMessage() != nil:
 		d := m.GetDocumentMessage()
 		media.Kind, media.FileName, media.Size = ipc.MediaKind_MEDIA_KIND_DOCUMENT, d.GetFileName(), d.GetFileLength()
@@ -248,7 +266,20 @@ func (a *account) fetchMedia(ctx context.Context, chatJID, msgID string) (string
 	if err := proto.Unmarshal(blob, &m); err != nil {
 		return "", err
 	}
-	path := a.mediaPath(&m)
+	path, err := a.fetchFile(ctx, &m)
+	if sound := soundOf(&m); err == nil && sound != nil {
+		// The sticker still shows without its sound.
+		if _, err := a.fetchFile(ctx, sound); err != nil {
+			a.log.Warn("download sticker sound", "id", msgID, "err", err)
+		}
+	}
+	return path, err
+}
+
+// fetchFile downloads the file of a message from mediaOf, unless it is cached,
+// and returns its path.
+func (a *account) fetchFile(ctx context.Context, m *waE2E.Message) (string, error) {
+	path := a.mediaPath(m)
 	if path == "" {
 		return "", errors.New("no media cache directory")
 	}
@@ -263,7 +294,7 @@ func (a *account) fetchMedia(ctx context.Context, chatJID, msgID string) (string
 		return "", err
 	}
 	defer os.Remove(tmp.Name())
-	file, _ := downloadable(&m)
+	file, _ := downloadable(m)
 	err = a.client.DownloadToFile(ctx, file, tmp)
 	if closeErr := tmp.Close(); err == nil {
 		err = closeErr
@@ -354,8 +385,11 @@ type mediaOptions struct {
 	VoiceNote bool
 	// AsGif sends an MP4 as a GIF.
 	AsGif bool
-	// Waveform is a voice note's, the UI having made it from the recording.
+	// Waveform is of the voice note or the sound, the UI having made it from
+	// the recording.
 	Waveform []byte
+	// Sound is an Ogg Opus file with the sound of a sticker.
+	Sound string
 }
 
 // sendMedia uploads a local file and sends it: JPEG and PNG as a photo,
@@ -396,24 +430,29 @@ func (a *account) sendMedia(ctx context.Context, chat, path string, o mediaOptio
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, nil, err
 	}
-	// UploadReader encrypts through this file instead of holding it in memory.
-	tmp, err := os.CreateTemp(a.mediaDir, ".upload-*")
-	if err != nil {
-		return nil, nil, err
+	// The sound goes first: without it there is no sticker to send.
+	var sound *waE2E.AudioMessage
+	var soundFile *os.File
+	if o.AsSticker && o.Sound != "" {
+		if soundFile, err = os.Open(o.Sound); err != nil {
+			return nil, nil, err
+		}
+		defer soundFile.Close()
+		if sound, err = a.uploadOpus(ctx, soundFile, o.Waveform); err != nil {
+			return nil, nil, err
+		}
 	}
-	defer os.Remove(tmp.Name())
-	defer tmp.Close()
 	kind := whatsmeow.MediaDocument
 	if photo || o.AsSticker {
 		kind = whatsmeow.MediaImage // Stickers use the image keys too.
 	} else if video {
 		kind = whatsmeow.MediaVideo
-	} else if o.VoiceNote {
-		kind = whatsmeow.MediaAudio
 	}
-	up, err := a.client.UploadReader(ctx, f, tmp, kind)
-	if err != nil {
-		return nil, nil, err
+	var up whatsmeow.UploadResponse
+	if !o.VoiceNote {
+		if up, err = a.upload(ctx, f, kind); err != nil {
+			return nil, nil, err
+		}
 	}
 
 	var text *string
@@ -426,8 +465,11 @@ func (a *account) sendMedia(ctx context.Context, chat, path string, o mediaOptio
 		content = &waE2E.Message{StickerMessage: &waE2E.StickerMessage{
 			URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey, Mimetype: proto.String("image/webp"),
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
-			Width: proto.Uint32(512), Height: proto.Uint32(512),
+			Width: proto.Uint32(512), Height: proto.Uint32(512), IsAnimated: proto.Bool(animatedWebP(head[:n])),
 		}}
+		if sound != nil {
+			content.StickerMessage.Audio = &waE2E.StickerMessage_AudioMessage{AudioMessage: sound}
+		}
 	} else if photo {
 		if _, err := f.Seek(0, io.SeekStart); err != nil {
 			return nil, nil, err
@@ -441,17 +483,12 @@ func (a *account) sendMedia(ctx context.Context, chat, path string, o mediaOptio
 			Width: proto.Uint32(uint32(size.Width)), Height: proto.Uint32(uint32(size.Height)), Caption: text,
 		}}
 	} else if o.VoiceNote {
-		info, err := f.Stat()
+		note, err := a.uploadOpus(ctx, f, o.Waveform)
 		if err != nil {
 			return nil, nil, err
 		}
-		content = &waE2E.Message{AudioMessage: &waE2E.AudioMessage{
-			URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
-			Mimetype:      proto.String("audio/ogg; codecs=opus"),
-			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
-			Seconds: proto.Uint32(oggOpusSeconds(f, info.Size())), PTT: proto.Bool(true),
-			Waveform: validWaveform(o.Waveform),
-		}}
+		note.PTT = proto.Bool(true)
+		content = &waE2E.Message{AudioMessage: note}
 	} else if video {
 		info, err := f.Stat()
 		if err != nil {
@@ -479,7 +516,51 @@ func (a *account) sendMedia(ctx context.Context, chat, path string, o mediaOptio
 	if err := a.cacheCopy(f, content); err != nil {
 		a.log.Warn("cache sent media", "err", err)
 	}
+	if sound != nil {
+		if err := a.cacheCopy(soundFile, soundOf(content)); err != nil {
+			a.log.Warn("cache sent sound", "err", err)
+		}
+	}
 	return a.send(ctx, chat, content)
+}
+
+// upload encrypts a file and puts it on WhatsApp's servers.
+func (a *account) upload(ctx context.Context, f *os.File, kind whatsmeow.MediaType) (whatsmeow.UploadResponse, error) {
+	// UploadReader encrypts through this file instead of holding it in memory.
+	tmp, err := os.CreateTemp(a.mediaDir, ".upload-*")
+	if err != nil {
+		return whatsmeow.UploadResponse{}, err
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	return a.client.UploadReader(ctx, f, tmp, kind)
+}
+
+// uploadOpus uploads an Ogg Opus recording and describes it as audio.
+func (a *account) uploadOpus(ctx context.Context, f *os.File, waveform []byte) (*waE2E.AudioMessage, error) {
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	head := make([]byte, 512)
+	if n, _ := f.ReadAt(head, 0); http.DetectContentType(head[:n]) != "application/ogg" {
+		return nil, errors.New("recordings must be Ogg Opus files")
+	}
+	up, err := a.upload(ctx, f, whatsmeow.MediaAudio)
+	if err != nil {
+		return nil, err
+	}
+	return &waE2E.AudioMessage{
+		URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
+		Mimetype:      proto.String("audio/ogg; codecs=opus"),
+		FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
+		Seconds: proto.Uint32(oggOpusSeconds(f, info.Size())), Waveform: validWaveform(waveform),
+	}, nil
+}
+
+// animatedWebP reports whether a WebP file that starts with head is animated.
+func animatedWebP(head []byte) bool {
+	return len(head) > 20 && string(head[12:16]) == "VP8X" && head[20]&0x02 != 0
 }
 
 // cacheCopy keeps a sent file in the cache, so it shows without being

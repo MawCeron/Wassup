@@ -23,7 +23,9 @@ func contextsOf(m *waE2E.Message) []*waE2E.ContextInfo {
 		m.GetDocumentMessage().GetContextInfo(),
 		m.GetStickerMessage().GetContextInfo(),
 		m.GetContactMessage().GetContextInfo(),
+		m.GetContactsArrayMessage().GetContextInfo(),
 		m.GetLocationMessage().GetContextInfo(),
+		m.GetPollCreationMessage().GetContextInfo(),
 	}
 }
 
@@ -44,7 +46,7 @@ func quoteOf(m *waE2E.Message) *ipc.Quote {
 	if c == nil {
 		return nil
 	}
-	quoted := c.GetQuotedMessage()
+	quoted, _ := ordinary(c.GetQuotedMessage())
 	kind, voice := quotedKind(quoted)
 	full := quotedText(quoted)
 	if kind != ipc.MediaKind_MEDIA_KIND_UNSPECIFIED && full == mediaLabel(kind, voice) {
@@ -166,10 +168,12 @@ func quotedText(m *waE2E.Message) string {
 	case m.GetDocumentMessage() != nil:
 		d := m.GetDocumentMessage()
 		return orLabel(d.GetCaption(), orLabel(d.GetFileName(), tr("Document")))
-	case m.GetContactMessage() != nil:
-		return orLabel(m.GetContactMessage().GetDisplayName(), tr("Contact"))
-	case m.GetLocationMessage() != nil, m.GetLiveLocationMessage() != nil:
-		return tr("Location")
+	case m.GetContactMessage() != nil, m.GetContactsArrayMessage() != nil:
+		return orLabel(sharedText(m), tr("Contact"))
+	case m.GetLocationMessage() != nil:
+		return orLabel(sharedText(m), tr("Location"))
+	case pollOf(m) != nil:
+		return orLabel(pollOf(m).GetName(), tr("Poll"))
 	}
 	return tr("Message")
 }
@@ -201,7 +205,7 @@ func (a *account) quoteFromBlob(ctx context.Context, blob []byte) *ipc.Quote {
 }
 
 func (a *account) nameQuote(ctx context.Context, q *ipc.Quote) {
-	q.Text = a.namedMentions(ctx, q.Text)
+	q.Text = a.namedMentions(ctx, q.Text, "")
 	sender, err := types.ParseJID(q.SenderJid)
 	if err != nil {
 		return

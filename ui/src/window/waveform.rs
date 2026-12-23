@@ -151,6 +151,17 @@ pub(super) fn levels_in(output: &str) -> Vec<f64> {
 /// Boils the levels down to `BARS` values from 0 to 100, the loudest bar
 /// being 100, as the phone scales its own. Empty for silence or no levels.
 pub(super) fn bars_from_levels(db: &[f64]) -> Vec<u8> {
+    bars_against(db, loudest(db))
+}
+
+/// The loudest of some levels, in dB.
+pub(super) fn loudest(db: &[f64]) -> f64 {
+    db.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+}
+
+/// The same, with 100 for this level instead of the loudest bar, so that a
+/// quiet part of a sound looks quiet.
+pub(super) fn bars_against(db: &[f64], loudest: f64) -> Vec<u8> {
     if db.is_empty() {
         return Vec::new();
     }
@@ -165,7 +176,7 @@ pub(super) fn bars_from_levels(db: &[f64]) -> Vec<u8> {
                 .fold(0.0, f64::max)
         })
         .collect();
-    let loudest = bars.iter().copied().fold(0.0, f64::max);
+    let loudest = amplitude(loudest);
     if loudest <= 0.0 {
         return Vec::new();
     }

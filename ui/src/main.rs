@@ -1,5 +1,6 @@
 mod emoji_font;
 mod ipc;
+mod memory;
 mod sticker;
 mod window;
 

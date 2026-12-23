@@ -4,6 +4,9 @@
 use super::*;
 use gettextrs::gettext;
 
+/// Writes MP4 files that can start to play before they are whole.
+const GIF_MUXER: [&str; 2] = ["mp4mux", "faststart=true"];
+
 impl Window {
     pub(super) fn show_gifs(self: &Rc<Self>, gifs: Vec<ipc::Gif>) {
         while let Some(child) = self.gif_grid.first_child() {
@@ -74,7 +77,7 @@ impl Window {
         let tile = gtk::Button::builder()
             .child(
                 &gtk::Image::builder()
-                    .icon_name("document-open-symbolic")
+                    .icon_name("wassup-folder-symbolic")
                     .pixel_size(32)
                     .build(),
             )
@@ -111,7 +114,11 @@ impl Window {
             move |result| {
                 if let (Some(ui), Some(path)) = (ui.upgrade(), result.ok().and_then(|f| f.path())) {
                     glib::spawn_future_local(async move {
-                        let path = path.to_string_lossy().into_owned();
+                        // GIFs have no sound, so the video goes without its own.
+                        let path = match without_sound(&path, &GIF_MUXER).await {
+                            Ok(copy) => copy.to_string_lossy().into_owned(),
+                            Err(e) => return ui.toast(&e),
+                        };
                         let frame = ui.video_frame(&path).await.unwrap_or_default();
                         ui.send_file(Outgoing {
                             path: &path,
