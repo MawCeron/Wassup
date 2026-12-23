@@ -113,9 +113,21 @@ func (a *account) expire(ctx context.Context, now time.Time) (map[string][]strin
 	if len(expired) == 0 {
 		return nil, nil
 	}
+	// Which of them were unread is known only before they go.
+	unread := map[string]int{}
+	for chat, ids := range expired {
+		if unread[chat], err = a.unreadAmong(ctx, chat, ids); err != nil {
+			return nil, err
+		}
+	}
 	_, err = a.db.ExecContext(ctx, `DELETE FROM wassup_messages WHERE expires_at_ms > 0 AND expires_at_ms <= ?`, now.UnixMilli())
 	if err != nil {
 		return nil, err
+	}
+	for chat, n := range unread {
+		if err := a.dropUnread(ctx, chat, n); err != nil {
+			return nil, err
+		}
 	}
 	// Their reactions and votes go with them.
 	for _, table := range []string{"wassup_reactions", "wassup_poll_votes"} {

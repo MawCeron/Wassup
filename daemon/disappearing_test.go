@@ -80,3 +80,84 @@ func TestDisappearingMessages(t *testing.T) {
 		t.Fatal("a shared sticker file was deleted")
 	}
 }
+
+func TestUnreadCountFollowsRemovedMessages(t *testing.T) {
+	ctx := context.Background()
+	accounts, err := openAccounts(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeAccounts(accounts)
+	a := accounts[0]
+	a.mediaDir = t.TempDir()
+	d := newDaemon(accounts, nil)
+	defer d.wait() // Before the accounts close.
+	chat := types.NewJID("5215550000001", types.DefaultUserServer)
+	sent := time.Unix(1_700_000_000, 0)
+	save := func(id string, at time.Duration, fromMe bool, m *waE2E.Message) {
+		t.Helper()
+		d.onMessage(a, &events.Message{
+			Info: types.MessageInfo{
+				MessageSource: types.MessageSource{Chat: chat, Sender: chat, IsFromMe: fromMe},
+				ID:            id,
+				Timestamp:     sent.Add(at),
+			},
+			Message: m,
+		})
+	}
+	unread := func() uint32 {
+		t.Helper()
+		var n uint32
+		if err := a.db.QueryRowContext(ctx, `SELECT unread_count FROM wassup_chats WHERE jid = ?`, chat.String()).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	day := &waE2E.ContextInfo{Expiration: proto.Uint32(86400)}
+	expiring := func(text string) *waE2E.Message {
+		return &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(text), ContextInfo: day}}
+	}
+	plain := func(text string) *waE2E.Message { return &waE2E.Message{Conversation: proto.String(text)} }
+
+	// "read" is older than the user's reply, so it was already read.
+	save("read", 0, false, plain("old"))
+	save("mine", time.Second, true, plain("reply"))
+	save("a", 2*time.Second, false, expiring("gone soon"))
+	save("b", 3*time.Second, false, expiring("gone soon too"))
+	save("c", 4*time.Second, false, plain("stays"))
+	save("d", 5*time.Second, false, plain("stays too"))
+	if got := unread(); got != 4 {
+		t.Fatalf("unread %d before removals, want 4", got)
+	}
+
+	// Two unread messages expire in the same sweep.
+	expired, err := a.expire(ctx, sent.Add(25*time.Hour))
+	if err != nil || len(expired[chat.String()]) != 2 {
+		t.Fatalf("expired %v, %v; want the two timed messages", expired, err)
+	}
+	if got := unread(); got != 2 {
+		t.Fatalf("unread %d after expiry, want 2", got)
+	}
+
+	// Deleting a message that was already read leaves the count alone.
+	if ok, err := a.removeMessage(ctx, chat.String(), "read"); err != nil || !ok {
+		t.Fatalf("remove read message: %v, %v", ok, err)
+	}
+	if got := unread(); got != 2 {
+		t.Fatalf("unread %d after deleting a read message, want 2", got)
+	}
+
+	// Deleting an unread message takes it out of the count.
+	if ok, err := a.removeMessage(ctx, chat.String(), "d"); err != nil || !ok {
+		t.Fatalf("remove unread message: %v, %v", ok, err)
+	}
+	if got := unread(); got != 1 {
+		t.Fatalf("unread %d after deleting an unread message, want 1", got)
+	}
+	if ok, err := a.removeMessage(ctx, chat.String(), "missing"); err != nil || ok {
+		t.Fatalf("remove missing message: %v, %v", ok, err)
+	}
+	if got := unread(); got != 1 {
+		t.Fatalf("unread %d after deleting nothing, want 1", got)
+	}
+}
