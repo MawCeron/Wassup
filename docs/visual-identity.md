@@ -87,6 +87,7 @@ Each is named `wassup-<icon>-symbolic` and drawn on a 16×16 canvas.
 | `chat`, `group-chat`, `channels`, `lock` | Kinds of chat; the padlock is for restricted ones |
 | `search`, `menu`, `close`, `previous`, `next` | Navigation |
 | `contact`, `location` | Share a contact or a location (map marker) |
+| `zoom-in`, `zoom-out` | See less or more of a sound or a video while cutting it |
 | `poll` | Create a poll |
 | `pin` | Not used yet: pinned chats |
 
