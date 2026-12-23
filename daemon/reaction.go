@@ -19,7 +19,11 @@ func (a *account) onReaction(ctx context.Context, e *events.Message) *ipc.Reacti
 		return nil
 	}
 	chat, msgID := e.Info.Chat.String(), r.GetKey().GetID()
-	if err := a.setReaction(ctx, chat, msgID, e.Info.Sender.ToNonAD().String(), r.GetText()); err != nil {
+	sender := a.byPhone(ctx, e.Info.Sender)
+	if a.isOwn(sender.String()) && a.client.Store.ID != nil {
+		sender = a.client.Store.ID.ToNonAD()
+	}
+	if err := a.setReaction(ctx, chat, msgID, sender.String(), r.GetText()); err != nil {
 		a.log.Warn("save reaction", "err", err)
 		return nil
 	}

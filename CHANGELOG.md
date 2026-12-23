@@ -6,6 +6,11 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A reaction changed or taken back on the phone no longer stays next to the new
+  one in chats with hidden ids (LID), which counted one person twice.
+
 ## [0.3.0] - 2026-12-23
 
 More kinds of message, on more distributions.
