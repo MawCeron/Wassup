@@ -179,11 +179,10 @@ chats, in one session with each:
 | A chat full of animated stickers with sound | 133 MB | 1,378 MB |
 | Back in the first chat, some 3 minutes later | 118 MB | 1,367 MB |
 
-An earlier session with Wassup went from 99 MB to 189 MB in the chat full of
-stickers, as it depends on what is seen and played. Emoji are drawn with a bitmap font that the package carries,
-because the default emoji font makes the UI grow by hundreds of megabytes once
-emoji are shown. Method, caveats and every figure are in
-[`docs/performance.md`](docs/performance.md).
+The figures vary with what is seen and played. Emoji are drawn with a bitmap
+font that the package carries, because the default emoji font makes the UI grow
+by hundreds of megabytes once emoji are shown. Method, caveats and every figure
+are in [`docs/performance.md`](docs/performance.md).
 
 Beyond that, memory depends mostly on the media in your chats, not on Wassup
 itself. A photo, a video or an animated sticker has to be decoded to be shown,
