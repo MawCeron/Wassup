@@ -5,8 +5,7 @@
 
 mod canvas;
 
-pub(super) use canvas::Canvas;
-use canvas::Tool;
+pub(super) use canvas::{Canvas, Tool};
 
 use super::*;
 use gettextrs::gettext;

@@ -91,7 +91,8 @@ enum Grab {
 }
 
 pub struct State {
-    image: Option<gdk::Texture>,
+    /// A picture, or a video while it plays.
+    image: Option<gdk::Paintable>,
     crop: Area,
     strokes: Vec<Stroke>,
     labels: Vec<Label>,
@@ -144,9 +145,9 @@ impl Default for State {
 
 impl State {
     fn image_size(&self) -> (f32, f32) {
-        self.image
-            .as_ref()
-            .map_or((0.0, 0.0), |t| (t.width() as f32, t.height() as f32))
+        self.image.as_ref().map_or((0.0, 0.0), |i| {
+            (i.intrinsic_width() as f32, i.intrinsic_height() as f32)
+        })
     }
 
     fn short_side(&self) -> f32 {
@@ -256,9 +257,9 @@ glib::wrapper! {
 }
 
 /// Draws the image and what was added to it, in image pixels.
-fn paint(widget: &Canvas, snapshot: &gtk::Snapshot, state: &State, image: &gdk::Texture) {
+fn paint(widget: &Canvas, snapshot: &gtk::Snapshot, state: &State, image: &gdk::Paintable) {
     let (iw, ih) = state.image_size();
-    snapshot.append_texture(image, &Rect::new(0.0, 0.0, iw, ih));
+    image.snapshot(snapshot, f64::from(iw), f64::from(ih));
     for stroke in &state.strokes {
         let builder = gsk::PathBuilder::new();
         let (x0, y0) = stroke.points[0];
@@ -461,18 +462,19 @@ fn centered_square(c: Area) -> Area {
 }
 
 impl Canvas {
-    pub fn new(image: gdk::Texture) -> Self {
+    pub fn new(image: impl IsA<gdk::Paintable>) -> Self {
         let canvas: Self = glib::Object::new();
+        let image = image.upcast();
         {
             let mut state = canvas.imp().state.borrow_mut();
-            let (w, h) = (image.width() as f32, image.height() as f32);
+            state.image = Some(image);
+            let (w, h) = state.image_size();
             state.crop = Area {
                 x: 0.0,
                 y: 0.0,
                 w,
                 h,
             };
-            state.image = Some(image);
         }
         canvas.set_hexpand(true);
         canvas.set_vexpand(true);
@@ -548,6 +550,11 @@ impl Canvas {
             }
         }
         self.queue_draw();
+    }
+
+    /// The crop as it is now, in image pixels.
+    pub fn crop(&self) -> Area {
+        self.imp().state.borrow().crop
     }
 
     /// Goes back to the crop there was when cropping began.

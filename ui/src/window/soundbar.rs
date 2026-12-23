@@ -16,13 +16,22 @@ pub(super) struct SoundBar {
     recorded: gtk::Label,
     play: gtk::Button,
     trim: Rc<Trim>,
+    /// Shown instead of the part when the sound is the video's, cut with it.
+    with_video: gtk::Label,
     length: gtk::Label,
     /// Longest sound, in seconds.
-    longest: f64,
+    longest: Cell<f64>,
+    /// The sound of the video the sticker is made from, the part of the video
+    /// chosen, and what starts that part over.
+    video: RefCell<Option<Video>>,
+    use_video: gtk::Button,
+    uses_video: Cell<bool>,
     sound: RefCell<Option<Rc<Sound>>>,
     recording: RefCell<Option<gio::Subprocess>>,
     player: RefCell<Option<gtk::MediaFile>>,
 }
+
+type Video = (Rc<Sound>, Rc<Trim>, Rc<dyn Fn()>);
 
 impl SoundBar {
     pub(super) fn new(longest: f64) -> Rc<Self> {
@@ -56,8 +65,13 @@ impl SoundBar {
             .wrap(true)
             .visible(false)
             .build();
+        let use_video = gtk::Button::builder()
+            .label(gettext("Use the Video's Sound"))
+            .visible(false)
+            .build();
         let add = row();
         add.set_halign(gtk::Align::Center);
+        add.append(&use_video);
         add.append(&file);
         add.append(&record);
         add.append(&problem);
@@ -91,6 +105,13 @@ impl SoundBar {
             .build();
         let chosen = row();
         chosen.append(&play);
+        let with_video = gtk::Label::builder()
+            .label(gettext("The video's sound"))
+            .xalign(0.0)
+            .hexpand(true)
+            .visible(false)
+            .build();
+        chosen.append(&with_video);
         chosen.append(&trim.area);
         chosen.append(&length);
         chosen.append(&remove);
@@ -105,13 +126,22 @@ impl SoundBar {
             recorded,
             play,
             trim,
+            with_video,
             length,
-            longest,
+            longest: Cell::new(longest),
+            video: RefCell::default(),
+            use_video,
+            uses_video: Cell::new(false),
             sound: RefCell::default(),
             recording: RefCell::default(),
             player: RefCell::default(),
         });
         show_sound(&this.play, false);
+        this.use_video.connect_clicked(glib::clone!(
+            #[weak]
+            this,
+            move |_| this.take_video()
+        ));
         file.connect_clicked(glib::clone!(
             #[weak]
             this,
@@ -132,8 +162,7 @@ impl SoundBar {
             this,
             move |_| {
                 this.stop();
-                this.sound.take();
-                this.stack.set_visible_child_name("add");
+                this.fail("");
             }
         ));
         this.play.connect_clicked(glib::clone!(
@@ -171,9 +200,66 @@ impl SoundBar {
         let Some(sound) = self.sound.borrow().clone() else {
             return Ok(None);
         };
-        let (from, to) = self.trim.part();
+        let (from, to) = self.part();
         let file = sound.encode(from, to).await?;
         Ok(Some((file, sound.bars(from, to))))
+    }
+
+    /// The part of the sound chosen, from and to, in seconds.
+    fn part(&self) -> (f64, f64) {
+        let video = self.video.borrow();
+        match video.as_ref().filter(|_| self.uses_video.get()) {
+            Some((sound, cut, _)) => {
+                let (from, to) = cut.part();
+                (from.min(sound.seconds), to.min(sound.seconds))
+            }
+            None => self.trim.part(),
+        }
+    }
+
+    /// Reads the sound of the video the sticker is made from, and uses it until
+    /// another is chosen. `restart` starts the part of the video over.
+    pub(super) async fn offer_video(
+        &self,
+        path: &std::path::Path,
+        cut: Rc<Trim>,
+        restart: impl Fn() + 'static,
+    ) {
+        self.stack.set_sensitive(false);
+        // A video without sound is no problem: it just does not offer it.
+        if let Ok(sound) = Sound::from_file(path).await {
+            cut.set_bars(sound.bars(0.0, sound.seconds));
+            self.video
+                .replace(Some((Rc::new(sound), cut, Rc::new(restart))));
+            self.use_video.set_visible(true);
+            self.take_video();
+        }
+        self.stack.set_sensitive(true);
+    }
+
+    fn take_video(&self) {
+        if let Some((sound, ..)) = self.video.borrow().as_ref() {
+            self.sound.replace(Some(sound.clone()));
+            self.show_chosen(true);
+        }
+    }
+
+    fn show_chosen(&self, uses_video: bool) {
+        self.uses_video.set(uses_video);
+        self.with_video.set_visible(uses_video);
+        self.trim.area.set_visible(!uses_video);
+        self.length.set_visible(!uses_video);
+        self.show_problem("");
+        self.stack.set_visible_child_name("sound");
+    }
+
+    /// The video was cut again, to this many seconds: no sound outlasts it.
+    pub(super) fn video_cut(&self, seconds: f64) {
+        self.longest.set(seconds);
+        self.trim.limit(seconds);
+        if self.uses_video.get() {
+            self.stop();
+        }
     }
 
     /// Stops playing and recording.
@@ -188,20 +274,18 @@ impl SoundBar {
     }
 
     fn show_length(&self) {
-        let (from, to) = self.trim.part();
-        // TRANSLATORS: {} is a length in seconds, such as 3.5.
-        let text = gettext("{} s").replace("{}", &format!("{:.1}", to - from));
-        self.length.set_label(&text);
+        self.length.set_label(&seconds_text(self.trim.part()));
     }
 
     /// Says that the sound can't be used, and offers to add another.
     pub(super) fn fail(&self, problem: &str) {
         self.sound.take();
+        self.uses_video.set(false);
         self.show_problem(problem);
         self.stack.set_visible_child_name("add");
     }
 
-    fn show_problem(&self, problem: &str) {
+    pub(super) fn show_problem(&self, problem: &str) {
         self.problem.set_label(problem);
         self.problem.set_visible(!problem.is_empty());
     }
@@ -209,12 +293,11 @@ impl SoundBar {
     fn take(&self, sound: Result<Sound, String>) {
         match sound {
             Ok(sound) => {
-                self.trim
-                    .reset(sound.seconds, self.longest, sound.bars(0.0, sound.seconds));
+                let bars = sound.bars(0.0, sound.seconds);
+                self.trim.reset(sound.seconds, self.longest.get(), bars);
                 self.sound.replace(Some(Rc::new(sound)));
                 self.show_length();
-                self.show_problem("");
-                self.stack.set_visible_child_name("sound");
+                self.show_chosen(false);
             }
             Err(e) => self.fail(&e),
         }
@@ -255,7 +338,7 @@ impl SoundBar {
         };
         self.recording.replace(Some(process.clone()));
         self.stack.set_visible_child_name("recording");
-        let (started, longest) = (std::time::Instant::now(), self.longest);
+        let (started, longest) = (std::time::Instant::now(), self.longest.get());
         let this = Rc::downgrade(self);
         let tick = move || {
             let Some(this) = this.upgrade() else {
@@ -307,14 +390,14 @@ impl SoundBar {
         }
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let part = this.trim.part();
+            let part = this.part();
             let file = match this.encoded().await {
                 Ok(Some((file, _))) => file,
                 Ok(None) => return,
                 Err(e) => return this.fail(&e),
             };
             // It may have been cut again, played or removed meanwhile.
-            let stale = part != this.trim.part()
+            let stale = part != this.part()
                 || this.player.borrow().is_some()
                 || this.sound.borrow().is_none();
             if stale {
@@ -346,6 +429,11 @@ impl SoundBar {
                 std::fs::remove_file(&file).ok();
             });
             media.play();
+            if let Some((.., restart)) = this.video.borrow().as_ref()
+                && this.uses_video.get()
+            {
+                restart();
+            }
             this.player.replace(Some(media));
             show_sound(&this.play, true);
         });

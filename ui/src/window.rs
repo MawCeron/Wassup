@@ -13,6 +13,7 @@ use crate::ipc::{self, event, request};
 mod animation;
 mod audio;
 mod background;
+mod clip;
 mod download;
 mod editor;
 mod forward;

@@ -105,7 +105,7 @@ impl Window {
         self.sticker_sections[0].1.insert(&self.create_tile(), 0);
     }
 
-    /// The tile that starts the sticker grid, to make a sticker from an image.
+    /// The tile that starts the sticker grid, to make a sticker from an image or a video.
     fn create_tile(self: &Rc<Self>) -> gtk::Button {
         let tile = gtk::Button::builder()
             .child(
@@ -117,24 +117,25 @@ impl Window {
             .width_request(STICKER_THUMB)
             .height_request(STICKER_THUMB)
             .css_classes(["flat"])
-            .tooltip_text(gettext("Create from Image…"))
+            .tooltip_text(gettext("Create from Image or Video…"))
             .build();
         tile.update_property(&[gtk::accessible::Property::Label(&gettext(
-            "Create from Image…",
+            "Create from Image or Video…",
         ))]);
         tile.connect_clicked(glib::clone!(
             #[weak(rename_to = ui)]
             self,
-            move |_| ui.choose_sticker_image()
+            move |_| ui.choose_sticker_source()
         ));
         tile
     }
 
-    pub(super) fn choose_sticker_image(self: &Rc<Self>) {
+    pub(super) fn choose_sticker_source(self: &Rc<Self>) {
         self.sticker_popover.popdown();
         let images = gtk::FileFilter::new();
-        images.set_name(Some(&gettext("Images")));
+        images.set_name(Some(&gettext("Images and Videos")));
         images.add_mime_type("image/*");
+        images.add_mime_type("video/*");
         let filters = gio::ListStore::new::<gtk::FileFilter>();
         filters.append(&images);
         let dialog = gtk::FileDialog::builder()
@@ -148,7 +149,12 @@ impl Window {
             None::<&gio::Cancellable>,
             move |result| {
                 if let (Some(ui), Some(path)) = (ui.upgrade(), result.ok().and_then(|f| f.path())) {
-                    ui.edit_sticker(&path.to_string_lossy());
+                    let kind = gio::content_type_guess(Some(&path), None::<&[u8]>).0;
+                    if gio::content_type_is_mime_type(&kind, "video/*") {
+                        ui.sticker_from_video(path);
+                    } else {
+                        ui.edit_sticker(&path.to_string_lossy());
+                    }
                 }
             },
         );

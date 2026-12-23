@@ -120,6 +120,21 @@ impl Trim {
         self.area.queue_draw();
     }
 
+    /// Shows how loud each moment is.
+    pub(super) fn set_bars(&self, bars: Vec<u8>) {
+        self.bars.replace(bars);
+        self.area.queue_draw();
+    }
+
+    /// Changes how many seconds can be chosen, and shortens the part to them.
+    pub(super) fn limit(&self, longest: f64) {
+        self.longest.set(longest);
+        let (from, to) = self.part.get();
+        if to - from > longest {
+            self.choose(Grab::To, from + longest);
+        }
+    }
+
     /// The part chosen, from and to, in seconds.
     pub(super) fn part(&self) -> (f64, f64) {
         self.part.get()
@@ -233,6 +248,12 @@ impl Trim {
             cr.fill().ok();
         }
     }
+}
+
+/// How long a part is, in words.
+pub(super) fn seconds_text(part: (f64, f64)) -> String {
+    // TRANSLATORS: {} is a length in seconds, such as 3.5.
+    gettext("{} s").replace("{}", &format!("{:.1}", part.1 - part.0))
 }
 
 /// The part after moving what is held to a moment: it stays inside, and
