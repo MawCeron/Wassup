@@ -3,7 +3,7 @@
 <img src="data/brand/wassup-lockup.svg" alt="Wassup" height="96">
 
 An unofficial, native WhatsApp client for GNOME. No web view, so it stays
-light on memory: about 150 MB in everyday use, daemon and UI together.
+light on memory: about 97 MB with an ordinary chat open, daemon and UI together.
 
 [Website](https://mawceron.dev/wassup)
 
@@ -28,8 +28,8 @@ light on memory: about 150 MB in everyday use, daemon and UI together.
 ## About
 
 Wassup speaks the WhatsApp protocol natively instead of wrapping WhatsApp Web,
-so it uses about 150 MB in everyday use, where the clients built on a web view
-use over 1 GB. It links to your phone as another device, shows your chats in
+so it uses about 97 MB with an ordinary chat open, where the clients built on a
+web view use over 1 GB. It links to your phone as another device, shows your chats in
 a GTK 4 and libadwaita window, and keeps receiving messages and notifying you
 after you close that window.
 
@@ -168,9 +168,10 @@ screen. Both can be turned off in the preferences.
 
 ## Memory
 
-With a real account of about 11,000 messages, the daemon and the UI together use
-about 150 MB (PSS) in everyday use. On the same account and in the same chats,
-in one session with each:
+With a real account of about 11,000 messages and an ordinary chat open, the
+daemon and the UI together use about 97 MB (PSS). A chat full of animated
+stickers with sound is an extreme case. On the same account and in the same
+chats, in one session with each:
 
 | | Wassup 0.3.0 | Karere 4.7.1, on WhatsApp Web |
 |---|---|---|
@@ -178,8 +179,8 @@ in one session with each:
 | A chat full of animated stickers with sound | 133 MB | 1,378 MB |
 | Back in the first chat, some 3 minutes later | 118 MB | 1,367 MB |
 
-An earlier session with Wassup went from 99 to 189 MB, as it depends on what is
-seen and played. Emoji are drawn with a bitmap font that the package carries,
+An earlier session with Wassup went from 99 MB to 189 MB in the chat full of
+stickers, as it depends on what is seen and played. Emoji are drawn with a bitmap font that the package carries,
 because the default emoji font makes the UI grow by hundreds of megabytes once
 emoji are shown. Method, caveats and every figure are in
 [`docs/performance.md`](docs/performance.md).
