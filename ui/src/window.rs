@@ -2114,7 +2114,7 @@ impl Window {
             .application_icon("io.github.MawCeron.Wassup")
             .developer_name("Mauricio Cerón Medina")
             .version(env!("CARGO_PKG_VERSION"))
-            .website("https://github.com/MawCeron/Wassup")
+            .website("https://mawceron.dev/wassup")
             .issue_url("https://github.com/MawCeron/Wassup/issues")
             .license_type(gtk::License::Gpl30)
             .copyright("© 2026 Mauricio Cerón Medina")

@@ -5,6 +5,8 @@
 An unofficial, native WhatsApp client for GNOME. No web view, so it stays
 light on memory: about 150 MB in everyday use, daemon and UI together.
 
+[Website](https://mawceron.dev/wassup)
+
 [![Release](https://img.shields.io/github/v/release/MawCeron/Wassup?style=for-the-badge)](https://github.com/MawCeron/Wassup/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/MawCeron/Wassup/ci.yml?style=for-the-badge)](https://github.com/MawCeron/Wassup/actions)
 [![License](https://img.shields.io/github/license/MawCeron/Wassup?style=for-the-badge)](LICENSE)

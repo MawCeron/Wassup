@@ -10,7 +10,7 @@ Release:        1
 Summary:        Unofficial WhatsApp client for GNOME
 
 License:        GPL-3.0-or-later
-URL:            https://github.com/MawCeron/Wassup
+URL:            https://mawceron.dev/wassup
 Source0:        %{name}-%{version}.tar.gz
 Source1:        %{name}-%{version}-vendor.tar.xz
 # The font and its license, which packaging/tarballs.sh downloads.
