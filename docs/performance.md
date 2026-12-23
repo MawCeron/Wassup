@@ -269,7 +269,31 @@ for the daemon and the UI; the UI of the 6d55533 row was started with
 no chat open. The second of those rows is the sum of 29.8 MB for the
 daemon and 34.1 MB for the UI, five minutes after the UI started.
 
-Caveats: the accounts are different and hold different amounts of chat
+### Wassup 0.3.0 and Karere 4.7.1 in the same chats
+
+On 2026-12-23, with the same account linked to both and the same steps in each:
+a chat with few stickers or GIFs, then one full of stickers with sound, scrolled
+and with some played, then the first one again. PSS of every process, daemon
+included:
+
+| State | Wassup | Karere |
+|---|---|---|
+| The first chat, at least 5 min after opening | 97 MB (UI 59, daemon 38) | 1269 MB |
+| The chat full of stickers with sound | 133 MB (UI 92, daemon 41) | 1378 MB |
+| Back in the first chat, within a minute | 118 MB (UI 80, daemon 38) | 1404 MB |
+| Some 3 minutes later | 118 MB (UI 79, daemon 38) | 1367 MB |
+
+Wassup ran as two processes and Karere, from Flathub, as 17. One more process of
+Karere's sandbox could not be read, so its figures are a little low. How far each
+chat was scrolled and how many sounds were played was not counted; an earlier
+session with Wassup, under [Animated stickers](#animated-stickers), reached
+189 MB. Karere had been open for longer (11 to 30 minutes, against 5 to 14) and
+stayed in the background while Wassup was measured. Wassup held 55 chats and
+about 11,000 messages.
+
+### Caveats
+
+The accounts of the first table are different and hold different amounts of chat
 history, so the figures show the order of magnitude, not an exact ratio.
 The WhatsApp Web clients load the whole web app in a browser engine,
 which is where most of their memory goes.

@@ -166,13 +166,21 @@ screen. Both can be turned off in the preferences.
 
 ## Memory
 
-With a real account of 44 chats and about 10,700 messages, the daemon and the UI
-together use about 150 MB (PSS) in everyday use: about 100 MB just opened, and
-about 190 MB in a chat full of animated stickers with sound. Whats4Linux took
-384 MB and Karere 1.3 GB when they were measured. The accounts differ in history, so read
-it as an order of magnitude. Emoji are drawn with a bitmap font that the package
-carries, because the default emoji font makes the UI grow by hundreds of
-megabytes once emoji are shown. Method, caveats and every figure are in [`docs/performance.md`](docs/performance.md).
+With a real account of about 11,000 messages, the daemon and the UI together use
+about 150 MB (PSS) in everyday use. On the same account and in the same chats,
+in one session with each:
+
+| | Wassup 0.3.0 | Karere 4.7.1, on WhatsApp Web |
+|---|---|---|
+| A chat with few stickers | 97 MB | 1,269 MB |
+| A chat full of animated stickers with sound | 133 MB | 1,378 MB |
+| Back in the first chat, some 3 minutes later | 118 MB | 1,367 MB |
+
+An earlier session with Wassup went from 99 to 189 MB, as it depends on what is
+seen and played. Emoji are drawn with a bitmap font that the package carries,
+because the default emoji font makes the UI grow by hundreds of megabytes once
+emoji are shown. Method, caveats and every figure are in
+[`docs/performance.md`](docs/performance.md).
 
 Beyond that, memory depends mostly on the media in your chats, not on Wassup
 itself. A photo, a video or an animated sticker has to be decoded to be shown,
