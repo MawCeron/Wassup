@@ -4587,7 +4587,7 @@ type SendMedia struct {
 	ChatJid   string                 `protobuf:"bytes,2,opt,name=chat_jid,json=chatJid,proto3" json:"chat_jid,omitempty"`
 	Path      string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
 	Caption   string                 `protobuf:"bytes,4,opt,name=caption,proto3" json:"caption,omitempty"`
-	// Send a 512x512 WebP file as a sticker instead.
+	// Send a 512x512 WebP file, which may be animated, as a sticker instead.
 	AsSticker bool `protobuf:"varint,5,opt,name=as_sticker,json=asSticker,proto3" json:"as_sticker,omitempty"`
 	// Send as a document whatever the file is, so photos and videos keep
 	// their full quality.
@@ -4600,8 +4600,11 @@ type SendMedia struct {
 	// daemon cannot decode video; sent as the video's thumbnail. Empty for
 	// none, and ignored for anything but a video.
 	ThumbnailPath string `protobuf:"bytes,9,opt,name=thumbnail_path,json=thumbnailPath,proto3" json:"thumbnail_path,omitempty"`
-	// A voice note's waveform, as in Media; the UI makes it from the recording.
-	Waveform      []byte `protobuf:"bytes,10,opt,name=waveform,proto3" json:"waveform,omitempty"`
+	// The waveform of a voice note or a sticker's sound, as in Media; the UI
+	// makes it from the recording.
+	Waveform []byte `protobuf:"bytes,10,opt,name=waveform,proto3" json:"waveform,omitempty"`
+	// An Ogg Opus file with the sound of a sticker; empty for a silent one.
+	SoundPath     string `protobuf:"bytes,11,opt,name=sound_path,json=soundPath,proto3" json:"sound_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4704,6 +4707,13 @@ func (x *SendMedia) GetWaveform() []byte {
 		return x.Waveform
 	}
 	return nil
+}
+
+func (x *SendMedia) GetSoundPath() string {
+	if x != nil {
+		return x.SoundPath
+	}
+	return ""
 }
 
 // The user's favorite stickers, synced from the phone, then the stickers
@@ -6719,7 +6729,7 @@ const file_ipc_proto_rawDesc = "" +
 	"\x03gif\x18\v \x01(\bR\x03gif\x12\x1a\n" +
 	"\bwaveform\x18\f \x01(\fR\bwaveform\x12\x1d\n" +
 	"\n" +
-	"sound_path\x18\r \x01(\tR\tsoundPath\"\xac\x02\n" +
+	"sound_path\x18\r \x01(\tR\tsoundPath\"\xcb\x02\n" +
 	"\tSendMedia\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
@@ -6735,7 +6745,9 @@ const file_ipc_proto_rawDesc = "" +
 	"\x06as_gif\x18\b \x01(\bR\x05asGif\x12%\n" +
 	"\x0ethumbnail_path\x18\t \x01(\tR\rthumbnailPath\x12\x1a\n" +
 	"\bwaveform\x18\n" +
-	" \x01(\fR\bwaveform\"-\n" +
+	" \x01(\fR\bwaveform\x12\x1d\n" +
+	"\n" +
+	"sound_path\x18\v \x01(\tR\tsoundPath\"-\n" +
 	"\fListStickers\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\"A\n" +

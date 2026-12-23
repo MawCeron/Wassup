@@ -581,7 +581,7 @@ message SendMedia {
   string chat_jid = 2;
   string path = 3;
   string caption = 4;
-  // Send a 512x512 WebP file as a sticker instead.
+  // Send a 512x512 WebP file, which may be animated, as a sticker instead.
   bool as_sticker = 5;
   // Send as a document whatever the file is, so photos and videos keep
   // their full quality.
@@ -594,8 +594,11 @@ message SendMedia {
   // daemon cannot decode video; sent as the video's thumbnail. Empty for
   // none, and ignored for anything but a video.
   string thumbnail_path = 9;
-  // A voice note's waveform, as in Media; the UI makes it from the recording.
+  // The waveform of a voice note or a sticker's sound, as in Media; the UI
+  // makes it from the recording.
   bytes waveform = 10;
+  // An Ogg Opus file with the sound of a sticker; empty for a silent one.
+  string sound_path = 11;
 }
 
 // The user's favorite stickers, synced from the phone, then the stickers

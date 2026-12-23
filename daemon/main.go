@@ -633,6 +633,7 @@ func (d *daemon) reply(conn net.Conn, req *ipc.Request) *ipc.Event {
 				Caption: r.GetCaption(), Thumbnail: r.GetThumbnailPath(),
 				AsSticker: r.GetAsSticker(), AsDocument: r.GetAsDocument(),
 				VoiceNote: r.GetVoiceNote(), AsGif: r.GetAsGif(), Waveform: r.GetWaveform(),
+				Sound: r.GetSoundPath(),
 			})
 			if err != nil {
 				done.Kind = &ipc.Event_Error{Error: &ipc.Error{Message: err.Error()}}

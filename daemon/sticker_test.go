@@ -165,3 +165,14 @@ func TestFavoriteStickers(t *testing.T) {
 		t.Fatalf("favorite sticker %v, %v", s, err)
 	}
 }
+
+func TestAnimatedWebP(t *testing.T) {
+	head := []byte("RIFF\x00\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x12\x00\x00\x00")
+	if !animatedWebP(head) {
+		t.Error("an animated sticker is taken for a still one")
+	}
+	head[20] = 0x10 // Only transparency.
+	if animatedWebP(head) || animatedWebP([]byte("RIFF")) {
+		t.Error("a still sticker is taken for an animated one")
+	}
+}
