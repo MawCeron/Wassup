@@ -29,6 +29,11 @@ version numbers follow [Semantic Versioning](https://semver.org/).
 - Stickers with sound are shown, which were dropped before. A button over them
   plays the sound, and they keep it when forwarded, sent again or added to the
   favorites ([#41](https://github.com/MawCeron/Wassup/issues/41)).
+- Making stickers with sound. From an image, with up to 10 seconds of an audio
+  file, a video or a recording; or from up to 5 seconds of a video, which makes
+  an animated sticker with the video's sound, another one or none. The square of
+  the video to show can be moved and resized
+  ([#41](https://github.com/MawCeron/Wassup/issues/41)).
 
 ### Changed
 

@@ -224,6 +224,16 @@ centres it on a transparent 512x512 canvas and encodes it as WebP with
 the system's libwebp, lowering the quality until it fits WhatsApp's
 100 KB limit for stickers.
 
+A video becomes an animated sticker (`ui/src/window/clip.rs`): `gst-launch-1.0`
+hands over the chosen part as 512x512 frames, 15 a second, cut to the chosen
+square, and libwebp's animation encoder (`libwebpmux`) puts them together,
+lowering the quality and then the frames a second until they fit in 500 KB. The
+sound of a sticker (`ui/src/window/sound.rs`) comes from an audio file, a video
+or the microphone. GStreamer turns it into a raw file, which is cut, measured
+for its waveform and encoded as Ogg Opus, as in a voice note but without its
+mark. WhatsApp does not publish the longest a sticker may last: 5 seconds of
+video and 10 of sound are what the press says of the phone's.
+
 Favorite stickers come from the phone through WhatsApp's app state. The
 daemon replays the whole app state once to learn the existing ones, then
 follows changes. The sync carries each favorite's file hash as its id,
