@@ -1555,7 +1555,7 @@ type SendText struct {
 	// Message of the chat this one replies to, quoting it; empty for none.
 	ReplyToId string `protobuf:"bytes,4,opt,name=reply_to_id,json=replyToId,proto3" json:"reply_to_id,omitempty"`
 	// Ids of the people the text mentions, each written in the text as "@"
-	// and the user part of its id.
+	// and the user part of its id. "all" is everyone in the group.
 	MentionedJids []string `protobuf:"bytes,5,rep,name=mentioned_jids,json=mentionedJids,proto3" json:"mentioned_jids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3645,10 +3645,11 @@ func (x *ChooseOption) GetOption() uint32 {
 }
 
 // A mention in a message's text: WhatsApp writes it as "@" and the number of
-// the person's id, and the UI shows their name instead.
+// the person's id, or a word for everyone in the group, and the UI shows the
+// name instead.
 type Mention struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The digits after the "@" in the text.
+	// What follows the "@" in the text.
 	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -5580,7 +5581,8 @@ func (x *SendLocation) GetName() string {
 
 type Participant struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The id to mention: the one the group uses to address the person.
+	// The id to mention: the one the group uses to address the person, or
+	// "all" for everyone in it, listed only when the user may mention them.
 	Jid  string `protobuf:"bytes,1,opt,name=jid,proto3" json:"jid,omitempty"`
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Cached picture, empty when the person has none here.

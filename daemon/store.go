@@ -461,27 +461,27 @@ func lastMessageText(text string, media []byte) string {
 // (chat_jid, timestamp_ms, id) index.
 const chatQuery = `SELECT jid, name, is_group, unread_count, last_message_at_ms, avatar_id,
 	EXISTS (SELECT 1 FROM wassup_locked_chats l WHERE l.jid = wassup_chats.jid),
-	m.text, m.from_me, m.sender_jid, m.status, m.media, m.deleted
+	m.text, m.from_me, m.sender_jid, m.status, m.media, m.deleted, m.everyone
 	FROM wassup_chats LEFT JOIN wassup_messages m ON m.chat_jid = wassup_chats.jid AND m.id =
 		(SELECT id FROM wassup_messages WHERE chat_jid = wassup_chats.jid ORDER BY timestamp_ms DESC, id DESC LIMIT 1)`
 
 func (a *account) scanChat(ctx context.Context, row interface{ Scan(...any) error }) (*ipc.Chat, error) {
 	c := &ipc.Chat{AccountId: a.id}
 	var avatarID string
-	var text, sender sql.NullString
+	var text, sender, everyone sql.NullString
 	var fromMe sql.NullBool
 	var status sql.NullInt32
 	var media []byte
 	var deleted sql.NullBool
 	if err := row.Scan(&c.Jid, &c.Name, &c.IsGroup, &c.UnreadCount, &c.LastMessageAtMs, &avatarID, &c.Locked,
-		&text, &fromMe, &sender, &status, &media, &deleted); err != nil {
+		&text, &fromMe, &sender, &status, &media, &deleted, &everyone); err != nil {
 		return nil, err
 	}
 	if jid, err := types.ParseJID(c.Jid); err == nil {
 		c.IsChannel = isChannel(jid)
 	}
 	if text.Valid {
-		c.LastMessage = a.namedMentions(ctx, lastMessageText(text.String, media))
+		c.LastMessage = a.namedMentions(ctx, lastMessageText(text.String, media), everyone.String)
 		if deleted.Bool {
 			c.LastMessage = tr("This message was deleted")
 		}
@@ -649,16 +649,11 @@ func (a *account) sendText(ctx context.Context, chat, text, replyTo string, ment
 	if a.linkPreviews.Load() {
 		content = withLinkPreview(ctx, text)
 	}
-	mentioned = mentionedIn(text, mentioned)
-	if reply != nil || len(mentioned) > 0 {
+	if reply = mentionContext(reply, text, mentioned); reply != nil {
 		// Replies and mentions need the extended form, which carries their context.
 		if content.ExtendedTextMessage == nil {
 			content = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(text)}}
 		}
-		if reply == nil {
-			reply = &waE2E.ContextInfo{}
-		}
-		reply.MentionedJID = mentioned
 		content.ExtendedTextMessage.ContextInfo = reply
 	}
 	return a.send(ctx, chat, content)

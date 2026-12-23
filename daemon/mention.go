@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/MawCeron/Wassup/daemon/ipc"
 )
@@ -20,6 +22,13 @@ import (
 // user part of the person's id, a phone number or a LID. The "@" starts a
 // word, so the "@" of an address is not one.
 var mentionToken = regexp.MustCompile(`(^|[^\p{L}\p{N}_])@(\d{5,25})\b`)
+
+// writtenMention is mentionToken for any word, as everyone is mentioned by one.
+var writtenMention = regexp.MustCompile(`(^|[^\p{L}\p{N}_])@([\p{L}\p{N}_]+)`)
+
+// everyoneID is how WhatsApp writes the mention of a whole group, "@all" in
+// every language, and what stands for its id in the list of members.
+const everyoneID = "all"
 
 // mentionName is the name to show for the number after an "@": the account's
 // own name for a mention of the user, otherwise the best known name of that
@@ -62,8 +71,7 @@ func (a *account) mentionsIn(ctx context.Context, text string, cache map[string]
 	return mentions
 }
 
-// withMentionNames puts "@name" where a text has the "@number" of a known
-// mention, for the places that show plain text.
+// withMentionNames puts "@name" where a text has the token of a known mention, for the places that show plain text.
 func withMentionNames(text string, mentions []*ipc.Mention) string {
 	if len(mentions) == 0 {
 		return text
@@ -72,8 +80,8 @@ func withMentionNames(text string, mentions []*ipc.Mention) string {
 	for _, m := range mentions {
 		names[m.GetToken()] = m.GetName()
 	}
-	return mentionToken.ReplaceAllStringFunc(text, func(match string) string {
-		m := mentionToken.FindStringSubmatch(match)
+	return writtenMention.ReplaceAllStringFunc(text, func(match string) string {
+		m := writtenMention.FindStringSubmatch(match)
 		if name, ok := names[m[2]]; ok {
 			return m[1] + "@" + name
 		}
@@ -81,12 +89,13 @@ func withMentionNames(text string, mentions []*ipc.Mention) string {
 	})
 }
 
-// namedMentions is withMentionNames for a text whose mentions are not known yet.
-func (a *account) namedMentions(ctx context.Context, text string) string {
-	if !mentionToken.MatchString(text) {
+// namedMentions is withMentionNames for a text whose mentions are not known
+// yet. everyone is the word in it that mentions the whole group, if any.
+func (a *account) namedMentions(ctx context.Context, text, everyone string) string {
+	if everyone == "" && !mentionToken.MatchString(text) {
 		return text
 	}
-	return withMentionNames(text, a.mentionsIn(ctx, text, map[string]string{}))
+	return withMentionNames(text, withEveryone(a.mentionsIn(ctx, text, map[string]string{}), everyone))
 }
 
 // mentionsUser reports whether a message mentions any of these users, given
@@ -119,8 +128,8 @@ func (a *account) mentionsMe(m *waE2E.Message) bool {
 	return mentionsUser(m, phone, store.LID.User)
 }
 
-// everyoneToken matches the word of a mention of the whole group, which each
-// language writes its own way: "@everyone", "@todos".
+// everyoneToken matches the word of a mention of the whole group. It is
+// everyoneID, but any other is taken too, as it is WhatsApp's to change.
 var everyoneToken = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])@(\p{L}+)`)
 
 // mentionsEveryone reports whether WhatsApp marked a message as a mention of
@@ -143,12 +152,53 @@ func everyoneIn(m *waE2E.Message, text string) string {
 	return ""
 }
 
-// withEveryone adds the mention of the whole group, which stays as written.
+// withEveryone adds the mention of the whole group, in the user's language.
 func withEveryone(mentions []*ipc.Mention, word string) []*ipc.Mention {
 	if word == "" {
 		return mentions
 	}
-	return append(mentions, &ipc.Mention{Token: word, Name: word})
+	name := word
+	if word == everyoneID {
+		name = everyoneName()
+	}
+	return append(mentions, &ipc.Mention{Token: word, Name: name})
+}
+
+func everyoneName() string {
+	// TRANSLATORS: Everyone in a group, as WhatsApp mentions them: "@all".
+	return tr("all")
+}
+
+// mentionContext adds the mentions picked for a text to the context of its
+// message, which is nil when there is neither.
+func mentionContext(c *waE2E.ContextInfo, text string, picked []string) *waE2E.ContextInfo {
+	ids := mentionedIn(text, picked)
+	everyone := slices.Contains(picked, everyoneID) && slices.ContainsFunc(writtenMention.FindAllStringSubmatch(text, -1),
+		func(m []string) bool { return m[2] == everyoneID })
+	if len(ids) == 0 && !everyone {
+		return c
+	}
+	if c == nil {
+		c = &waE2E.ContextInfo{}
+	}
+	c.MentionedJID = ids
+	if everyone {
+		c.NonJIDMentions = proto.Uint32(1)
+	}
+	return c
+}
+
+// openToEveryone is the size of the largest group where any member can mention
+// everyone; in larger ones only the admins can.
+const openToEveryone = 32
+
+// canMentionEveryone reports whether the user, by any of their ids, may
+// mention everyone in a group with these members.
+func canMentionEveryone(members []types.GroupParticipant, self []string) bool {
+	return len(members) <= openToEveryone || slices.ContainsFunc(members, func(m types.GroupParticipant) bool {
+		return (m.IsAdmin || m.IsSuperAdmin) &&
+			(slicesContain(self, m.JID.User) || slicesContain(self, m.PhoneNumber.User) || slicesContain(self, m.LID.User))
+	})
 }
 
 // setEveryoneMuted records until when the phone muted a group's mentions of
@@ -251,7 +301,8 @@ type cachedParticipants struct {
 
 var participantsCache sync.Map // "account/chat" -> cachedParticipants
 
-// listParticipants lists the members of a group to mention.
+// listParticipants lists the members of a group to mention, after everyone at
+// once when the user may.
 func (a *account) listParticipants(ctx context.Context, chat string) ([]*ipc.Participant, error) {
 	key := chatKey(a.id, chat)
 	if c, ok := participantsCache.Load(key); ok && time.Since(c.(cachedParticipants).at) < participantsTTL {
@@ -274,6 +325,9 @@ func (a *account) listParticipants(ctx context.Context, chat string) ([]*ipc.Par
 	people := participantList(info.Participants, self, func(j types.JID) string { return a.contactName(ctx, j) },
 		func(j types.JID) string { return a.phoneOf(ctx, j) },
 		func(ids ...types.JID) string { return a.cachedAvatar(ctx, ids...) })
+	if canMentionEveryone(info.Participants, self) {
+		people = append([]*ipc.Participant{{Jid: everyoneID, Name: everyoneName()}}, people...)
+	}
 	participantsCache.Store(key, cachedParticipants{at: time.Now(), people: people})
 	return people, nil
 }

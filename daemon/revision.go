@@ -64,7 +64,7 @@ func (a *account) revision(ctx context.Context, e *events.Message) (*ipc.Message
 		if text == "" {
 			return nil, true, nil
 		}
-		err = a.setEdited(ctx, chat, id, text)
+		err = a.setEdited(ctx, chat, id, text, everyoneIn(edited, text))
 	}
 	if err != nil {
 		return nil, true, err
@@ -95,11 +95,12 @@ func (a *account) removeFiles(files []string) {
 	}
 }
 
-// setEdited gives a message its new text and marks it as edited. The old link
+// setEdited gives a message its new text, with the word in it that mentions
+// everyone, if any, and marks it as edited. The old link
 // preview belongs to the old text.
-func (a *account) setEdited(ctx context.Context, chat, id, text string) error {
-	_, err := a.db.ExecContext(ctx, `UPDATE wassup_messages SET text = ?, link = NULL, edited = 1
-		WHERE chat_jid = ? AND id = ? AND NOT deleted`, text, chat, id)
+func (a *account) setEdited(ctx context.Context, chat, id, text, everyone string) error {
+	_, err := a.db.ExecContext(ctx, `UPDATE wassup_messages SET text = ?, everyone = ?, link = NULL, edited = 1
+		WHERE chat_jid = ? AND id = ? AND NOT deleted`, text, everyone, chat, id)
 	return err
 }
 
