@@ -195,7 +195,6 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         // Buttons, so photos and documents also open from the keyboard.
         let media_button = gtk::Button::builder()
             .child(&media_overlay)
-            .halign(gtk::Align::Start)
             .css_classes(["flat", "media-button"])
             .cursor(&gdk::Cursor::from_name("pointer", None).unwrap())
             .build();
@@ -386,7 +385,30 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             }
         });
         bubble.append(&link_card);
-        bubble.append(&media_button);
+        // Beside the picture's button, not in it: pressing it does something else.
+        let sound = gtk::Button::builder()
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::End)
+            .css_classes(["osd", "circular", "sound-button"])
+            .build();
+        sound.connect_clicked({
+            let (list_item, owner) = (item.downgrade(), opener.clone());
+            move |_| {
+                let msg = list_item
+                    .upgrade()
+                    .and_then(|i| i.item())
+                    .and_downcast::<glib::BoxedAnyObject>();
+                if let (Some(msg), Some(ui)) = (msg, owner.get().and_then(std::rc::Weak::upgrade)) {
+                    ui.toggle_sound(&msg.borrow::<ipc::Message>());
+                }
+            }
+        });
+        let media_frame = gtk::Overlay::builder()
+            .child(&media_button)
+            .halign(gtk::Align::Start)
+            .build();
+        media_frame.add_overlay(&sound);
+        bubble.append(&media_frame);
         bubble.append(&document);
         // Voice notes show who sent them, with a microphone on the picture.
         let voice_avatar = gtk::Overlay::builder()
@@ -652,7 +674,12 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .next_sibling()
             .and_downcast::<gtk::Label>()
             .unwrap();
-        let media_button = link_card
+        let media_frame = link_card
+            .next_sibling()
+            .and_downcast::<gtk::Overlay>()
+            .unwrap();
+        let media_button = media_frame.child().and_downcast::<gtk::Button>().unwrap();
+        let sound = media_button
             .next_sibling()
             .and_downcast::<gtk::Button>()
             .unwrap();
@@ -675,7 +702,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
             .next_sibling()
             .and_downcast::<gtk::Label>()
             .unwrap();
-        let document = media_button.next_sibling().unwrap();
+        let document = media_frame.next_sibling().unwrap();
         let doc_labels = document.first_child().and_then(|b| b.last_child()).unwrap();
         let doc_name = doc_labels
             .first_child()
@@ -839,6 +866,7 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
                 picture: picture.downgrade(),
                 gif_badge: gif_badge.downgrade(),
                 audio: audio.downgrade(),
+                sound: sound.downgrade(),
                 reactions: reactions.downgrade(),
             },
         );
@@ -847,7 +875,18 @@ pub(super) fn message_row_factory(rows: BoundRows, owner: Owner) -> gtk::SignalL
         let is_audio = kind == Some(ipc::MediaKind::Audio);
         let is_picture = matches!(kind, Some(ipc::MediaKind::Image | ipc::MediaKind::Sticker));
         let is_video = kind == Some(ipc::MediaKind::Video);
-        media_button.set_visible(is_picture || is_video);
+        media_frame.set_visible(is_picture || is_video);
+        sound.set_visible(msg.media.as_ref().is_some_and(|m| !m.sound_path.is_empty()));
+        if sound.is_visible() {
+            let playing = owner
+                .get()
+                .and_then(std::rc::Weak::upgrade)
+                .is_some_and(|ui| {
+                    let player = ui.player.borrow();
+                    player.as_ref().is_some_and(|p| p.msg_id == msg.id)
+                });
+            show_sound(&sound, playing);
+        }
         let is_gif = msg.media.as_ref().is_some_and(|m| m.gif);
         play_badge.set_visible(is_video && !is_gif);
         video_length.set_visible(is_video && !is_gif);

@@ -110,6 +110,7 @@ const CSS: &str = "
 .video-badge { border-radius: 999px; padding: 10px; }
 .kind-dot { background: @accent_bg_color; border-radius: 999px; min-width: 9px; min-height: 9px; }
 .video-length { border-radius: 6px; padding: 1px 6px; }
+.sound-button { min-width: 30px; min-height: 30px; padding: 0; margin: 4px; }
 .gif-badge { border-radius: 999px; padding: 12px 8px; }
 .preview-thumb { padding: 0; border-radius: 6px; }
 .preview-thumb.chosen { outline: 2px solid @accent_bg_color; }
@@ -171,6 +172,8 @@ struct RowWidgets {
     /// The circle over a GIF that rests.
     gif_badge: glib::WeakRef<gtk::Label>,
     audio: glib::WeakRef<gtk::Box>,
+    /// The button over a sticker that plays its sound.
+    sound: glib::WeakRef<gtk::Button>,
     reactions: glib::WeakRef<gtk::Label>,
 }
 
@@ -2684,9 +2687,10 @@ impl Window {
         self.photo_ready(&ready);
         let open = self.open_when_ready.borrow_mut().remove(&ready.message_id);
         let save = self.save_when_ready.borrow_mut().remove(&ready.message_id);
+        let play = self.play_when_ready.borrow_mut().remove(&ready.message_id);
         if !ready.error.is_empty() {
             eprintln!("wassup: couldn't download media: {}", ready.error);
-            if open || save.is_some() {
+            if open || play || save.is_some() {
                 self.toast(&gettext("Couldn't download the file"));
             }
             return;
@@ -2697,8 +2701,8 @@ impl Window {
         if let Some(name) = save {
             self.ask_save(&ready.path, &name);
         }
-        if self.play_when_ready.borrow_mut().remove(&ready.message_id) {
-            self.start_audio(&ready.message_id, &ready.path);
+        if play {
+            self.play_ready(&ready);
         }
         for pos in 0..self.messages.n_items() {
             let Some(item) = self
